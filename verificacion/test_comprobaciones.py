@@ -5,8 +5,11 @@ pasa, y nunca con un traceback. Todo se genera aquí; tarda unos segundos.
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
+
+import numpy as np
 
 MOTOR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, MOTOR)
@@ -101,6 +104,22 @@ def test():
     e, _, _ = caso(boundary_conditions=fuera)
     comprueba(any("box does not touch" in x for x in e) and any("cylinder does not touch" in x for x in e),
               "caja y cilindro fuera de la pieza")
+
+    # La misma viga girada 45° en planta: el extremo X_min de su caja envolvente es una arista.
+    with open(os.path.join(t, "viga.stl"), "rb") as f:
+        d = bytearray(f.read())
+    c_, s_ = np.cos(np.pi / 4), np.sin(np.pi / 4)
+    for i in range(struct.unpack("<I", d[80:84])[0]):
+        o = 84 + 50 * i
+        v = list(struct.unpack("<12f", d[o:o + 48]))
+        for j in range(4):
+            x, y = v[3 * j], v[3 * j + 1]
+            v[3 * j], v[3 * j + 1] = c_ * x - s_ * y, s_ * x + c_ * y
+        d[o:o + 48] = struct.pack("<12f", *v)
+    with open(os.path.join(t, "girada.stl"), "wb") as f:
+        f.write(d)
+    e, _, _ = caso(geometry={"stl": "girada.stl"})
+    comprueba(any("is an edge or a corner" in x for x in e), "extremo que en el STL girado es una arista")
 
     gdl, mem = estimar_memoria(58195, 2)
     comprueba(abs(gdl / 271719 - 1) < 0.01 and 0.9 < mem / (1007 * 2 ** 20) < 1.3,

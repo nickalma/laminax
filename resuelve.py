@@ -323,10 +323,15 @@ fuerzas_aplicadas = {}
 avisos_preproceso = []   # se vuelcan al reporte["alertas"] al final (para checklist.py)
 
 coords = domain.geometry.x
+# Las regiones (caja, cilindro, extremo, normal) y las fuerzas se dan en el marco del STL, el que
+# enseña la interfaz. La malla puede estar girada a la orientación de impresión y escalada a la
+# impresa: se evalúa todo en el marco del STL y las fuerzas se giran al de la malla.
+_marco_cc = MarcoSTL(_datos_meta)
+_coords_stl = _marco_cc.puntos(coords)
 limites = {
-    "X_min": np.min(coords[:, 0]), "X_max": np.max(coords[:, 0]),
-    "Y_min": np.min(coords[:, 1]), "Y_max": np.max(coords[:, 1]),
-    "Z_min": np.min(coords[:, 2]), "Z_max": np.max(coords[:, 2])
+    "X_min": np.min(_coords_stl[:, 0]), "X_max": np.max(_coords_stl[:, 0]),
+    "Y_min": np.min(_coords_stl[:, 1]), "Y_max": np.max(_coords_stl[:, 1]),
+    "Z_min": np.min(_coords_stl[:, 2]), "Z_max": np.max(_coords_stl[:, 2])
 }
 
 # -----------------------------------------------------------------------------
@@ -391,7 +396,7 @@ def localizar_caras(condicion):
         cx, cy, cz = condicion["centro"]
         r = condicion["radio"]
         eje = condicion["eje"].upper()
-        tol = voxel_size * 0.75 
+        tol = voxel_size * 0.75 / _marco_cc.escala
         def locator(x):
             if eje == "Z":   d2 = (x[0] - cx)**2 + (x[1] - cy)**2
             elif eje == "Y": d2 = (x[0] - cx)**2 + (x[2] - cz)**2
@@ -404,7 +409,7 @@ def localizar_caras(condicion):
         # re-orientar un STL girado queda inclinada ~décimas de grado): con una tolerancia muy
         # estrecha solo se cogía media cara. Medio elemento (<1 elemento) abarca la cara entera
         # SIN llegar a la siguiente capa de nodos (que está a ~1 elemento), así que no sobre-coge.
-        tol = voxel_size * 0.5
+        tol = voxel_size * 0.5 / _marco_cc.escala
         def locator(x):
             eje = 0 if "X" in cara else (1 if "Y" in cara else 2)
             return np.isclose(x[eje], limites[cara], atol=tol)
@@ -412,7 +417,8 @@ def localizar_caras(condicion):
     else:
         raise ValueError(f"Unknown boundary region type: {condicion['tipo']}")
     
-    facets = mesh.locate_entities_boundary(domain, fdim, locator)
+    _en_stl = locator
+    facets = mesh.locate_entities_boundary(domain, fdim, lambda x: _en_stl(_marco_cc.puntos(x.T).T))
     facets = np.sort(facets)
 
     # Filtro por orientación de la normal: se queda SOLO con la cara que mira hacia
@@ -424,7 +430,7 @@ def localizar_caras(condicion):
         if clave not in _DIRS_NORMAL:
             raise ValueError(f"Unknown 'normal': {nrm}. Use one of {list(_DIRS_NORMAL)}.")
         d = np.array(_DIRS_NORMAL[clave])
-        N = _normales_salientes(facets)
+        N = _marco_cc.direcciones(_normales_salientes(facets))
         cos = N @ d
         facets = facets[cos > 0.5]   # dentro de ~60° de la dirección pedida
     return np.sort(facets)
@@ -521,7 +527,7 @@ for m_id, datos in fuerzas_aplicadas.items():
     area_superficie = domain.comm.allreduce(fem.assemble_scalar(area_form), op=MPI.SUM)
     
     if area_superficie > 0:
-        vector_N = np.array(datos["vector_N"], dtype=default_scalar_type)
+        vector_N = np.array(_marco_cc.R @ np.asarray(datos["vector_N"], float), dtype=default_scalar_type)
         vector_T_MPa = vector_N / area_superficie
         T_const = fem.Constant(domain, vector_T_MPa)
         L_mecanico += ufl.inner(T_const, v) * ds_custom(m_id)
@@ -1182,6 +1188,7 @@ for m_id, datos in anclajes_aplicados.items():
         Fx = domain.comm.allreduce(np.sum(R_vec.array[dofs_x]), op=MPI.SUM)
         Fy = domain.comm.allreduce(np.sum(R_vec.array[dofs_y]), op=MPI.SUM)
         Fz = domain.comm.allreduce(np.sum(R_vec.array[dofs_z]), op=MPI.SUM)
+        Fx, Fy, Fz = (float(c) for c in _marco_cc.direcciones(np.array([Fx, Fy, Fz])))   # al marco del STL
         
         F_magnitud = np.sqrt(Fx**2 + Fy**2 + Fz**2)
         
@@ -1364,7 +1371,7 @@ reporte = {
         # Lo mismo por fases: la envolvente (pared y piel) deja de aguantar; el relleno empieza a dañarse
         "carga_rotura_paredes_pieles_N": round(fos_paredes * _carga_mag, 1),
         "carga_primer_dano_relleno_N": round(fos_relleno * _carga_mag, 1),
-        "fuerza_exterior_para_rotura_por_Tsai_Wu": f"Multiplicar la fuerza aplicada actualmente x {round(fos_pieza, 2)}"
+        "fuerza_exterior_para_rotura_por_Tsai_Wu": f"Multiply the applied load by {round(fos_pieza, 2)}"
     },
     "modelo": modelo_info,
     "caso_carga": caso_carga,

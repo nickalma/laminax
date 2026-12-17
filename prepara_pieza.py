@@ -221,8 +221,8 @@ def main():
     # varias veces sin perder fidelidad (el volumen depositado se conserva: se reparte entre
     # menos puntos, y la rejilla de material sigue siendo la que manda).
     scan_res = float(par.get("res_gcode_mm", 0.2))
-    print(f"   Material desde {gcode} (homog {esc} mm"
-          + (f", paso G-code {scan_res} mm" if scan_res != 0.2 else "") + ")...")
+    print(f"   Material from {os.path.basename(gcode)} (homogenisation {esc} mm"
+          + (f", G-code step {scan_res} mm" if scan_res != 0.2 else "") + ")...")
     campo = campo_material_gcode(gcode, res_fondo=res_mat, scan_res=scan_res)
     # El G-code da CENTROS de cordón: la pieza real es un cordón más ancha, y la primera capa
     # arranca una altura de capa por debajo. Sin esto, una barra de 10 mm "medía" 9.6 mm y se
@@ -234,7 +234,7 @@ def main():
     # del nivel y la anchura de cordón del G-code. (El interior lo gradúa tetgen solo.)
     if objetivo_override is not None:
         surface_mm = float(objetivo_override)
-        print(f"   STL: {stl}  |  mesh: surface edge {surface_mm:.2f} mm (set by hand)")
+        print(f"   STL: {os.path.basename(stl)}  |  mesh: surface edge {surface_mm:.2f} mm (set by hand)")
     else:
         w = campo.get("w_cordon") or W_CORDON_FALLBACK
         fuente_w = "G-code" if campo.get("w_cordon") else f"por defecto {W_CORDON_FALLBACK}"
@@ -246,7 +246,7 @@ def main():
             import pyvista as pv
             _vol = abs(pv.read(os.path.expanduser(stl)).triangulate().volume)
             surface_mm = max(surface_mm, (TETS_POR_VOLUMEN * _vol / _presup) ** (1.0 / 3.0))
-        print(f"   STL: {stl}  |  mesh level {nivel}/6  (bead w={w:.2f} mm [{fuente_w}]): "
+        print(f"   STL: {os.path.basename(stl)}  |  mesh level {nivel}/6  (bead w={w:.2f} mm [{fuente_w}]): "
               f"surface edge ~{surface_mm:.2f} mm (interior graded by tetgen)")
     # REINTENTO CON MALLA MÁS FINA SI EL MALLADO FALLA.
     # Contraintuitivo pero medido: cuando tetgen se queja de auto-intersecciones

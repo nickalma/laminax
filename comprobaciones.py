@@ -175,6 +175,10 @@ def _gb(n):
     return f"{n / 1024 ** 3:.1f} GB"
 
 
+def _areas(tri):
+    return 0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+
+
 def comprobar(p, carpeta, tets_previstos=None):
     from ajustes import NIVELES_MALLA, resolver
     errores, avisos, info = [], [], {}
@@ -303,4 +307,20 @@ def comprobar(p, carpeta, tets_previstos=None):
                     cen = np.array(r["center"])
                     if any(cen[j] + r["radius"] < lo[j] - tol or cen[j] - r["radius"] > hi[j] + tol for j in otros):
                         errores.append(f"boundary_conditions.{k}[{i}].region: the cylinder does not touch the part")
+                elif r["type"] == "end":
+                    # Un extremo de la caja envolvente puede ser una arista o un vértice de la pieza (STL
+                    # girado): el motor cogería unas pocas facetas sueltas y el apoyo/carga sería un punto.
+                    f = r["face"].upper()
+                    e = "XYZ".index(f[0])
+                    plano = lo[e] if f.endswith("MIN") else hi[e]
+                    t_end = max(0.3, 0.01 * float(np.linalg.norm(hi - lo)))
+                    cerca = np.abs(tri[:, :, e].mean(1) - plano) <= t_end
+                    area = float(_areas(tri[cerca]).sum())
+                    otros = [j for j in range(3) if j != e]
+                    cara = float((hi - lo)[otros[0]] * (hi - lo)[otros[1]])
+                    donde = f"boundary_conditions.{k}[{i}].region"
+                    if area < 0.01 * cara:
+                        errores.append(f"{donde}: the {r['face']} end of the part is an edge or a corner in the STL "
+                                       f"(only {area:.1f} mm² of surface there), so it would act on a point. "
+                                       f"Use picked faces, a box or a cylinder instead")
     return errores, avisos, info

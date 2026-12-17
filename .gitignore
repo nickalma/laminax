@@ -21,3 +21,6 @@ _skipped.node
 *.stl
 *.STL
 *.gcode
+
+# Local editor/assistant settings
+.claude/

@@ -671,7 +671,7 @@ function pMalla() {
   if (valor(ajuste("mesh.element_order")) === 1) h += `<div class="nota aviso">Linear elements are too stiff in bending with few elements through the thickness: use them only to try things out.</div>`;
   const ocupado = E.job.running || (E.job.busy && E.job.busy !== E.caso);
   h += `<button class="principal" id="mallar" ${erroresMalla().length || ocupado ? "disabled" : ""}>${E.job.running && E.job.kind === "mesh" ? "Meshing…" : E.mesh.ready ? "Mesh again" : "Generate mesh"}</button>
-    ${E.errors.length ? `<p class="pista">Meshing needs a valid project: fix the settings marked in red first.</p>` : ""}
+    ${erroresMalla().length ? `<p class="pista">Fix the settings marked in red first (supports and loads are not needed to mesh).</p>` : ""}
     <p class="pista">Optional: <b>Run analysis</b> meshes too. Meshing first lets you check the mesh and the material read from the G-code.</p>`;
   h += trabajo("mesh");
   if (E.mesh.ready && m) {

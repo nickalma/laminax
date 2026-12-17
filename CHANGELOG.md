@@ -38,5 +38,11 @@ All notable changes are listed here. The project follows [semantic versioning](h
 
 ### Fixed
 - The infill pattern saved by the Cura application (`;SETTING_3` lines) was not read.
+- Box, cylinder and end regions, the `normal` filter and load directions were applied in the mesh frame,
+  which differs from the STL frame shown in the interface when `geometry.orient_as_printed` is on or the
+  part was printed at another scale. They are now always in STL coordinates, and reactions are reported
+  in the same frame.
+- An `end` region on a part whose bounding-box face is only an edge or a corner (a rotated STL) acted on
+  a point; the pre-checks now stop it with a clear message.
 - The bolt joint check used the radius of the last support in the list instead of its own, so with several
   supports a bolt could go unchecked.
