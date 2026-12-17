@@ -132,11 +132,11 @@ def _json_seguro(x):
     return x
 
 
-def _validar(d, p=None):
-    """(proyecto completo o None, errores con ruta)."""
+def _validar(d, p=None, solo_malla=False):
+    """(proyecto completo o None, errores con ruta). `solo_malla`: sin mirar apoyos ni cargas."""
     p = _leer_proyecto(d) if p is None else p
     try:
-        return ajustes.validar(p, d), []
+        return ajustes.validar(p, d, solo_malla=solo_malla), []
     except ajustes.ErrorProyecto as e:
         return None, _con_ruta(e.errores)
 
@@ -273,7 +273,7 @@ def _estado_caso(nombre):
             gui = json.load(f)
     completo, errores = _validar(d, p)
     return {"name": os.path.basename(d), "project": p, "gui": gui, "errors": errores,
-            **_resumen_archivos(d, p), "mesh": _estado_malla(d, completo), "job": _estado_trabajo(d, 0)}
+            **_resumen_archivos(d, p), "mesh": _estado_malla(d, None), "job": _estado_trabajo(d, 0)}
 
 
 # ----------------------------------------------------------------------------- malla y trabajos
@@ -281,7 +281,9 @@ def _config_motor(d, completo):
     return ajustes.a_config_motor(completo, d, _salida(completo, d))
 
 
-def _ruta_malla(d, completo):
+def _ruta_malla(d, completo=None):
+    if completo is None:
+        completo, _ = _validar(d, solo_malla=True)
     if completo is None:
         return None
     from cache_caso import ruta
@@ -302,9 +304,10 @@ def _estado_malla(d, completo):
 
 def _lanzar(nombre, tipo):
     d = _dir_caso(nombre)
-    completo, errores = _validar(d)
+    completo, errores = _validar(d, solo_malla=(tipo == "mesh"))
     if completo is None:
-        raise ErrorUsuario("Fix the settings marked in red first.")
+        raise ErrorUsuario("Fix the settings marked in red first."
+                           + ("" if tipo == "mesh" else " (Meshing does not need supports or loads.)"))
     with _cerrojo:
         p = _trabajo["proceso"]
         if p is not None and p.poll() is None:
@@ -607,8 +610,7 @@ class Manejador(BaseHTTPRequestHandler):
             d = _dir_caso(q["name"])
             r = _estado_trabajo(d, int(q.get("from", 0)))
             if not r["running"]:
-                completo, _ = _validar(d)
-                r["mesh"] = _estado_malla(d, completo)
+                r["mesh"] = _estado_malla(d, None)
             return self._json(r)
         if ruta == "/api/result":
             return self._json({"result": _resultado(q["name"])})
@@ -617,8 +619,7 @@ class Manejador(BaseHTTPRequestHandler):
             return self._fichero(ajustes.resolver(_leer_proyecto(d)["geometry"]["stl"], d), d)
         if ruta == "/api/mesh.bin":
             d = _dir_caso(q["name"])
-            completo, _ = _validar(d)
-            r = _ruta_malla(d, completo)
+            r = _ruta_malla(d)
             if not r:
                 return self._json({"error": "There is no mesh for the current settings."}, 404)
             return self._fichero(r, rutas.CASOS)
@@ -693,7 +694,7 @@ class Manejador(BaseHTTPRequestHandler):
                 with open(os.path.join(d, "gui.json"), "w") as f:
                     json.dump(gui, f)
             completo, errores = _validar(d)
-            return self._json({"valid": completo is not None, "errors": errores, "mesh": _estado_malla(d, completo)})
+            return self._json({"valid": completo is not None, "errors": errores, "mesh": _estado_malla(d, None)})
         if ruta in ("/api/mesh", "/api/run"):
             _lanzar(q["name"], ruta[5:])
             return self._json({"ok": True})

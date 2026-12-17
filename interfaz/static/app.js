@@ -14,6 +14,9 @@ const n1 = (x, d = 1) => Number(x).toLocaleString(LOC, { minimumFractionDigits: 
 const nv = (x, d = 3) => (Math.abs(x) >= 1000 ? Math.round(x).toLocaleString(LOC) : Number(x).toLocaleString(LOC, { maximumSignificantDigits: d }));
 const ent = (x) => Number(x).toLocaleString(LOC);
 const gb = (b) => (b >= 1024 ** 3 ? `${n1(b / 1024 ** 3, 1)} GB` : `${Math.round(b / 1024 ** 2)} MB`);
+// Meshing does not depend on supports or loads: only the other errors block it.
+const erroresMalla = () => E.errors.filter(e => !String(e.path || "").startsWith("boundary_conditions"));
+
 // Números de un eje: los decimales los marca el ancho del rango, y lo que es ruido frente a él es 0.
 function nEje(x, a, b) {
   const ancho = Math.abs(b - a) || Math.abs(x) || 1;
@@ -667,7 +670,7 @@ function pMalla() {
   if (est) h += `<p class="pista">${E.mesh.ready ? "" : `Up to about ${ent(Math.round(est / 1000))} thousand elements.`}</p>`;
   if (valor(ajuste("mesh.element_order")) === 1) h += `<div class="nota aviso">Linear elements are too stiff in bending with few elements through the thickness: use them only to try things out.</div>`;
   const ocupado = E.job.running || (E.job.busy && E.job.busy !== E.caso);
-  h += `<button class="principal" id="mallar" ${E.errors.length || ocupado ? "disabled" : ""}>${E.job.running && E.job.kind === "mesh" ? "Meshing…" : E.mesh.ready ? "Mesh again" : "Generate mesh"}</button>
+  h += `<button class="principal" id="mallar" ${erroresMalla().length || ocupado ? "disabled" : ""}>${E.job.running && E.job.kind === "mesh" ? "Meshing…" : E.mesh.ready ? "Mesh again" : "Generate mesh"}</button>
     ${E.errors.length ? `<p class="pista">Meshing needs a valid project: fix the settings marked in red first.</p>` : ""}
     <p class="pista">Optional: <b>Run analysis</b> meshes too. Meshing first lets you check the mesh and the material read from the G-code.</p>`;
   h += trabajo("mesh");

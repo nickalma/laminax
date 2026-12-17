@@ -86,6 +86,11 @@ def test():
     u["boundary_conditions"]["supports"][0]["joint"] = {"type": "bolt", "bearing_limit_MPa": -3, "tensile_limit_MPa": 5}
     comprueba(_falla_con(u, "bearing_limit_MPa: must be a positive number", "tensile_limit_MPa: not used by a 'bolt'"),
               "campos de la unión comprobados")
+    sin = copy.deepcopy(base)
+    sin["boundary_conditions"] = {"supports": [], "loads": [{"name": "x"}]}
+    comprueba(_falla_con(sin, "add at least one support")
+              and A.validar(sin, comprobar_archivos=False, solo_malla=True)["boundary_conditions"]["supports"] == [],
+              "se puede mallar sin apoyos ni cargas (y analizar no)")
     print(f"\n   {'✅ PASA' if ok else '❌ FALLA'} T19")
     return ok
 

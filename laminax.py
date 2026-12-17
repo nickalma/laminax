@@ -29,9 +29,9 @@ def _gb(n):
     return f"{n / 1024 ** 3:.2f} GB" if n >= 1024 ** 3 else f"{n / 1024 ** 2:.0f} MB"
 
 
-def _cargar(ruta):
+def _cargar(ruta, solo_malla=False):
     try:
-        return ajustes.cargar(ruta)
+        return ajustes.cargar(ruta, solo_malla=solo_malla)
     except ajustes.ErrorProyecto as e:
         print(f"✗ {ruta}\n{e}", file=sys.stderr)
         sys.exit(2)
@@ -90,10 +90,10 @@ def cmd_validate(a):
     print(f"   memory:    up to {_gb(info['memoria_max'])} at the mesh limit")
 
 
-def preparar(ruta):
+def preparar(ruta, solo_malla=False):
     """Lo común a `run` y `mesh` (y a la interfaz): validar, comprobaciones previas y escribir la
     configuración del motor. Devuelve (proyecto, carpeta de salida, ruta del engine_config.json)."""
-    p = _cargar(ruta)
+    p = _cargar(ruta, solo_malla)
     _comprobar(p, ruta)
     salida = carpeta_salida(p, ruta)
     os.makedirs(salida, exist_ok=True)
@@ -117,7 +117,7 @@ def cmd_run(a):
 
 
 def cmd_mesh(a):
-    _, salida, ruta_cfg = preparar(a.project)
+    _, salida, ruta_cfg = preparar(a.project, solo_malla=True)
     sys.exit(subprocess.run([sys.executable, os.path.join(AQUI, "prepara_pieza.py"), "--config", ruta_cfg],
                             cwd=AQUI).returncode)
 

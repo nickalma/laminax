@@ -273,10 +273,11 @@ def _comprobar_contorno(cc, errores):
             errores.append("boundary_conditions.thermal.delta_T_C: must be a number in °C")
 
 
-def validar(proyecto, carpeta=None, comprobar_archivos=True):
+def validar(proyecto, carpeta=None, comprobar_archivos=True, solo_malla=False):
     """Devuelve el proyecto completo (con los valores por defecto puestos) o lanza ErrorProyecto con
     TODOS los problemas a la vez. `carpeta` es donde está el archivo del proyecto: las rutas relativas
-    se resuelven respecto a ella."""
+    se resuelven respecto a ella. Con `solo_malla` las condiciones de contorno no se miran (la malla no
+    depende de ellas): se puede mallar antes de poner apoyos y cargas, como en cualquier programa de FEA."""
     errores = []
     if not isinstance(proyecto, dict):
         raise ErrorProyecto(["the project file must contain a JSON object"])
@@ -289,6 +290,9 @@ def validar(proyecto, carpeta=None, comprobar_archivos=True):
         if not isinstance(dado, dict):
             errores.append(f"{s}: must be an object")
             dado = {}
+        if s == "boundary_conditions" and solo_malla:
+            completo[s] = {"supports": [], "loads": [], "thermal": {"enabled": False, "delta_T_C": -40.0}}
+            continue
         if s == "boundary_conditions":
             _comprobar_contorno(dado, errores)
             completo[s] = {"supports": dado.get("supports", []), "loads": dado.get("loads", []),
@@ -341,7 +345,7 @@ def ruta_material(nombre, carpeta):
     return p if nombre in materiales_disponibles() else None
 
 
-def cargar(ruta_proyecto, comprobar_archivos=True):
+def cargar(ruta_proyecto, comprobar_archivos=True, solo_malla=False):
     """Lee y valida un archivo .laminax.json. Errores de JSON incluidos, con línea y columna."""
     try:
         with open(ruta_proyecto, encoding="utf-8") as f:
@@ -351,7 +355,7 @@ def cargar(ruta_proyecto, comprobar_archivos=True):
     except json.JSONDecodeError as e:
         raise ErrorProyecto([f"{os.path.basename(ruta_proyecto)} is not valid JSON: {e.msg} "
                              f"(line {e.lineno}, column {e.colno})"])
-    return validar(datos, os.path.dirname(os.path.abspath(ruta_proyecto)), comprobar_archivos)
+    return validar(datos, os.path.dirname(os.path.abspath(ruta_proyecto)), comprobar_archivos, solo_malla)
 
 
 # =============================================================================

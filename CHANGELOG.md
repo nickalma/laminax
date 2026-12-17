@@ -34,6 +34,7 @@ All notable changes are listed here. The project follows [semantic versioning](h
 - Advanced engine options are project settings instead of environment variables (the variables still work
   as developer overrides).
 - Tests generate their own geometry and G-code; no example parts are needed.
+- Meshing (`laminax.py mesh`, the Mesh button) no longer needs supports and loads; only running does.
 
 ### Fixed
 - The infill pattern saved by the Cura application (`;SETTING_3` lines) was not read.
