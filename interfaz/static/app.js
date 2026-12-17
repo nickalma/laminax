@@ -13,6 +13,17 @@ const LOC = "en-US";
 const n1 = (x, d = 1) => Number(x).toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d });
 const nv = (x, d = 3) => (Math.abs(x) >= 1000 ? Math.round(x).toLocaleString(LOC) : Number(x).toLocaleString(LOC, { maximumSignificantDigits: d }));
 const ent = (x) => Number(x).toLocaleString(LOC);
+// Iconos de línea (trazos de lucide, licencia ISC), un tamaño y un trazo en toda la interfaz.
+const ic = (d, t = 16) => `<svg class="ic" width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  restaurar: ic('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>', 14),
+  girar: ic('<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>', 14),
+  hecho: ic('<path d="M20 6 9 17l-5-5"/>'),
+  alerta: ic('<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>'),
+  subir: ic('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>'),
+};
+// Lectura de ingeniería: cifra en mono tabular, unidad atenuada.
+const lec = (v, u) => `${v}${u ? `<span class="u">${u}</span>` : ""}`;
 const gb = (b) => (b >= 1024 ** 3 ? `${n1(b / 1024 ** 3, 1)} GB` : `${Math.round(b / 1024 ** 2)} MB`);
 // Meshing does not depend on supports or loads: only the other errors block it.
 const erroresMalla = () => E.errors.filter(e => !String(e.path || "").startsWith("boundary_conditions"));
@@ -552,7 +563,7 @@ function pintaArbol() {
   let h = "";
   for (const [s, t] of SECCIONES) {
     const est = estadoSeccion(s);
-    h += `<button class="paso ${E.seccion === s ? "activo" : ""}" data-seccion="${s}"><span class="marca ${est}">${est === "mal" ? "!" : est === "aviso" ? "·" : ""}</span>${t}</button>`;
+    h += `<button class="paso ${E.seccion === s ? "activo" : ""}" data-seccion="${s}"><span class="marca ${est}">${est === "mal" ? IC.alerta : ""}</span>${t}</button>`;
     if (s === "boundary_conditions" && E.project) {
       for (const { c, lista, i } of condiciones()) {
         const act = E.activa?.lista === lista && E.activa?.i === i;
@@ -561,8 +572,8 @@ function pintaArbol() {
     }
   }
   const listo = E.caso && !E.errors.length && E.check?.valid && !E.job.running;
-  const motivo = !E.caso ? "Create or open a case." : E.job.running ? `${E.job.kind === "mesh" ? "Meshing" : "Analysing"}: ${E.job.step || "…"}`
-    : E.errors.length ? "Fix the settings marked in red." : !E.check ? "Checking…" : !E.check.valid ? "Fix the pre-check errors." : E.result && !E.result.stale ? "Results are up to date." : "Ready to run.";
+  const motivo = !E.caso ? "Create or open a case" : E.job.running ? `${E.job.kind === "mesh" ? "Meshing" : "Analysing"}: ${E.job.step || "…"}`
+    : E.errors.length ? "Fix the settings marked in red" : !E.check ? "Checking…" : !E.check.valid ? "Fix the pre-check errors" : E.result && !E.result.stale ? "Results are up to date" : "Ready to run";
   h += `<div id="analizar-caja"><button class="principal" id="analizar" ${listo ? "" : "disabled"}>${E.job.running && E.job.kind === "run" ? "Analysing…" : E.result ? "Run again" : "Run analysis"}</button><p>${esc(motivo)}</p></div>`;
   $("#pasos").innerHTML = h;
 }
@@ -588,7 +599,7 @@ function campo(a, opciones = {}) {
   else if (a.type === "path" && opciones.soloLectura) entrada = `<code>${esc(v ?? "—")}</code>`;
   else entrada = `<input type="text" id="${id}" data-ruta="${a.path}" value="${esc(v ?? "")}" ${a.nullable ? 'placeholder="default"' : ""}>`;
   const restaurar = propio && JSON.stringify(v) !== JSON.stringify(a.default) && !opciones.soloLectura
-    ? `<button class="mini restaurar" data-restaurar="${a.path}" title="Restore default (${esc(a.default === null ? "auto" : JSON.stringify(a.default))})" aria-label="Restore default">↺</button>` : "";
+    ? `<button class="mini restaurar" data-restaurar="${a.path}" title="Restore default (${esc(a.default === null ? "auto" : JSON.stringify(a.default))})" aria-label="Restore default">${IC.restaurar}</button>` : "";
   return `<div class="campo ${a.level === "advanced" ? "avanzado" : ""}">
     <label for="${id}" title="${esc(a.help)}">${esc(opciones.etiqueta || etiqueta(a))}${a.required ? " *" : ""}<span class="ayuda" title="${esc(a.help)}">?</span></label>
     <span class="entrada">${entrada}${a.unit ? `<span class="unidad">${esc(a.unit)}</span>` : ""}${restaurar}</span>
@@ -621,7 +632,7 @@ function panelInicio() {
     <div class="nota aviso">LAMINAX is free MIT software with no warranty. Results are estimates, not a certification: have a competent engineer review them, and test the part.</div>`;
 }
 const soltar = (tipo, tit, ext, dato) => `<label class="soltar ${dato ? "cargado" : ""}" data-tipo="${tipo}">
-  <input type="file" accept="${ext}" data-tipo="${tipo}">${dato ? `✓ ${tit} loaded. Click or drop to replace it.` : `${tit}: drop the file here or click`}</label>`;
+  <input type="file" accept="${ext}" data-tipo="${tipo}">${dato ? `${IC.hecho}<span>${tit} loaded · click or drop to replace</span>` : `${IC.subir}<span>${tit}: drop the file here or click</span>`}</label>`;
 function pGeometria() {
   const s = E.stl;
   let h = `<h2>Geometry</h2>${soltar("stl", "STL", ".stl", s)}`;
@@ -688,7 +699,7 @@ function pMalla() {
       <dt>Bead width</dt><dd>${n1(m.w_cordon_mm, 2)} mm</dd></dl>
       <p class="pista">Quality 1 is a regular tetrahedron. Below 0.2 an element is flattened; a few do not affect the result.</p>`;
     if (m.alineacion_ambigua) h += `<div class="nota aviso">The part is almost symmetric, so the STL to G-code rotation is ambiguous. Check in “Material read” that walls and infill fall where they should, or set <code>geometry.rotation_z_deg</code>.</div>`;
-  } else if (!E.job.running) h += `<p class="pista">No mesh for the current settings yet.</p>`;
+  } else if (!E.job.running) h += `<p class="pista">No mesh for the current settings yet</p>`;
   return h;
 }
 
@@ -699,7 +710,7 @@ function editorRegion(lista, i, c) {
   const xyz = (k, etq) => `<div class="campo"><label>${etq}<span class="ayuda" title="Point [x, y, z] in mm, in the STL coordinates shown in the view.">?</span></label><span class="entrada tres">${[0, 1, 2].map((j) => `<input type="number" step="any" data-reg="${k}" data-k="${j}" value="${(r[k] || [])[j] ?? ""}" aria-label="${etq} ${"XYZ"[j]}">`).join("")}<span class="unidad">mm</span></span><div data-notas="${base}.region.${k}">${notas(`${base}.region.${k}`)}</div></div>`;
   let h = `<div class="campo"><label for="reg-tipo">Region</label><span class="entrada"><select id="reg-tipo">${tipos.map(([v, t]) => `<option value="${v}" ${r.type === v ? "selected" : ""}>${t}</option>`).join("")}</select></span></div>`;
   if (r.type === "faces") {
-    h += `<p class="pista">Click faces in the view to add them, right-click to remove. ${tris.length ? `${ent(tris.length)} triangles, ${n1(A)} mm².` : "No faces yet."}</p>
+    h += `<p class="pista">Click faces in the view to add them, right-click to remove. ${tris.length ? `${ent(tris.length)} triangles, ${n1(A)} mm².` : "No faces yet"}</p>
       <div class="rango-et"><label for="ang-v">Max fold between triangles</label><span>${E.gui.anguloVecino}°</span></div>
       <input id="ang-v" type="range" min="1" max="60" step="1" value="${E.gui.anguloVecino}">
       <div class="pista">Lower it if too much is selected; raise it to follow a curved surface.</div>
@@ -749,7 +760,7 @@ function pContorno() {
     const tris = trisDe(lista, i), act = E.activa?.lista === lista && E.activa?.i === i;
     const extra = lista === "loads" && Array.isArray(c.force_N) ? ` · ${n1(Math.hypot(...c.force_N), 0)} N` : "";
     const err = mensajes().some((x) => x.nivel === "mal" && x.path.startsWith(`boundary_conditions.${lista}[${i}]`));
-    return `<button class="cond ${act ? "activa" : ""}" data-cond="${lista}:${i}"><span class="cond-cab"><span class="punto" style="background:var(${lista === "supports" ? "--azul" : "--rojo"})"></span>${esc(c.name || "")}${err ? ' <span class="mal-txt">!</span>' : ""}
+    return `<button class="cond ${act ? "activa" : ""}" data-cond="${lista}:${i}"><span class="cond-cab"><span class="punto" style="background:var(${lista === "supports" ? "--azul" : "--rojo"})"></span>${esc(c.name || "")}${err ? `<span class="mal-txt" title="Has errors">${IC.alerta}</span>` : ""}
       <span class="cond-area">${esc(c.region?.type || "?")}${tris.length ? ` · ${n1(areaDe(tris))} mm²` : " · no faces"}${extra}</span></span></button>`;
   };
   return `<h2>Boundary conditions</h2>
@@ -779,7 +790,7 @@ function recursos() {
   }
   const todos = [...ch.errors.map((x) => ["mal", x]), ...ch.warnings.map((x) => ["aviso", x])];
   h += todos.length ? todos.map(([c, x]) => `<div class="nota ${c}">${x.path ? `<a href="#" data-ir="${esc(x.path)}"><code>${esc(x.path)}</code></a> ` : ""}${esc(x.message)}</div>`).join("")
-    : `<div class="nota ok">Pre-checks passed.</div>`;
+    : `<div class="nota ok">Pre-checks passed</div>`;
   return h;
 }
 function pintaRecursos() { const r = $("#recursos"); if (r) r.innerHTML = recursos(); }
@@ -811,17 +822,17 @@ function pResultados() {
   h += `<button class="principal" id="analizar2" ${listo ? "" : "disabled"}>${E.job.running && E.job.kind === "run" ? "Analysing…" : E.result ? "Run again" : "Run analysis"}</button>`;
   h += trabajo("run");
   const r = E.result;
-  if (!r) return h + (E.job.running ? "" : `<p class="pista">No results yet.</p>`);
+  if (!r) return h + (E.job.running ? "" : `<p class="pista">No results yet</p>`);
   if (r.stale) h += `<div class="nota aviso">Settings changed since this analysis: these results no longer match them.</div>`;
   const obj = r.target, cl = (x) => (x < 1 ? "mal" : x >= obj ? "ok" : "");
   h += `<h3>Last analysis</h3><div class="veredicto ${r.class}">${esc(r.verdict)}<small>target FoS ${n1(obj, 1)}</small></div>
     <div class="metricas">
-    <div class="metrica ${cl(r.fos_walls)}"><small>FoS walls and skins</small><b>${fm(r.fos_walls)}</b></div>
-    <div class="metrica ${cl(r.fos_infill)}"><small>FoS infill</small><b>${fm(r.fos_infill)}</b></div>
-    <div class="metrica"><small>Max deflection</small><b>${n1(r.deflection_mm, 2)} mm</b></div>
-    <div class="metrica"><small>First local failure</small><b>${n1(r.failure_load_N, 0)} N</b></div></div>
-    <p class="pista">${esc(r.failure_mode)}.</p>
-    <details class="ayuda"><summary>How to read the FoS</summary>
+    <div class="metrica ${cl(r.fos_walls)}"><small>FoS walls and skins</small><b>${lec(fm(r.fos_walls))}</b></div>
+    <div class="metrica ${cl(r.fos_infill)}"><small>FoS infill</small><b>${lec(fm(r.fos_infill))}</b></div>
+    <div class="metrica"><small>Max deflection</small><b>${lec(n1(r.deflection_mm, 2), "mm")}</b></div>
+    <div class="metrica"><small>First local failure</small><b>${lec(n1(r.failure_load_N, 0), "N")}</b></div></div>
+    <p class="pista">${esc(r.failure_mode)}</p>
+    <details class="explica"><summary>How to read the FoS</summary>
       <p><b>FoS = how many times the load the part carries before it starts to break.</b> With ${n1(r.fos, 2)}, the part starts to fail at about ${n1(r.failure_load_N, 0)} N (${n1(r.fos, 2)} × ${n1(r.load_N, 0)} N). 1 means it breaks at this load; 2, that it carries twice as much.</p>
       <p><b>Two numbers because there are two materials.</b> Walls and skins are solid plastic; the infill is a lattice of thin lines, weaker. If the infill fails first the part is damaged inside but the walls still hold it, so the verdict uses the walls to say whether it holds and the infill to add reservations.</p>
       <p><b>Verdict</b> with target ${n1(r.target, 1)}: PASSES if walls and infill reach the target; WITH RESERVATIONS if the walls do but the infill does not; BELOW TARGET if the walls carry the load (FoS ≥ 1) without the margin; FAILS if they do not.</p>
@@ -892,7 +903,7 @@ function pintaControles() {
     <label class="chk"><input type="checkbox" id="v-fuera" ${o.fueraGris ? "checked" : ""}> Out of range in grey</label>`}
     ${V.U ? `<div class="et">Deformed <span id="v-def-t">×${o.deformada}</span></div><input id="v-def" type="range" min="0" max="${kmax}" step="${Math.max(1, Math.round(kmax / 40))}" value="${o.deformada}">` : ""}
     <div class="et">Section <button class="mini" id="v-sin-cortes">Reset</button></div>
-    ${["x", "y", "z"].map((e) => `<div class="corte"><span>${e.toUpperCase()}</span><input id="v-c${e}" type="range" min="0" max="1" step="0.005" value="${o.cortes[e].pos}" aria-label="Section along ${e.toUpperCase()}"><button class="mini ${o.cortes[e].inv ? "activo" : ""}" id="v-i${e}" title="Keep the other side" aria-label="Flip the ${e.toUpperCase()} section">⇄</button></div>`).join("")}
+    ${["x", "y", "z"].map((e) => `<div class="corte"><span>${e.toUpperCase()}</span><input id="v-c${e}" type="range" min="0" max="1" step="0.005" value="${o.cortes[e].pos}" aria-label="Section along ${e.toUpperCase()}"><button class="mini ${o.cortes[e].inv ? "activo" : ""}" id="v-i${e}" title="Keep the other side" aria-label="Flip the ${e.toUpperCase()} section">${IC.girar}</button></div>`).join("")}
     ${cat ? "" : `<label class="chk"><input type="checkbox" id="v-umb" ${o.umbral.activo ? "checked" : ""}> Show only where</label>
     ${o.umbral.activo ? `<div class="dos"><select id="v-umbm"><option value="bajo" ${o.umbral.modo === "bajo" ? "selected" : ""}>is below</option><option value="sobre" ${o.umbral.modo === "sobre" ? "selected" : ""}>is above</option></select><input id="v-umbv" type="number" step="any" value="${o.umbral.valor}"></div>` : ""}`}
     <label class="chk"><input type="checkbox" id="v-aris" ${o.verAristas ? "checked" : ""}> Mesh edges</label>
