@@ -97,7 +97,7 @@ The solver itself is checked against analytical solutions (tension, bending with
 rotated orthotropy, thermal strain, a manufactured solution, the Kirsch plate…):
 
 ```bash
-python verificacion/run_all.py T1-T4 T7-T12 T14-T16 T18-T20   # ~10 min; all of it takes longer
+python verificacion/run_all.py T1-T4 T7-T12 T14-T16 T18-T21   # ~10 min; all of it takes longer
 ```
 
 ## Supported slicers

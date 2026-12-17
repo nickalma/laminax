@@ -19,6 +19,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import rutas     # noqa: E402  (antes que nada que importe dolfinx)
 import ajustes   # noqa: E402
+import comprobaciones  # noqa: E402
 
 VERSION = "1.0.0.dev0"
 
@@ -57,8 +58,22 @@ def cmd_new(a):
     print(f"✓ Created {ruta}. Edit the supports and loads, then: python laminax.py validate {ruta}")
 
 
+def _comprobar(p, ruta):
+    """Comprobaciones previas: errores -> no se sigue; avisos -> se enseñan."""
+    errores, avisos, info = comprobaciones.comprobar(p, os.path.dirname(os.path.abspath(ruta)))
+    for t in avisos:
+        print(f"⚠ {t}")
+    if errores:
+        print(f"✗ {ruta} cannot be analysed:", file=sys.stderr)
+        for t in errores:
+            print(f"  - {t}", file=sys.stderr)
+        sys.exit(2)
+    return info
+
+
 def cmd_validate(a):
     p = _cargar(a.project)
+    info = _comprobar(p, a.project)
     cc = p["boundary_conditions"]
     print(f"✓ {a.project} is valid")
     print(f"   part:      {p['geometry']['stl']}  +  {p['print']['gcode']}")
@@ -67,10 +82,16 @@ def cmd_validate(a):
     print(f"   supports:  {len(cc['supports'])}   loads: {len(cc['loads'])}"
           f"{'   thermal: ' + str(cc['thermal']['delta_T_C']) + ' °C' if cc['thermal']['enabled'] else ''}")
     print(f"   results:   {carpeta_salida(p, a.project)}")
+    s_mm, g_mm = info.get("stl_mm"), info.get("gcode_mm")
+    if s_mm is not None and g_mm is not None:
+        print(f"   STL:       {info['stl_triangulos']:,} triangles, {' × '.join(f'{v:.1f}' for v in s_mm)} mm")
+        print(f"   G-code:    {info['gcode_capas']} layers, printed {' × '.join(f'{v:.1f}' for v in g_mm)} mm")
+    print(f"   memory:    up to {_gb(info['memoria_max'])} at the mesh limit")
 
 
 def cmd_run(a):
     p = _cargar(a.project)
+    _comprobar(p, a.project)
     salida = carpeta_salida(p, a.project)
     os.makedirs(salida, exist_ok=True)
     config = ajustes.a_config_motor(p, os.path.dirname(os.path.abspath(a.project)), salida)

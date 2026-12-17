@@ -11,6 +11,8 @@ escriba en ~/.cache.
 """
 import os
 import shutil
+import sys
+import traceback
 
 MOTOR = os.path.dirname(os.path.abspath(__file__))
 TRABAJO = os.path.abspath(os.path.expanduser(os.environ.get("LAMINAX_WORKDIR") or os.path.join(MOTOR, ".trabajo")))
@@ -59,3 +61,33 @@ def limpiar(todo=False):
             n += tamano(d)
             shutil.rmtree(d, ignore_errors=True)
     return n
+
+
+# ----------------------------------------------------------------------------- errores sin traceback
+REGISTRO_ERROR = os.path.join(TRABAJO, "last_error.log")
+ISSUES = "https://github.com/nickalma/laminax/issues"
+
+
+def _excepthook(tipo, valor, tb):
+    """Un error inesperado no debe enseñar un traceback al usuario: mensaje corto y el detalle a un
+    fichero que puede adjuntar al informar del fallo. LAMINAX_DEBUG=1 enseña el traceback."""
+    if issubclass(tipo, KeyboardInterrupt):
+        print("\nStopped.", file=sys.stderr)
+        return
+    detalle = "".join(traceback.format_exception(tipo, valor, tb))
+    if os.environ.get("LAMINAX_DEBUG"):
+        sys.stderr.write(detalle)
+        return
+    try:
+        with open(REGISTRO_ERROR, "w", encoding="utf-8") as f:
+            f.write(f"{' '.join(sys.argv)}\n\n{detalle}")
+        donde = f"Details saved to {REGISTRO_ERROR}"
+    except OSError:
+        donde = "Run again with LAMINAX_DEBUG=1 for details"
+    print(f"\n✗ LAMINAX stopped in {os.path.basename(sys.argv[0])}: {tipo.__name__}: {valor}\n"
+          f"  {donde}.\n"
+          f"  If the input files are fine, this is a bug: please report it at {ISSUES} with that file.",
+          file=sys.stderr)
+
+
+sys.excepthook = _excepthook

@@ -12,6 +12,12 @@ All notable changes are listed here. The project follows [semantic versioning](h
 - A single work folder (`.trabajo/` or `$LAMINAX_WORKDIR`) for meshes, cache (capped at 2 GB), results and
   compiled kernels.
 - Continuous integration on Linux and macOS.
+- Pre-checks before meshing (`validate` and `run`): unreadable or empty STL, G-code without extrusions,
+  in inches or without feature comments, STL and G-code of different parts (rotation- and scale-invariant
+  shape comparison), picked faces that no longer exist, regions that miss the part, multi-extruder prints,
+  and a memory estimate against the computer's RAM.
+- Unexpected errors print a short message and save the details to `.trabajo/last_error.log` instead of a
+  traceback (`LAMINAX_DEBUG=1` shows it).
 
 ### Changed
 - Advanced engine options are project settings instead of environment variables (the variables still work

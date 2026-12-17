@@ -28,6 +28,7 @@ import test_calibracion
 import test_puentes
 import test_ajustes
 import test_cli
+import test_comprobaciones
 
 if __name__ == "__main__":
     print("\n" + "#" * 70)
@@ -55,6 +56,7 @@ if __name__ == "__main__":
         ("T18 Piel impresa en puente", test_puentes.test),
         ("T19 Ajustes del proyecto", test_ajustes.test),
         ("T20 Línea de comandos de principio a fin", test_cli.test),
+        ("T21 Comprobaciones previas y errores sin traceback", test_comprobaciones.test),
     ]
 
     def _elegidas(args):

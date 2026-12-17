@@ -16,6 +16,32 @@ import matplotlib.pyplot as plt
 TIPOS_AJENOS = ('SKIRT', 'BRIM', 'RAFT', 'SUPPORT', 'PRIME-TOWER', 'PRIME TOWER', 'WIPE',
                 'CUSTOM')
 
+def clasificar_tipo(comentario, con_soportes=False):
+    """';TYPE:...' -> 1 pared, 2 piel (maciza), 3 relleno, 0 desconocido, -1 ajeno, -2 soporte.
+
+    MATERIAL AJENO A LA PIEZA (falda, brim, balsa, soportes, torre de purga): se descarta ENTERO.
+    Si se depositara, (a) inflaría el bbox del G-code -> el detector de escala STL<->G-code creería
+    que la pieza se imprimió más grande y podría reescalar la malla, y (b) ensuciaría el mapa de
+    material y la anchura de cordón. Casi todo G-code real lleva falda o brim.
+    Puentes y rellenos de hueco son material MACIZO aunque el nombre diga "infill"/"fill" ('Bridge
+    infill', 'Gap infill'): van antes que FILL. Antes 'Bridge' de Orca quedaba sin tipo y se perdía
+    (hasta un 11 % del material). La usan el lector y las comprobaciones previas (comprobaciones.py)."""
+    t = comentario.upper()
+    if con_soportes and 'SUPPORT' in t:
+        return -2                                   # no es la pieza, pero la sostiene al imprimir
+    if any(k in t for k in TIPOS_AJENOS):
+        return -1
+    if 'WALL' in t or 'PERIMETER' in t or 'SHELL' in t:
+        return 1
+    if 'BRIDGE' in t or 'GAP' in t:
+        return 2
+    if 'SKIN' in t or 'TOP' in t or 'BOTTOM' in t or 'SOLID' in t:
+        return 2
+    if 'FILL' in t or 'INFILL' in t:
+        return 3
+    return 0
+
+
 
 def detectar_diametro_filamento(file_path, defecto=1.75):
     """Lee el diámetro de filamento de los comentarios del G-code (típico: '; filament_diameter
@@ -133,29 +159,7 @@ def read_gcode_path_dense(file_path, min_x=-1e6, max_x=1e6, min_y=-1e6, max_y=1e
 
                 # Detectar tipo de zona
                 if line_raw.startswith(';TYPE:') or line_raw.startswith('; TYPE:'):
-                    tipo_str = line_raw.upper()
-                    # MATERIAL AJENO A LA PIEZA (falda, brim, balsa, soportes, torre de purga).
-                    # Se descarta ENTERO: no es la pieza. Si se depositara, (a) inflaría el bbox
-                    # del G-code -> el detector de escala STL<->G-code creería que la pieza se
-                    # imprimió más grande y podría reescalar la malla, y (b) ensuciaría el mapa
-                    # de material y la anchura de cordón. Casi todo G-code real lleva falda o brim.
-                    if con_soportes and 'SUPPORT' in tipo_str:
-                        current_type_id = -2        # no es la pieza, pero la sostiene al imprimir
-                    elif any(k in tipo_str for k in TIPOS_AJENOS):
-                        current_type_id = -1
-                    elif 'WALL' in tipo_str or 'PERIMETER' in tipo_str or 'SHELL' in tipo_str:
-                        current_type_id = 1
-                    # Puentes y rellenos de hueco son material MACIZO aunque el nombre diga
-                    # "infill"/"fill" ('Bridge infill', 'Gap infill'). Van antes que FILL. Antes
-                    # 'Bridge' de Orca quedaba sin tipo y se perdía (hasta un 11% del material).
-                    elif 'BRIDGE' in tipo_str or 'GAP' in tipo_str:
-                        current_type_id = 2
-                    elif 'SKIN' in tipo_str or 'TOP' in tipo_str or 'BOTTOM' in tipo_str or 'SOLID' in tipo_str:
-                        current_type_id = 2
-                    elif 'FILL' in tipo_str or 'INFILL' in tipo_str:
-                        current_type_id = 3
-                    else:
-                        current_type_id = 0
+                    current_type_id = clasificar_tipo(line_raw, con_soportes)
 
                 line_clean = line_raw.split(';')[0].strip()
                 if not line_clean:
