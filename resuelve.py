@@ -450,7 +450,7 @@ if "anclajes" in config.get("condiciones_contorno", {}):
                 "union": anclaje.get("union", {"tipo": "ideal"}),
                 "tipo": anclaje.get("tipo"), "cara": anclaje.get("cara"),   # geometría para la figura
                 "triangulos": anclaje.get("triangulos"),
-                "coords": anclaje.get("coords"),
+                "coords": anclaje.get("coords"), "radio": anclaje.get("radio"),
                 "facets": facets  # <--- NUEVO: Guardamos la geometría para el residual
             }
             marker_id += 1
@@ -1197,7 +1197,7 @@ for m_id, datos in anclajes_aplicados.items():
             
         elif tipo_union == "bolt":
             # Extraemos radio real desde la configuración original del contorno
-            radio = anclaje.get("radio", None)
+            radio = datos.get("radio")   # el de ESTE apoyo (antes leía la variable del último bucle)
             
             if radio:
                 # El área que nos da FEM es la pared del cilindro: A = 2*pi*r * espesor

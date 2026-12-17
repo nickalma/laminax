@@ -37,3 +37,5 @@ All notable changes are listed here. The project follows [semantic versioning](h
 
 ### Fixed
 - The infill pattern saved by the Cura application (`;SETTING_3` lines) was not read.
+- The bolt joint check used the radius of the last support in the list instead of its own, so with several
+  supports a bolt could go unchecked.
