@@ -1,5 +1,5 @@
 {
-    "nombre": "PLA Genérico",
+    "nombre": "Generic PLA",
     "densidad_g_cm3": 1.24,
     "material_filamento": {
         "E_xyz": [

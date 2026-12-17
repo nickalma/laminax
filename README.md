@@ -44,12 +44,30 @@ python laminax.py validate bracket.laminax.json
 python laminax.py run bracket.laminax.json
 ```
 
-Or use the interface: `python laminax.py gui` (on macOS you can double-click `LAMINAX.command`) and open
-<http://127.0.0.1:8765>. Load the STL and G-code, pick faces for supports and loads, run, and explore the
-results in 3D.
+`python laminax.py mesh bracket.laminax.json` only meshes the part and reads its material, without
+solving: useful to check the mesh before setting up the load case.
 
 The STL and the G-code must be the **same part, sliced as printed**. Scale and rotation between them
 are detected automatically.
+
+### The interface
+
+`python laminax.py gui` (on macOS you can double-click `LAMINAX.command`) and open
+<http://127.0.0.1:8765>. It only listens on your own computer.
+
+- Each case is a normal project: a folder `.trabajo/projects/gui/<name>/` with `project.laminax.json`
+  and the uploaded `part.stl` and `part.gcode`. You can open that file with the command line too.
+- The settings follow the project sections (Geometry → Print → Material → Mesh → Boundary conditions →
+  Solver → Results). Each field shows its unit, help on the **?** and a **↺** to restore the default.
+  **Advanced** shows the advanced settings too, as in a slicer.
+- Problems from validation and the pre-checks appear next to the field they belong to.
+- Supports and loads: pick faces on the part, or use a box, a cylinder or a bounding-box end, optionally
+  filtered by the direction the face looks at. Joints can be ideal, adhesive or bolted, and a temperature
+  change can be added.
+- Before running it shows the memory the analysis needs against your RAM. The engine output streams into
+  a log panel; errors never show a Python traceback (details go to `.trabajo/last_error.log`).
+- Results are shown in 3D (FoS, stresses, displacement, the material read from the G-code) with the PDF
+  report, a ParaView file and a CSV to download.
 
 ## The project file
 

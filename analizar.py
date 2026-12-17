@@ -38,9 +38,9 @@ def paso(titulo, cmd):
     t = time.perf_counter()
     r = subprocess.run([PY] + cmd, cwd=AQUI)
     if r.returncode != 0:
-        print(f"\n❌ Falló: {titulo} (código {r.returncode}). Se detiene el análisis.")
+        print(f"\n✗ Failed: {titulo} (exit code {r.returncode}). The analysis stops here.")
         sys.exit(r.returncode)
-    print(f"   ✓ completado ({time.perf_counter() - t:.1f} s)")
+    print(f"   ✓ done ({time.perf_counter() - t:.1f} s)")
 
 
 def _malla_lista(config_rel):
@@ -68,7 +68,7 @@ def comprobar_malla(config_rel, mat):
             json.dump(c, f)
         for cmd in (["prepara_pieza.py", "--config", ruta], ["resuelve.py", "--config", ruta, "--mat", mat]):
             if subprocess.run([PY] + cmd, cwd=AQUI).returncode != 0:
-                print("   ⚠️  No se pudo construir la malla gruesa: sin comprobación de malla.")
+                print("   ⚠ The coarser mesh could not be built: no mesh check.")
                 with open(salida, "w") as f:
                     json.dump({"ok": False}, f)
                 return
@@ -80,7 +80,7 @@ def comprobar_malla(config_rel, mat):
            "variacion_fos_pct": var("factor_seguridad_minimo")}
     with open(salida, "w") as f:
         json.dump(res, f)
-    print(f"   Malla ×1.5: desplazamiento {res['variacion_despl_pct']} %, FoS {res['variacion_fos_pct']} %")
+    print(f"   Mesh ×1.5: displacement changes {res['variacion_despl_pct']} %, FoS {res['variacion_fos_pct']} %")
 
 
 def main():
@@ -100,11 +100,11 @@ def main():
     args = ap.parse_args()
 
     t0 = time.perf_counter()
-    print("🚀 LAMINAX — análisis completo")
+    print("LAMINAX — full analysis")
     print(f"   Config:   {args.config}")
     print(f"   Material: {args.mat}")
     if args.convergencia:
-        print("   + estudio de convergencia de malla")
+        print("   + mesh convergence study")
 
     if args.convergencia:
         # convergencia.py ya hace prepara+resuelve internamente y restaura el caso por
@@ -112,29 +112,29 @@ def main():
         cmd = ["convergencia.py", "--config", args.config, "--mat", args.mat]
         if args.objetivos:
             cmd += ["--objetivos"] + list(args.objetivos)
-        paso("Preparación + resolución + convergencia de malla", cmd)
+        paso("Preparation + solve + mesh convergence", cmd)
     else:
         if args.reusar_malla and _malla_lista(args.config):
-            print("\n▶  PASO 1/3 · Preparación: se reutiliza la malla ya generada para este caso")
+            print("\n▶  STEP 1/3 · Reusing the mesh already generated for this case")
         else:
-            paso("PASO 1/3 · Preparación (malla del STL + material del G-code)",
+            paso("STEP 1/3 · Preparation (mesh from the STL + material from the G-code)",
                  ["prepara_pieza.py", "--config", args.config])
-        paso("PASO 2/3 · Resolución (FEM verificado + reporte de fallo)",
+        paso("STEP 2/3 · Solve (FEM + failure assessment)",
              ["resuelve.py", "--config", args.config, "--mat", args.mat])
         if args.comprobar_malla:
-            print("\n" + "=" * 72 + "\n▶  COMPROBANDO MALLA (aristas ×1.5)\n" + "=" * 72)
+            print("\n" + "=" * 72 + "\n▶  MESH CHECK (edges ×1.5)\n" + "=" * 72)
             comprobar_malla(args.config, args.mat)
 
     if args.sin_informe:
-        print("\n▶  PASO 3/3 · Informe PDF: desactivado (results.pdf_report = false)")
+        print("\n▶  STEP 3/3 · PDF report: off (results.pdf_report = false)")
     else:
-        paso("PASO 3/3 · Informe PDF (render 3D + gráficas + documento)",
+        paso("STEP 3/3 · PDF report (3D renders + charts + document)",
              ["informe.py", "--config", args.config, "--mat", args.mat])
 
     # CONTROL DE CALIDAD PRE-ENTREGA: el checklist corre SIEMPRE al final. No bloquea
     # (la decisión de entregar es del ingeniero), pero deja el veredicto a la vista.
     print("\n" + "=" * 72)
-    print("▶  CONTROL DE CALIDAD (checklist de entrega)")
+    print("▶  QUALITY CHECK (delivery checklist)")
     print("=" * 72)
     subprocess.run([PY, "checklist.py", "--config", args.config], cwd=AQUI)
 
@@ -142,10 +142,10 @@ def main():
     with open(os.path.join(AQUI, args.config)) as f:
         arch = json.load(f)["archivos"]
     print("\n" + "=" * 72)
-    print(f"✅ Análisis completo en {time.perf_counter() - t0:.1f} s")
-    print(f"   Resultados: {os.path.dirname(os.path.join(AQUI, arch['output_report']))}")
+    print(f"✓ Analysis finished in {time.perf_counter() - t0:.1f} s")
+    print(f"   Results:  {os.path.dirname(os.path.join(AQUI, arch['output_report']))}")
     if not args.sin_informe:
-        print(f"   Informe:    {os.path.join(AQUI, arch['output_pdf'])}")
+        print(f"   Report:   {os.path.join(AQUI, arch['output_pdf'])}")
     print("=" * 72)
 
 

@@ -34,7 +34,7 @@ def _corre(c):
                            cwd=MOTOR, capture_output=True, text=True)
         if r.returncode != 0:
             raise RuntimeError(r.stdout[-800:])
-        area = float(re.search(r"repartidos en ([0-9.]+) mm²", r.stdout).group(1))
+        area = float(re.search(r"spread over ([0-9.]+) mm²", r.stdout).group(1))
         with open(c["archivos"]["output_report"]) as f:
             return area, json.load(f)
 

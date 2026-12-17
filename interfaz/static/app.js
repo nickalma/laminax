@@ -1,39 +1,47 @@
+/* app.js — Interfaz local de LAMINAX.
+   Cada caso es un proyecto project.laminax.json normal (el de la línea de comandos). Los paneles de
+   ajustes se generan del esquema de ajustes.py (/api/schema): árbol tipo FEA Geometry → Print →
+   Material → Mesh → Boundary conditions → Solver → Results, con un interruptor «Advanced» como en los
+   slicers. Todo lo que ve el usuario va en inglés. */
 import * as THREE from "three";
 import { OrbitControls } from "/static/vendor/OrbitControls.js";
 import { Visor } from "/static/visor.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const n1 = (x, d = 1) => Number(x).toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
-const nv = (x, d = 3) => (Math.abs(x) >= 1000 ? Math.round(x).toLocaleString("es-ES") : Number(x).toLocaleString("es-ES", { maximumSignificantDigits: d }));
+const LOC = "en-US";
+const n1 = (x, d = 1) => Number(x).toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d });
+const nv = (x, d = 3) => (Math.abs(x) >= 1000 ? Math.round(x).toLocaleString(LOC) : Number(x).toLocaleString(LOC, { maximumSignificantDigits: d }));
+const ent = (x) => Number(x).toLocaleString(LOC);
+const gb = (b) => (b >= 1024 ** 3 ? `${n1(b / 1024 ** 3, 1)} GB` : `${Math.round(b / 1024 ** 2)} MB`);
 // Números de un eje: los decimales los marca el ancho del rango, y lo que es ruido frente a él es 0.
 function nEje(x, a, b) {
   const ancho = Math.abs(b - a) || Math.abs(x) || 1;
   if (Math.abs(x) < ancho * 1e-6) x = 0;
   const dec = Math.min(4, Math.max(0, 2 - Math.floor(Math.log10(ancho))));
-  return Number(x).toLocaleString("es-ES", { minimumFractionDigits: 0, maximumFractionDigits: dec });
+  return Number(x).toLocaleString(LOC, { minimumFractionDigits: 0, maximumFractionDigits: dec, useGrouping: false });
 }
-const COLOR = { base: [0.72, 0.75, 0.75], apoyo: [0.22, 0.54, 0.87], carga: [0.89, 0.29, 0.29], previo: [0.92, 0.6, 0.2] };
-// Modos de malla: arista en cordones y tope de elementos, los mismos que MODOS_MALLA del servidor.
-const MODOS = [
-  ["rapida", "Rápida", "borrador: para probar la configuración", 4.0, 60000],
-  ["auto", "Automática", "recomendada: 2,5 cordones, con tope según el tamaño", 2.5, 150000],
-  ["fina", "Fina", "aristas ×0,64: unas 4 veces más elementos", 1.6, 450000],
-  ["personalizada", "Personalizada", "eliges la arista, el tope y el orden", null, null],
-];
-const MALLA_DEF = { modo: "auto", arista_mm: null, tope: 150000, orden: 2, convergencia: false };
+const COLOR = { base: [0.72, 0.75, 0.75], supports: [0.22, 0.54, 0.87], loads: [0.89, 0.29, 0.29], previo: [0.92, 0.6, 0.2] };
+const SECCIONES = [["geometry", "Geometry"], ["print", "Print"], ["material", "Material"], ["mesh", "Mesh"],
+  ["boundary_conditions", "Boundary conditions"], ["solver", "Solver"], ["results", "Results"]];
+const EJES = { "+X": [1, 0, 0], "-X": [-1, 0, 0], "+Y": [0, 1, 0], "-Y": [0, -1, 0], "+Z": [0, 0, 1], "-Z": [0, 0, -1] };
+const ETQ_UNION = { tensile_limit_MPa: ["Tensile limit", "MPa"], shear_limit_MPa: ["Shear limit", "MPa"], bearing_limit_MPa: ["Bearing limit", "MPa"], shear_limit_N: ["Shear limit", "N"] };
+const AYUDA_UNION = {
+  ideal: "Perfectly rigid support: the part cannot move there. Stress right next to it is not reliable.",
+  adhesive: "Glued joint: rigid support, and the glue line is checked against its tensile and shear limits.",
+  bolt: "Bolted joint: rigid support, and the hole is checked for bearing and the bolt for shear.",
+};
 
 const E = {
-  caso: null, stl: null, gcode: null, comparacion: null, dudosoAceptado: false,
-  condiciones: [], activa: null, modo: "clic", anguloVecino: 15, anguloSemilla: 45,
-  malla: { ...MALLA_DEF }, mallaEstado: { lista: false, en_marcha: false, meta: null, error: null, paso: "" },
-  revision: { fos_objetivo: 2.0, material: "pla.json", cliente: "", confirmada: false },
-  paso: 1, resultado: null, error: null, enMarcha: false, pasoMotor: "", desfasado: false, materiales: ["pla.json"],
-  verCondiciones: true, sonda: null,
+  schema: null, caso: null, project: null, gui: { anguloVecino: 15, anguloSemilla: 45 },
+  errors: [], check: null, stl: null, gcode: null, fileErrors: {},
+  mesh: { ready: false, meta: null }, job: { running: false, kind: null, step: "", exit_code: null, busy: null }, log: "", logOffset: 0,
+  result: null, seccion: "geometry", avanzado: localStorage.getItem("laminax.advanced") === "1",
+  activa: null, sonda: null, verCondiciones: true, aviso: "",
 };
 
 /* ---------- Escena ---------- */
-const G = { tri: 0, normal: null, area: null, vecinos: null, malla: null, duenio: null, previo: null };
+const G = { tri: 0, normal: null, area: null, vecinos: null, malla: null, duenio: null, previo: null, centro: null };
 const lienzo = $("#lienzo");
 const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, preserveDrawingBuffer: true });
 render.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -46,8 +54,8 @@ control.enableDamping = false;
 escena.add(new THREE.HemisphereLight(0xffffff, 0x8a9496, 1.5));
 const luz = new THREE.DirectionalLight(0xffffff, 1.5);
 escena.add(luz);
-const flechas = new THREE.Group();
-escena.add(flechas);
+const flechas = new THREE.Group(), guias = new THREE.Group();
+escena.add(flechas, guias);
 let bordes = null, ejes = null, marcas = null;
 
 function dibuja() {
@@ -70,7 +78,7 @@ new ResizeObserver(ajusta).observe($("#vista"));
 new ResizeObserver(ajusta).observe($("#controles"));
 control.addEventListener("change", dibuja);
 
-// Un visor para la malla (paso 2) y otro para los resultados (paso 5): cada uno guarda su vista.
+// Un visor para la malla y otro para los resultados: cada uno guarda su vista.
 const VM = new Visor(escena, dibuja), VR = new Visor(escena, dibuja);
 VM.opc.verAristas = true;
 VR.opc.escala = "objetivo";
@@ -80,7 +88,7 @@ function cargaGeometria(buf) {
   const dv = new DataView(buf);
   const n = dv.getUint32(80, true);
   const pos = new Float32Array(9 * n), nor = new Float32Array(9 * n), col = new Float32Array(9 * n);
-  G.tri = n; G.normal = new Float32Array(3 * n); G.area = new Float32Array(n);
+  G.tri = n; G.normal = new Float32Array(3 * n); G.area = new Float32Array(n); G.centro = new Float32Array(3 * n);
   const mapa = new Map(), ids = new Int32Array(3 * n);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), m = new THREE.Vector3();
   for (let i = 0, o = 84; i < n; i++, o += 50) {
@@ -93,6 +101,7 @@ function cargaGeometria(buf) {
       ids[3 * i + v] = id;
     }
     a.fromArray(pos, 9 * i); b.fromArray(pos, 9 * i + 3); c.fromArray(pos, 9 * i + 6);
+    for (let k = 0; k < 3; k++) G.centro[3 * i + k] = (pos[9 * i + k] + pos[9 * i + 3 + k] + pos[9 * i + 6 + k]) / 3;
     m.copy(b).sub(a).cross(c.clone().sub(a));
     G.area[i] = m.length() / 2;
     m.normalize();
@@ -119,19 +128,18 @@ function cargaGeometria(buf) {
       if ((p < q ? p * 4294967296 + q : q * 4294967296 + p) === k) lineas.push(...pos.slice(9 * i + 3 * v, 9 * i + 3 * v + 3), ...pos.slice(9 * i + 3 * ((v + 1) % 3), 9 * i + 3 * ((v + 1) % 3) + 3));
     }
   }
-  if (G.malla) { escena.remove(G.malla); G.malla.geometry.dispose(); }
-  if (bordes) { escena.remove(bordes); bordes.geometry.dispose(); }
-  if (ejes) escena.remove(ejes);
+  quitaGeometria();
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.computeBoundingSphere();
+  g.computeBoundingBox();
   G.malla = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
   escena.add(G.malla);
-  const gb = new THREE.BufferGeometry();
-  gb.setAttribute("position", new THREE.Float32BufferAttribute(lineas, 3));
-  bordes = new THREE.LineSegments(gb, new THREE.LineBasicMaterial({ color: 0x3c4a4d }));
+  const gb_ = new THREE.BufferGeometry();
+  gb_.setAttribute("position", new THREE.Float32BufferAttribute(lineas, 3));
+  bordes = new THREE.LineSegments(gb_, new THREE.LineBasicMaterial({ color: 0x3c4a4d }));
   escena.add(bordes);
   G.duenio = new Int32Array(n).fill(-1);
   G.previo = null;
@@ -139,6 +147,12 @@ function cargaGeometria(buf) {
   $("#vacio").hidden = true;
   $("#vista-botones").hidden = false;
   pintaTodo();
+}
+function quitaGeometria() {
+  if (G.malla) { escena.remove(G.malla); G.malla.geometry.dispose(); G.malla = null; }
+  if (bordes) { escena.remove(bordes); bordes.geometry.dispose(); bordes = null; }
+  if (ejes) { escena.remove(ejes); ejes = null; }
+  flechas.clear(); guias.clear();
 }
 
 function ponVista(v) {
@@ -153,7 +167,6 @@ function ponVista(v) {
   camara.near = s.radius / 50; camara.far = s.radius * 20;
   camara.updateProjectionMatrix();
   if (ejes) escena.remove(ejes);
-  G.malla.geometry.computeBoundingBox();
   ejes = new THREE.AxesHelper(s.radius * 0.25);
   ejes.position.copy(G.malla.geometry.boundingBox.min);
   escena.add(ejes);
@@ -169,38 +182,138 @@ function miraA(p) {
   dibuja();
 }
 
+/* ---------- Proyecto ---------- */
+const cc = () => (E.project.boundary_conditions ??= { supports: [], loads: [] });
+function condiciones() {
+  if (!E.project) return [];
+  const b = cc();
+  b.supports ??= []; b.loads ??= [];
+  return [...b.supports.map((c, i) => ({ c, lista: "supports", i })), ...b.loads.map((c, i) => ({ c, lista: "loads", i }))];
+}
+const activa = () => (E.activa ? cc()[E.activa.lista]?.[E.activa.i] : null);
+const ajuste = (ruta) => E.schema.settings.find((a) => a.path === ruta);
+function valor(a) {
+  const s = E.project?.[a.section];
+  return s && a.key in s ? s[a.key] : a.default;
+}
+function pon(a, v) {
+  (E.project[a.section] ??= {})[a.key] = v;
+  cambio(a.section === "mesh" || a.path.startsWith("print.") || a.path.startsWith("geometry."));
+}
+function restaura(a) {
+  if (E.project[a.section]) delete E.project[a.section][a.key];
+  cambio(true);
+}
+
+/* Triángulos del STL que caen en la región (vista previa; el motor lo decide sobre su malla). */
+function trianglesDe(r) {
+  if (!G.malla || !r) return [];
+  if (r.type === "faces") return (r.triangles || []).filter((t) => t < G.tri);
+  const bb = G.malla.geometry.boundingBox, C = G.centro, N = G.normal, out = [];
+  const diag = bb.min.distanceTo(bb.max), tol = Math.max(0.3, 0.01 * diag);
+  const nd = r.normal ? EJES[String(r.normal).toUpperCase().replace(/\s/g, "")] : null;
+  let dentro;
+  if (r.type === "box") {
+    const lo = r.min || [0, 0, 0], hi = r.max || [0, 0, 0];
+    dentro = (i) => [0, 1, 2].every((k) => C[3 * i + k] >= Math.min(lo[k], hi[k]) - 1e-6 && C[3 * i + k] <= Math.max(lo[k], hi[k]) + 1e-6);
+  } else if (r.type === "cylinder") {
+    const ax = "XYZ".indexOf(String(r.axis || "Z").toUpperCase()), [p, q] = [0, 1, 2].filter((k) => k !== ax), c0 = r.center || [0, 0, 0], R = +r.radius || 0;
+    dentro = (i) => { const d = Math.hypot(C[3 * i + p] - c0[p], C[3 * i + q] - c0[q]); return Math.abs(d - R) <= tol; };
+  } else if (r.type === "end") {
+    const f = r.face || "X_min", k = "XYZ".indexOf(f[0]), plano = f.endsWith("min") ? bb.min.getComponent(k) : bb.max.getComponent(k);
+    dentro = (i) => Math.abs(C[3 * i + k] - plano) <= tol;
+  } else return [];
+  for (let i = 0; i < G.tri; i++) {
+    if (!dentro(i)) continue;
+    if (nd && N[3 * i] * nd[0] + N[3 * i + 1] * nd[1] + N[3 * i + 2] * nd[2] <= 0.5) continue;
+    out.push(i);
+  }
+  return out;
+}
+const areaDe = (tris) => tris.reduce((s, t) => s + (G.area[t] || 0), 0);
+function normalMedia(tris) {
+  const m = [0, 0, 0];
+  for (const t of tris) for (let k = 0; k < 3; k++) m[k] += G.normal[3 * t + k] * G.area[t];
+  const l = Math.hypot(...m) || 1;
+  return m.map((x) => x / l);
+}
+
 function colorea(i, c) {
   const a = G.malla.geometry.attributes.color.array;
   for (let v = 0; v < 3; v++) a.set(c, 9 * i + 3 * v);
 }
+let cacheTris = new Map();
 function pintaTodo() {
   if (!G.malla) return;
   for (let i = 0; i < G.tri; i++) colorea(i, COLOR.base);
   G.duenio.fill(-1);
-  E.condiciones.forEach((c, k) => { for (const t of c.triangulos) if (t < G.tri) { G.duenio[t] = k; colorea(t, COLOR[c.tipo]); } });
+  cacheTris = new Map();
+  condiciones().forEach(({ c, lista, i }, k) => {
+    const tris = trianglesDe(c.region);
+    cacheTris.set(`${lista}:${i}`, tris);
+    for (const t of tris) { if (c.region?.type === "faces") G.duenio[t] = k; colorea(t, COLOR[lista]); }
+  });
   if (G.previo) for (const t of G.previo) if (G.duenio[t] < 0) colorea(t, COLOR.previo);
   G.malla.geometry.attributes.color.needsUpdate = true;
   pintaFlechas();
+  pintaGuias();
   pintaMarcas();
   actualizaEscena();
 }
+const trisDe = (lista, i) => cacheTris.get(`${lista}:${i}`) || [];
 /* Caras de apoyos y cargas encima de los resultados (solo esas caras del STL). */
 function pintaMarcas() {
   if (marcas) { escena.remove(marcas); marcas.geometry.dispose(); marcas = null; }
   if (!G.malla) return;
   const pos = G.malla.geometry.attributes.position.array, p = [], c = [];
-  for (const x of E.condiciones) for (const t of x.triangulos) if (t < G.tri) { p.push(...pos.slice(9 * t, 9 * t + 9)); for (let v = 0; v < 3; v++) c.push(...COLOR[x.tipo]); }
+  for (const { lista, i } of condiciones()) for (const t of trisDe(lista, i)) { p.push(...pos.slice(9 * t, 9 * t + 9)); for (let v = 0; v < 3; v++) c.push(...COLOR[lista]); }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
   marcas = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }));
   escena.add(marcas);
 }
+function pintaFlechas() {
+  flechas.clear();
+  if (!G.malla) return;
+  const R = G.malla.geometry.boundingSphere.radius;
+  for (const [i, c] of (cc().loads || []).entries()) {
+    const tris = trisDe("loads", i), f = c.force_N;
+    if (!tris.length || !Array.isArray(f) || !Math.hypot(...f)) continue;
+    const q = [0, 0, 0]; let A = 0;
+    for (const t of tris) { for (let k = 0; k < 3; k++) q[k] += G.area[t] * G.centro[3 * t + k]; A += G.area[t]; }
+    const d = new THREE.Vector3(...f).normalize(), L = R * 0.4;
+    const o = new THREE.Vector3(q[0] / A, q[1] / A, q[2] / A);
+    if (d.dot(new THREE.Vector3(...normalMedia(tris))) < 0) o.sub(d.clone().multiplyScalar(L));   // empuja: la punta en la cara
+    flechas.add(new THREE.ArrowHelper(d, o, L, 0xa32d2d, L * 0.28, L * 0.14));
+  }
+}
+/* Caja y cilindro dibujados en alambre: así se ve qué se ha escrito aunque no coja ninguna cara. */
+function pintaGuias() {
+  guias.clear();
+  if (!G.malla || E.seccion !== "boundary_conditions") return;
+  const bb = G.malla.geometry.boundingBox;
+  for (const { c, lista } of condiciones()) {
+    const r = c.region || {}, color = lista === "supports" ? 0x1f5fa8 : 0xa32d2d;
+    if (r.type === "box" && r.min && r.max) {
+      const b = new THREE.Box3(new THREE.Vector3(...r.min.map((x, k) => Math.min(x, r.max[k]))), new THREE.Vector3(...r.max.map((x, k) => Math.max(x, r.min[k]))));
+      guias.add(new THREE.Box3Helper(b, color));
+    } else if (r.type === "cylinder" && r.center && r.radius > 0) {
+      const ax = "XYZ".indexOf(String(r.axis || "Z").toUpperCase()), largo = bb.max.getComponent(ax) - bb.min.getComponent(ax) || 1;
+      const g = new THREE.EdgesGeometry(new THREE.CylinderGeometry(r.radius, r.radius, largo * 1.1, 32, 1, true));
+      const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color }));
+      const centro = new THREE.Vector3(...r.center); centro.setComponent(ax, (bb.min.getComponent(ax) + bb.max.getComponent(ax)) / 2);
+      m.position.copy(centro);
+      if (ax === 0) m.rotation.z = Math.PI / 2; else if (ax === 2) m.rotation.x = Math.PI / 2;
+      guias.add(m);
+    }
+  }
+}
 
-/* Qué se ve según el paso: el STL para elegir caras, la malla en el paso 2 y los resultados en el 5. */
+/* Qué se ve según la sección: la malla en Mesh, los resultados en Results y el STL en el resto. */
 function visorActivo() {
-  if (E.paso === 2 && cargado.malla) return VM;
-  if (E.paso === 5 && cargado.resultados) return VR;
+  if (E.seccion === "mesh" && cargado.malla) return VM;
+  if (E.seccion === "results" && cargado.resultados) return VR;
   return null;
 }
 function actualizaEscena() {
@@ -210,29 +323,31 @@ function actualizaEscena() {
   if (bordes) bordes.visible = !v;
   const verCond = !v || (v === VR && E.verCondiciones);
   flechas.visible = verCond;
+  guias.visible = !v;
   if (marcas) marcas.visible = v === VR && E.verCondiciones;
   if ($("#controles").hidden !== !v) { $("#controles").hidden = !v; ajusta(); }
   $("#leyenda").hidden = !v;
   if (!v) { $("#sonda").hidden = true; VM.ponMarca(null); VR.ponMarca(null); }
-  $("#ayuda-vista").hidden = !(G.malla && (E.paso === 3 || v));
-  $("#ayuda-vista").textContent = E.paso === 3 ? "Clic: añadir cara · Clic derecho: quitar · Arrastrar: girar · Rueda: zoom"
-    : "Clic: ver valores en ese punto · Arrastrar: girar · Rueda: zoom";
+  const eligiendo = E.seccion === "boundary_conditions" && activa()?.region?.type === "faces";
+  $("#ayuda-vista").hidden = !(G.malla && (eligiendo || v));
+  $("#ayuda-vista").textContent = eligiendo ? "Click: add face · Right-click: remove · Drag: rotate · Wheel: zoom"
+    : "Click: values at that point · Drag: rotate · Wheel: zoom";
   dibuja();
 }
 async function cargaVisores() {
-  if (E.mallaEstado.lista && E.caso) {
-    const clave = `${E.caso}:${JSON.stringify(E.mallaEstado.meta)}`;
+  if (E.mesh.ready && E.caso) {
+    const clave = `${E.caso}:${JSON.stringify(E.mesh.meta)}`;
     if (cargado.malla !== clave) {
-      try { await VM.cargar(`/api/malla_bin?nombre=${encodeURIComponent(E.caso)}`); cargado.malla = clave; } catch { cargado.malla = null; }
+      try { await VM.cargar(`/api/mesh.bin?name=${encodeURIComponent(E.caso)}&t=${Date.now()}`); cargado.malla = clave; } catch { cargado.malla = null; }
     }
   } else cargado.malla = null;
-  const web = E.resultado?.web;
+  const web = E.result?.web;
   if (web) {
-    const clave = `${web}:${E.resultado.tets}:${E.resultado.flecha_mm}`;
+    const clave = `${web}:${E.result.elements}:${E.result.deflection_mm}`;
     if (cargado.resultados !== clave) {
-      VR.opc.objetivo = E.resultado.fos_objetivo;
-      if (VR.opc.umbral.activo === false) VR.opc.umbral.valor = E.resultado.fos_objetivo;
-      try { await VR.cargar(`${web}?t=${Date.now()}`); cargado.resultados = clave; } catch { cargado.resultados = null; }
+      VR.opc.objetivo = E.result.target;
+      if (VR.opc.umbral.activo === false) VR.opc.umbral.valor = E.result.target;
+      try { await VR.cargar(`${web}&t=${Date.now()}`); cargado.resultados = clave; } catch { cargado.resultados = null; }
     }
   } else cargado.resultados = null;
   actualizaEscena();
@@ -241,7 +356,7 @@ async function cargaVisores() {
 /* Cara alrededor de un triángulo: crece mientras el pliegue con el vecino y el giro respecto al
    triángulo inicial queden bajo los dos umbrales. */
 function region(semilla) {
-  const cv = Math.cos(E.anguloVecino * Math.PI / 180), cs = Math.cos(E.anguloSemilla * Math.PI / 180);
+  const cv = Math.cos(E.gui.anguloVecino * Math.PI / 180), cs = Math.cos(E.gui.anguloSemilla * Math.PI / 180);
   const N = G.normal, s = 3 * semilla, vis = new Set([semilla]), pila = [semilla];
   while (pila.length) {
     const i = pila.pop();
@@ -266,36 +381,7 @@ function trianguloEn(ev) {
   const h = apunta(ev).intersectObject(G.malla, false);
   return h.length ? h[0].faceIndex : -1;
 }
-function areaDe(c) { let a = 0; for (const t of c.triangulos) a += G.area[t] || 0; return a; }
-function normalMedia(c) {
-  const m = [0, 0, 0];
-  for (const t of c.triangulos) for (let k = 0; k < 3; k++) m[k] += G.normal[3 * t + k] * G.area[t];
-  const l = Math.hypot(...m) || 1;
-  return m.map((x) => x / l);
-}
-function vectorDe(c) {
-  const f = Number(c.fuerza) || 0;
-  if (c.direccion === "dentro" || c.direccion === "fuera") {
-    const s = c.direccion === "dentro" ? -1 : 1;
-    return normalMedia(c).map((x) => +(s * f * x).toFixed(4));
-  }
-  const eje = { "+X": [1, 0, 0], "-X": [-1, 0, 0], "+Y": [0, 1, 0], "-Y": [0, -1, 0], "+Z": [0, 0, 1], "-Z": [0, 0, -1] }[c.direccion];
-  return eje.map((x) => x * f);
-}
-function pintaFlechas() {
-  flechas.clear();
-  if (!G.malla) return;
-  const pos = G.malla.geometry.attributes.position.array, R = G.malla.geometry.boundingSphere.radius;
-  for (const c of E.condiciones) {
-    if (c.tipo !== "carga" || !c.triangulos.length || !(c.fuerza > 0)) continue;
-    const q = [0, 0, 0]; let A = 0;
-    for (const t of c.triangulos) { for (let k = 0; k < 3; k++) q[k] += G.area[t] * (pos[9 * t + k] + pos[9 * t + 3 + k] + pos[9 * t + 6 + k]) / 3; A += G.area[t]; }
-    const d = new THREE.Vector3(...vectorDe(c)).normalize(), L = R * 0.4;
-    const o = new THREE.Vector3(q[0] / A, q[1] / A, q[2] / A);
-    if (c.direccion === "dentro") o.sub(d.clone().multiplyScalar(L));
-    flechas.add(new THREE.ArrowHelper(d, o, L, 0xa32d2d, L * 0.28, L * 0.14));
-  }
-}
+const eligeCaras = () => E.seccion === "boundary_conditions" && activa()?.region?.type === "faces" && G.malla;
 
 let desde = null;
 lienzo.addEventListener("pointerdown", (e) => { desde = [e.clientX, e.clientY, e.button]; });
@@ -308,315 +394,478 @@ lienzo.addEventListener("pointerup", (e) => {
     v.ponMarca(E.sonda?.punto || null);
     return pintaSonda();
   }
-  if (E.paso !== 3 || E.activa === null) return;
+  if (!eligeCaras()) return;
   const t = trianguloEn(e);
   if (t < 0) return;
-  const c = E.condiciones[E.activa], reg = region(t);
-  if (desde[2] === 2) c.triangulos = c.triangulos.filter((x) => !reg.has(x));
+  const r = activa().region, reg = region(t), k = condiciones().findIndex((x) => x.lista === E.activa.lista && x.i === E.activa.i);
+  if (desde[2] === 2) r.triangles = (r.triangles || []).filter((x) => !reg.has(x));
   else {
-    const ya = new Set(c.triangulos);
-    for (const x of reg) if (G.duenio[x] < 0 || G.duenio[x] === E.activa) ya.add(x);
-    c.triangulos = [...ya];
+    const ya = new Set(r.triangles || []);
+    for (const x of reg) if (G.duenio[x] < 0 || G.duenio[x] === k) ya.add(x);
+    r.triangles = [...ya].sort((a, b) => a - b);
   }
   G.previo = null;
-  cambioConfig(); pintaTodo(); pinta();
+  cambio(false); pintaTodo(); pinta();
 });
 let pendiente = null;
 lienzo.addEventListener("pointermove", (e) => {
-  if (E.paso !== 3 || E.activa === null || !G.malla || e.buttons) return;
-  if (G.tri > 300000 || pendiente) return;
+  if (!eligeCaras() || e.buttons || G.tri > 300000 || pendiente) return;
   pendiente = requestAnimationFrame(() => {
     pendiente = null;
     const t = trianguloEn(e);
-    const nuevo = t >= 0 ? region(t) : null;
-    G.previo = nuevo;
+    G.previo = t >= 0 ? region(t) : null;
     pintaTodo();
   });
 });
 lienzo.addEventListener("pointerleave", () => { if (G.previo) { G.previo = null; pintaTodo(); } });
 
-/* ---------- Estado de los pasos ---------- */
-const tick1 = () => !!(E.stl && E.gcode && E.comparacion && (E.comparacion.estado !== "dudoso" || E.dudosoAceptado));
-const tick2 = () => tick1() && E.mallaEstado.lista;
-function problemas3() {
-  const p = [];
-  if (!E.condiciones.some((c) => c.tipo === "apoyo" && c.triangulos.length)) p.push("Falta al menos un apoyo con caras.");
-  if (!E.condiciones.some((c) => c.tipo === "carga" && c.triangulos.length)) p.push("Falta al menos una carga con caras.");
-  for (const c of E.condiciones) {
-    if (!c.triangulos.length) p.push(`${c.nombre} no tiene caras.`);
-    else if (c.tipo === "carga" && !(c.fuerza > 0)) p.push(`${c.nombre} necesita una fuerza mayor que 0.`);
-  }
-  return p;
-}
-const tick3 = () => tick1() && problemas3().length === 0;
-const tick4 = () => tick2() && tick3() && E.revision.confirmada;
-const tick5 = () => !!E.resultado && !E.desfasado;
-const PASOS = [[1, "Archivos", tick1], [2, "Malla", tick2], [3, "Apoyos y cargas", tick3], [4, "Revisar", tick4], [5, "Resultados", tick5]];
-
-function faltan() {
-  if (!tick1()) return "Faltan los archivos.";
-  if (!tick2()) return E.mallaEstado.en_marcha ? "Esperando a que termine la malla." : "Falta generar la malla.";
-  if (!tick3()) return "Faltan apoyos o cargas.";
-  if (!tick4()) return "Falta confirmar la revisión.";
-  return "";
-}
-function cambioConfig() {
-  E.revision.confirmada = false;
-  if (E.resultado) E.desfasado = true;
-  guardar();
-}
-let tGuardar = null;
-function estadoGuardable(extra = {}) {
-  const c = E.condiciones.map((x) => ({ ...x, area: G.area ? areaDe(x) : 0, vector_N: x.tipo === "carga" && x.triangulos.length ? vectorDe(x) : null }));
-  return { condiciones: c, revision: E.revision, malla: E.malla, dudosoAceptado: E.dudosoAceptado, anguloVecino: E.anguloVecino, anguloSemilla: E.anguloSemilla, desfasado: E.desfasado, ...extra };
-}
-function guardar(despues) {
-  if (!E.caso) return;
-  clearTimeout(tGuardar);
-  $("#guardado").textContent = "Guardando…";
-  tGuardar = setTimeout(async () => {
-    await api(`/api/guardar?nombre=${encodeURIComponent(E.caso)}`, estadoGuardable());
-    $("#guardado").textContent = "Guardado";
-    if (despues) await despues();
-  }, 250);
-}
+/* ---------- Guardar, comprobar, trabajos ---------- */
 async function api(ruta, cuerpo) {
   const r = await fetch(ruta, cuerpo === undefined ? {} : { method: "POST", headers: { "X-Laminax": "1" }, body: cuerpo instanceof ArrayBuffer ? cuerpo : JSON.stringify(cuerpo) });
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error || "No se pudo completar la operación.");
+  let d = {};
+  try { d = await r.json(); } catch { /* sin cuerpo JSON */ }
+  if (!r.ok) throw new Error(d.error || `The request failed (${r.status}).`);
   return d;
+}
+let tGuardar = null, tComprobar = null;
+function cambio(afectaMalla) {
+  if (afectaMalla) { E.mesh = { ready: false, meta: E.mesh.meta }; }
+  guardar();
+}
+function guardar(despues) {
+  if (!E.caso) return Promise.resolve();
+  clearTimeout(tGuardar);
+  $("#guardado").textContent = "Saving…";
+  return new Promise((ok) => {
+    tGuardar = setTimeout(async () => {
+      try {
+        const d = await api(`/api/save?name=${encodeURIComponent(E.caso)}`, { project: E.project, gui: E.gui });
+        E.errors = d.errors; E.mesh = d.mesh;
+        $("#guardado").textContent = "Saved";
+        if (E.result) E.result.stale = true;
+        programaComprobar();
+        await cargaVisores();
+        // Rehacer el panel (filas con su marca de error...) salvo mientras se escribe en un campo.
+        refresca();
+        if (despues) await despues();
+      } catch (e) { $("#guardado").textContent = e.message; }
+      ok();
+    }, 300);
+  });
+}
+async function guardarYa() { clearTimeout(tGuardar); await guardar(); }
+function programaComprobar() {
+  clearTimeout(tComprobar);
+  tComprobar = setTimeout(comprobar, 900);
+}
+async function comprobar() {
+  if (!E.caso) return;
+  try { E.check = await api(`/api/check?name=${encodeURIComponent(E.caso)}`); } catch (e) { E.check = { valid: false, errors: [{ path: "", message: e.message }], warnings: [] }; }
+  refresca();
+}
+async function sondeaTrabajo() {
+  if (!E.caso) return;
+  const caso = E.caso;
+  const j = await api(`/api/job?name=${encodeURIComponent(caso)}&from=${E.logOffset}`);
+  if (caso !== E.caso) return;
+  const antes = E.job.running;
+  E.job = j;
+  if (j.offset < E.logOffset) E.log = "";
+  E.log += j.log && E.log && !E.log.endsWith("\n") ? "\n" + j.log : j.log;
+  E.logOffset = j.offset;
+  pintaLog();
+  if (j.mesh) E.mesh = j.mesh;
+  if (antes && !j.running) {
+    const r = await api(`/api/result?name=${encodeURIComponent(caso)}`);
+    E.result = r.result;
+    await comprobar();
+    await cargaVisores();
+    pinta();
+  } else { pintaArbol(); pintaTrabajo(); }
+  if (j.running) setTimeout(sondeaTrabajo, 1000);
+}
+async function lanzar(tipo) {
+  await guardarYa();
+  E.aviso = "";
+  try {
+    await api(`/api/${tipo}?name=${encodeURIComponent(E.caso)}`, {});
+    E.log = ""; E.logOffset = 0;
+    if (tipo === "run") { E.result = null; cargado.resultados = null; }
+    E.job = { ...E.job, running: true, kind: tipo, step: "Starting", busy: E.caso };
+    pinta();
+    sondeaTrabajo();
+  } catch (e) { E.aviso = e.message; pinta(); }
+}
+
+/* Rehacer el panel (filas con su marca de error...) salvo mientras se escribe en un campo o corre un trabajo. */
+function refresca() {
+  if (document.activeElement?.matches?.("#panel input[type=text], #panel input[type=number]") || !E.caso) { pintaArbol(); pintaMensajes(); pintaRecursos(); }
+  else pinta();
+}
+/* ---------- Mensajes por ajuste ---------- */
+function mensajes() {
+  const m = [...E.errors.map((x) => ({ ...x, nivel: "mal" }))];
+  if (E.check) {
+    const ya = new Set(m.map((x) => x.path + x.message));
+    for (const x of E.check.errors) if (!ya.has(x.path + x.message)) m.push({ ...x, nivel: "mal" });
+    for (const x of E.check.warnings) m.push({ ...x, nivel: "aviso" });
+  }
+  for (const [p, t] of Object.entries(E.fileErrors || {})) m.push({ path: p, message: t, nivel: "mal" });
+  return m;
+}
+const deRuta = (ruta) => mensajes().filter((x) => x.path === ruta);
+/* Sección a la que pertenece un mensaje: «boundary_conditions.loads[0].force_N» -> boundary_conditions. */
+function seccionDe(p) {
+  if (p === "geometry/print") return "print";
+  const s = p.split(/[.[]/)[0];
+  return SECCIONES.some(([k]) => k === s) ? s : "results";
+}
+function notas(ruta, exacta = true) {
+  const l = exacta ? deRuta(ruta) : mensajes().filter((x) => x.path === ruta || x.path.startsWith(ruta + ".") || x.path.startsWith(ruta + "["));
+  return l.map((x) => `<div class="campo-nota ${x.nivel}">${esc(x.message)}</div>`).join("");
+}
+function pintaMensajes() {
+  // Mensajes de ajustes ya pintados: se cambian en su sitio sin rehacer el panel (no perder el foco).
+  for (const el of document.querySelectorAll("[data-notas]")) {
+    el.innerHTML = notas(el.dataset.notas, el.dataset.exacta !== "0");
+  }
+  const g = $("#notas-generales");
+  if (g) g.innerHTML = generales();
+}
+function generales() {
+  // Lo que no tiene un campo propio en la sección (p. ej. geometry/print o «mesh: …»).
+  const pintadas = new Set([...document.querySelectorAll("[data-notas]")].map((e) => e.dataset.notas));
+  const l = mensajes().filter((x) => seccionDe(x.path) === E.seccion && ![...pintadas].some((p) => x.path === p || x.path.startsWith(p + ".") || x.path.startsWith(p + "[")));
+  return l.map((x) => `<div class="nota ${x.nivel}">${x.path ? `<code>${esc(x.path)}</code> ` : ""}${esc(x.message)}</div>`).join("");
+}
+
+/* ---------- Árbol ---------- */
+function estadoSeccion(s) {
+  const l = mensajes().filter((x) => seccionDe(x.path) === s);
+  return l.some((x) => x.nivel === "mal") ? "mal" : l.length ? "aviso" : "";
+}
+function pintaArbol() {
+  if (!E.schema) return;
+  let h = "";
+  for (const [s, t] of SECCIONES) {
+    const est = estadoSeccion(s);
+    h += `<button class="paso ${E.seccion === s ? "activo" : ""}" data-seccion="${s}"><span class="marca ${est}">${est === "mal" ? "!" : est === "aviso" ? "·" : ""}</span>${t}</button>`;
+    if (s === "boundary_conditions" && E.project) {
+      for (const { c, lista, i } of condiciones()) {
+        const act = E.activa?.lista === lista && E.activa?.i === i;
+        h += `<button class="paso hijo ${act && E.seccion === s ? "activo" : ""}" data-cond="${lista}:${i}"><span class="punto" style="background:var(${lista === "supports" ? "--azul" : "--rojo"})"></span>${esc(c.name || (lista === "supports" ? "support" : "load"))}</button>`;
+      }
+    }
+  }
+  const listo = E.caso && !E.errors.length && E.check?.valid && !E.job.running;
+  const motivo = !E.caso ? "Create or open a case." : E.job.running ? `${E.job.kind === "mesh" ? "Meshing" : "Analysing"}: ${E.job.step || "…"}`
+    : E.errors.length ? "Fix the settings marked in red." : !E.check ? "Checking…" : !E.check.valid ? "Fix the pre-check errors." : E.result && !E.result.stale ? "Results are up to date." : "Ready to run.";
+  h += `<div id="analizar-caja"><button class="principal" id="analizar" ${listo ? "" : "disabled"}>${E.job.running && E.job.kind === "run" ? "Analysing…" : E.result ? "Run again" : "Run analysis"}</button><p>${esc(motivo)}</p></div>`;
+  $("#pasos").innerHTML = h;
+}
+
+/* ---------- Campos generados del esquema ---------- */
+function etiqueta(a) {
+  let t = a.key.replace(/_(mm|deg|n|mpa|c)$/i, "").replace(/_/g, " ");
+  t = t.replace(/\bgcode\b/g, "G-code").replace(/\bstl\b/g, "STL").replace(/\bdof\b/g, "DOF").replace(/\bpdf\b/g, "PDF").replace(/\bz\b/g, "Z");
+  return t[0].toUpperCase() + t.slice(1);
+}
+function campo(a, opciones = {}) {
+  const v = valor(a), propio = E.project?.[a.section] && a.key in E.project[a.section];
+  const id = `f-${a.path.replace(".", "-")}`;
+  let entrada;
+  const num = (x, extra = "") => `<input type="number" step="any" id="${id}" data-ruta="${a.path}" value="${x ?? ""}" ${a.nullable ? 'placeholder="auto"' : ""} ${a.min !== null ? `min="${a.min}"` : ""} ${a.max !== null ? `max="${a.max}"` : ""} ${extra}>`;
+  if (opciones.materiales) {
+    const ids = E.schema.materials.map((m) => m.id);
+    entrada = `<select id="${id}" data-ruta="${a.path}">${E.schema.materials.map((m) => `<option value="${esc(m.id)}" ${m.id === v ? "selected" : ""}>${esc(m.name)} (${esc(m.id)})</option>`).join("")}${ids.includes(v) ? "" : `<option selected value="${esc(v)}">${esc(v)}</option>`}</select>`;
+  } else if (a.type === "bool") entrada = `<input type="checkbox" id="${id}" data-ruta="${a.path}" ${v ? "checked" : ""}>`;
+  else if (a.type === "enum" || a.options.length) entrada = `<select id="${id}" data-ruta="${a.path}">${a.options.map((o) => `<option value="${esc(o)}" ${String(o) === String(v) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+  else if (a.type === "float" || a.type === "int") entrada = num(v);
+  else if (a.type === "vector3") entrada = `<span class="tres">${[0, 1, 2].map((k) => `<input type="number" step="any" data-ruta="${a.path}" data-k="${k}" value="${(v || [])[k] ?? ""}" aria-label="${esc(etiqueta(a))} ${k + 1}">`).join("")}</span>`;
+  else if (a.type === "path" && opciones.soloLectura) entrada = `<code>${esc(v ?? "—")}</code>`;
+  else entrada = `<input type="text" id="${id}" data-ruta="${a.path}" value="${esc(v ?? "")}" ${a.nullable ? 'placeholder="default"' : ""}>`;
+  const restaurar = propio && JSON.stringify(v) !== JSON.stringify(a.default) && !opciones.soloLectura
+    ? `<button class="mini restaurar" data-restaurar="${a.path}" title="Restore default (${esc(a.default === null ? "auto" : JSON.stringify(a.default))})" aria-label="Restore default">↺</button>` : "";
+  return `<div class="campo ${a.level === "advanced" ? "avanzado" : ""}">
+    <label for="${id}" title="${esc(a.help)}">${esc(opciones.etiqueta || etiqueta(a))}${a.required ? " *" : ""}<span class="ayuda" title="${esc(a.help)}">?</span></label>
+    <span class="entrada">${entrada}${a.unit ? `<span class="unidad">${esc(a.unit)}</span>` : ""}${restaurar}</span>
+    <div data-notas="${a.path}">${notas(a.path)}</div></div>`;
+}
+/* Los ajustes de una sección según el nivel; un avanzado con error se enseña siempre. */
+function campos(seccion, omitir = [], opciones = {}) {
+  const l = E.schema.settings.filter((a) => a.section === seccion && !omitir.includes(a.key));
+  const ver = l.filter((a) => a.level === "basic" || E.avanzado || deRuta(a.path).length || (E.project?.[seccion] && a.key in E.project[seccion] && JSON.stringify(E.project[seccion][a.key]) !== JSON.stringify(a.default)));
+  const ocultos = l.length - ver.length;
+  return ver.map((a) => campo(a, opciones[a.key] || {})).join("") + (ocultos ? `<p class="pista">${ocultos} advanced setting${ocultos > 1 ? "s" : ""} hidden. Turn on <b>Advanced</b> to see ${ocultos > 1 ? "them" : "it"}.</p>` : "");
 }
 
 /* ---------- Paneles ---------- */
-function htmlPasos() {
-  return PASOS.map(([n, t, f]) => `<button class="paso ${E.paso === n ? "activo" : ""} ${f() ? "hecho" : ""}" data-paso="${n}"><span class="marca">${f() ? "✓" : n}</span>${t}</button>`).join("")
-    + `<div id="analizar-caja"><button class="principal" id="analizar" ${tick4() && !E.enMarcha && !E.mallaEstado.en_marcha ? "" : "disabled"}>${E.enMarcha ? "Analizando…" : E.resultado && !E.desfasado ? "Analizar de nuevo" : "Analizar"}</button><p>${esc(E.enMarcha ? E.pasoMotor : faltan())}</p></div>`;
-}
 function pinta() {
-  $("#pasos").innerHTML = htmlPasos();
-  ({ 1: panel1, 2: panel2, 3: panel3, 4: panel4, 5: panel5 })[E.paso]();
+  pintaArbol();
+  if (!E.caso) $("#panel").innerHTML = panelInicio();
+  else $("#panel").innerHTML = { geometry: pGeometria, print: pImpresion, material: pMaterial, mesh: pMalla, boundary_conditions: pContorno, solver: pSolver, results: pResultados }[E.seccion]()
+    + `<div id="notas-generales"></div>`;
+  pintaMensajes();
   pintaControles();
+  pintaGuias();
   actualizaEscena();
+  const l = $("#log");
+  if (l) l.scrollTop = l.scrollHeight;
 }
-function pintaPasos() {
-  $("#pasos").innerHTML = htmlPasos();
-  const b = $("#confirmar");
-  if (b) b.textContent = E.revision.confirmada ? "✓ Revisión confirmada" : "Confirmar revisión";
+function panelInicio() {
+  return `<h2>LAMINAX</h2><p>Structural analysis of FDM-printed parts, with the material built from the G-code.</p>
+    <p class="pista">Create a case with <b>New case</b>, or open one from the list. Each case is a normal <code>project.laminax.json</code> that <code>python laminax.py run</code> also accepts.</p>
+    <div class="nota aviso">LAMINAX is free MIT software with no warranty. Results are estimates, not a certification: have a competent engineer review them, and test the part.</div>`;
 }
-
-function panel1() {
-  const zona = (tipo, tit, ext, dato) => `<label class="soltar ${dato ? "cargado" : ""}" data-tipo="${tipo}">
-    <input type="file" accept="${ext}" data-tipo="${tipo}">${dato ? `✓ ${tit} cargado. Clic para cambiarlo.` : `${tit}: arrastra el archivo o haz clic`}</label>`;
-  let h = `<h2>Archivos</h2>`;
-  if (!E.caso) h += `<p class="pista">Crea un caso con «Nuevo caso» para empezar.</p>`;
-  else {
-    h += zona("stl", "STL", ".stl", E.stl) + zona("gcode", "G-code", ".gcode,.gco,.g", E.gcode);
-    if (E.errorArchivo) h += `<div class="nota mal">${esc(E.errorArchivo)}</div>`;
-    if (E.comparacion) {
-      const c = E.comparacion, cl = { ok: "ok", aviso: "aviso", dudoso: "mal" }[c.estado];
-      h += `<div class="nota ${cl}">${esc(c.mensaje)}</div>`;
-      if (c.estado === "dudoso") h += `<div class="fila"><label><input type="checkbox" id="acepta" ${E.dudosoAceptado ? "checked" : ""}> Es la misma pieza, continuar</label></div>`;
-    }
-    if (E.stl) h += `<h3>Pieza (STL)</h3><dl class="datos"><dt>Tamaño</dt><dd>${E.stl.dimensiones_mm.map((x) => n1(x)).join(" × ")} mm</dd><dt>Triángulos</dt><dd>${E.stl.triangulos.toLocaleString("es-ES")}</dd><dt>Volumen</dt><dd>${n1(E.stl.volumen_mm3 / 1000)} cm³</dd></dl>`;
-    if (E.gcode) {
-      h += `<h3>Leído del G-code</h3>${datosGcode()}`;
-      const g = E.gcode;
-      if (!g.patron) h += `<div class="nota aviso">El G-code no declara el patrón de relleno: se deducirá de las trayectorias.</div>`;
-      else if (!g.patron_exacto) h += `<div class="nota aviso">${esc(g.patron)} no tiene ley propia: se usará la de ${esc(g.celda || "rectilinear")}, la más parecida.</div>`;
-    }
-  }
-  $("#panel").innerHTML = h;
+const soltar = (tipo, tit, ext, dato) => `<label class="soltar ${dato ? "cargado" : ""}" data-tipo="${tipo}">
+  <input type="file" accept="${ext}" data-tipo="${tipo}">${dato ? `✓ ${tit} loaded. Click or drop to replace it.` : `${tit}: drop the file here or click`}</label>`;
+function pGeometria() {
+  const s = E.stl;
+  let h = `<h2>Geometry</h2>${soltar("stl", "STL", ".stl", s)}`;
+  if (s) h += `<dl class="datos"><dt>Size</dt><dd>${s.size_mm.map((x) => n1(x)).join(" × ")} mm</dd><dt>Triangles</dt><dd>${ent(s.triangles)}</dd><dt>Volume</dt><dd>${n1(s.volume_mm3 / 1000)} cm³</dd><dt>Surface</dt><dd>${n1(s.area_mm2 / 100)} cm²</dd></dl>`;
+  return h + campos("geometry", [], { stl: { soloLectura: true, etiqueta: "STL file" } });
 }
 const tiempo = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")} min` : `${Math.round(s / 60)} min`);
 function datosGcode() {
   const g = E.gcode;
   return `<dl class="datos">
-    <dt>Patrón</dt><dd>${esc(g.patron || "No declarado")}</dd>
-    ${g.relleno_pedido ? `<dt>Relleno pedido</dt><dd>${esc(g.relleno_pedido)}</dd>` : ""}
-    ${g.paredes ? `<dt>Paredes</dt><dd>${esc(g.paredes)}</dd>` : ""}
-    ${g.capas_sup ? `<dt>Capas sup. / inf.</dt><dd>${esc(g.capas_sup)} / ${esc(g.capas_inf ?? "—")}</dd>` : ""}
-    ${g.altura_capa ? `<dt>Altura de capa</dt><dd>${esc(g.altura_capa)} mm</dd>` : ""}
-    <dt>Envolvente impresa</dt><dd>${g.dimensiones_mm.map((x) => n1(x)).join(" × ")} mm</dd>
-    <dt>Material depositado</dt><dd>${n1(g.volumen_mm3 / 1000)} cm³</dd>
-    <dt>Masa</dt><dd>${g.masa_slicer_g ? `${n1(g.masa_slicer_g)} g (slicer)` : `${n1(g.masa_g)} g (estimada, PLA)`}</dd>
-    ${g.tiempo_s ? `<dt>Tiempo de impresión</dt><dd>${tiempo(g.tiempo_s)}</dd>` : ""}
-    <dt>Pared · piel · relleno</dt><dd>${n1(g.pared_pct, 0)} · ${n1(g.piel_pct, 0)} · ${n1(g.relleno_pct, 0)} %</dd></dl>`;
+    <dt>Infill pattern</dt><dd>${esc(g.pattern || "not declared")}</dd>
+    ${g.infill_density ? `<dt>Infill density</dt><dd>${esc(g.infill_density)}</dd>` : ""}
+    ${g.walls ? `<dt>Walls</dt><dd>${esc(g.walls)}</dd>` : ""}
+    ${g.top_layers ? `<dt>Top / bottom layers</dt><dd>${esc(g.top_layers)} / ${esc(g.bottom_layers ?? "—")}</dd>` : ""}
+    ${g.layer_height ? `<dt>Layer height</dt><dd>${esc(g.layer_height)} mm</dd>` : ""}
+    <dt>Printed size</dt><dd>${g.size_mm.map((x) => n1(x)).join(" × ")} mm</dd>
+    <dt>Deposited material</dt><dd>${n1(g.volume_mm3 / 1000)} cm³</dd>
+    ${g.slicer_mass_g ? `<dt>Mass (slicer)</dt><dd>${n1(g.slicer_mass_g)} g</dd>` : ""}
+    ${g.time_s ? `<dt>Print time</dt><dd>${tiempo(g.time_s)}</dd>` : ""}
+    <dt>Wall · skin · infill</dt><dd>${n1(g.wall_pct, 0)} · ${n1(g.skin_pct, 0)} · ${n1(g.infill_pct, 0)} %</dd></dl>`;
 }
-
+function pImpresion() {
+  const g = E.gcode;
+  let h = `<h2>Print</h2>${soltar("gcode", "G-code", ".gcode,.gco,.g", g)}`;
+  if (g) {
+    h += datosGcode();
+    if (!g.pattern) h += `<div class="nota aviso">The G-code does not declare its infill pattern: it is inferred from the toolpaths.</div>`;
+    else if (!g.pattern_exact) h += `<div class="nota aviso">${esc(g.pattern)} has no law of its own: the closest one (${esc(g.cell || "rectilinear")}) is used.</div>`;
+  }
+  return h + campos("print", [], { gcode: { soloLectura: true, etiqueta: "G-code file" } });
+}
+function pMaterial() {
+  return `<h2>Material</h2>${campos("material", [], { name: { materiales: true, etiqueta: "Material" } })}
+    <p class="pista">The library is in <code>MATERIALES/</code>. Strengths there are from the literature unless the material was calibrated with test coupons (<code>calibrar.py</code>); without calibration the safety factor is indicative.</p>`;
+}
 function estimaElementos() {
+  const nivel = valor(ajuste("mesh.level")), tope = valor(ajuste("mesh.max_elements")) || E.schema.mesh_levels[nivel];
   if (!E.stl) return null;
-  const w = 0.42, m = MODOS.find((x) => x[0] === E.malla.modo);
-  const s = E.malla.modo === "personalizada" ? Number(E.malla.arista_mm) || 2.5 * w : m[3] * w;
-  const tope = E.malla.modo === "personalizada" ? (E.malla.arista_mm ? Infinity : E.malla.tope) : m[4];
-  return Math.min(4 * E.stl.volumen_mm3 / s ** 3, tope);
+  const arista = nivel === "custom" ? valor(ajuste("mesh.surface_edge_mm")) : null;
+  return arista ? Math.min(4 * E.stl.volume_mm3 / arista ** 3, 5e6) : tope;
 }
-function panel2() {
-  const M = E.malla, S = E.mallaEstado;
-  let h = `<h2>Malla</h2>`;
-  if (!tick1()) h += `<div class="nota aviso">Completa antes los archivos.</div>`;
-  h += MODOS.map(([id, t, d]) => `<button class="opcion ${M.modo === id ? "activa" : ""}" data-modo="${id}"><b>${t}</b><small>${d}</small></button>`).join("");
-  if (M.modo === "personalizada") h += `
-    <div class="fila"><label for="m-arista">Arista en superficie (mm)</label><input id="m-arista" type="number" min="0.2" step="0.1" value="${M.arista_mm ?? ""}" placeholder="auto"></div>
-    <div class="fila"><label for="m-tope">Tope de elementos</label><input id="m-tope" type="number" min="5000" step="10000" value="${M.tope}"></div>
-    <div class="pista">El tope solo se aplica si dejas la arista en automático: con arista fija manda la arista.</div>
-    <div class="fila"><label for="m-orden">Orden del elemento</label><select id="m-orden"><option value="2" ${M.orden === 2 ? "selected" : ""}>2 · cuadrático</option><option value="1" ${M.orden === 1 ? "selected" : ""}>1 · lineal, rápido</option></select></div>
-    ${M.orden === 1 ? `<div class="nota aviso">El elemento lineal es demasiado rígido a flexión con pocas capas de elementos: úsalo solo para probar.</div>` : ""}`;
+function pMalla() {
+  const m = E.mesh.meta;
+  let h = `<h2>Mesh</h2>${campos("mesh")}`;
   const est = estimaElementos();
-  if (est) h += `<p class="pista">Unos ${Math.round(est / 1000).toLocaleString("es-ES")} mil elementos (orientativo).</p>`;
-  h += `<div class="fila"><label><input type="checkbox" id="m-conv" ${M.convergencia ? "checked" : ""}> Comprobar la malla al analizar: repite el cálculo con aristas ×1,5 y dice cuánto cambia (tarda más)</label></div>`;
-  if (S.en_marcha) h += `<p>${esc(S.paso || "Mallando")}…</p><div class="barra"><i></i></div><p class="pista">Puedes seguir eligiendo apoyos y cargas mientras se malla.</p>`;
-  else h += `<button class="principal" id="mallar" ${tick1() && !E.enMarcha ? "" : "disabled"}>${S.lista ? "Volver a mallar" : "Generar malla"}</button>`;
-  if (S.error) h += `<div class="nota mal">No se pudo mallar.</div><pre>${esc(S.error)}</pre>`;
-  if (S.lista && S.meta) {
-    const m = S.meta;
-    h += `<h3>Malla generada</h3><dl class="datos">
-      <dt>Elementos</dt><dd>${m.n_tets.toLocaleString("es-ES")} tetraedros, orden ${m.orden_elemento}</dd>
-      <dt>Arista en superficie</dt><dd>${n1(m.arista_superficie_mm, 2)} mm</dd>
-      <dt>Tamaño medio</dt><dd>${n1(m.h_mm, 2)} mm</dd>
-      <dt>Calidad mínima · media</dt><dd>${n1(m.calidad_min, 2)} · ${n1(m.calidad_media, 2)}</dd>
-      <dt>Elementos de baja calidad</dt><dd>${n1(m.pct_calidad_baja, 1)} %</dd>
-      <dt>Escala del STL</dt><dd>×${n1(m.escala_stl, 3)}</dd>
-      <dt>Ajuste STL–G-code</dt><dd>${n1(m.alineacion_mm, 2)} mm · ${n1(m.alineacion_deg, 1)}°</dd>
-      <dt>Material sobre el volumen</dt><dd>${n1(100 * m.densidad_pieza, 1)} %</dd>
-      <dt>Densidad del relleno</dt><dd>${n1(100 * m.rho_relleno, 1)} %</dd>
-      <dt>Anchura de cordón</dt><dd>${n1(m.w_cordon_mm, 2)} mm</dd></dl>
-      <p class="pista">Calidad: 1 es un tetraedro regular. Por debajo de 0,2 el elemento está aplastado; unos pocos no afectan al resultado.</p>`;
-    if (m.alineacion_ambigua) h += `<div class="nota aviso">La pieza es casi simétrica: el giro entre STL y G-code es ambiguo. Comprueba en «Material leído» que paredes y relleno caen donde tocan.</div>`;
-  }
-  $("#panel").innerHTML = h;
+  if (est) h += `<p class="pista">${E.mesh.ready ? "" : `Up to about ${ent(Math.round(est / 1000))} thousand elements.`}</p>`;
+  if (valor(ajuste("mesh.element_order")) === 1) h += `<div class="nota aviso">Linear elements are too stiff in bending with few elements through the thickness: use them only to try things out.</div>`;
+  const ocupado = E.job.running || (E.job.busy && E.job.busy !== E.caso);
+  h += `<button class="principal" id="mallar" ${E.errors.length || ocupado ? "disabled" : ""}>${E.job.running && E.job.kind === "mesh" ? "Meshing…" : E.mesh.ready ? "Mesh again" : "Generate mesh"}</button>
+    ${E.errors.length ? `<p class="pista">Meshing needs a valid project: fix the settings marked in red first.</p>` : ""}
+    <p class="pista">Optional: <b>Run analysis</b> meshes too. Meshing first lets you check the mesh and the material read from the G-code.</p>`;
+  h += trabajo("mesh");
+  if (E.mesh.ready && m) {
+    h += `<h3>Current mesh</h3><dl class="datos">
+      <dt>Elements</dt><dd>${ent(m.n_tets)} tetrahedra, order ${m.orden_elemento}</dd>
+      <dt>Surface edge</dt><dd>${n1(m.arista_superficie_mm, 2)} mm</dd>
+      <dt>Mean size</dt><dd>${n1(m.h_mm, 2)} mm</dd>
+      <dt>Quality min · mean</dt><dd>${n1(m.calidad_min, 2)} · ${n1(m.calidad_media, 2)}</dd>
+      <dt>Low-quality elements</dt><dd>${n1(m.pct_calidad_baja, 1)} %</dd>
+      <dt>STL scale</dt><dd>×${n1(m.escala_stl, 3)}</dd>
+      <dt>STL–G-code fit</dt><dd>${n1(m.alineacion_mm, 2)} mm · ${n1(m.alineacion_deg, 1)}°</dd>
+      <dt>Material in the volume</dt><dd>${n1(100 * m.densidad_pieza, 1)} %</dd>
+      <dt>Infill density</dt><dd>${n1(100 * m.rho_relleno, 1)} %</dd>
+      <dt>Bead width</dt><dd>${n1(m.w_cordon_mm, 2)} mm</dd></dl>
+      <p class="pista">Quality 1 is a regular tetrahedron. Below 0.2 an element is flattened; a few do not affect the result.</p>`;
+    if (m.alineacion_ambigua) h += `<div class="nota aviso">The part is almost symmetric, so the STL to G-code rotation is ambiguous. Check in “Material read” that walls and infill fall where they should, or set <code>geometry.rotation_z_deg</code>.</div>`;
+  } else if (!E.job.running) h += `<p class="pista">No mesh for the current settings yet.</p>`;
+  return h;
 }
 
-function panel3() {
-  const cond = (c, k) => `<div class="cond ${E.activa === k ? "activa" : ""}" data-cond="${k}" role="button" tabindex="0">
-    <div class="cond-cab"><span class="punto" style="background:var(${c.tipo === "apoyo" ? "--azul" : "--rojo"})"></span>${esc(c.nombre)}
-    <span class="cond-area">${c.triangulos.length ? n1(areaDe(c)) + " mm²" : "sin caras"}</span>
-    <button class="mini" data-borrar="${k}" aria-label="Eliminar ${esc(c.nombre)}">×</button></div>
-    ${c.tipo === "carga" && E.activa === k ? `
-      <div class="fila"><label for="fuerza">Fuerza (N)</label><input id="fuerza" type="number" min="0" step="1" value="${c.fuerza ?? ""}" placeholder="250"></div>
-      <div class="pista">Dirección</div>
-      <div class="ejes">${["dentro", "fuera"].map((d) => `<button class="mini ${c.direccion === d ? "activo" : ""}" data-dir="${d}">${d === "dentro" ? "Empuja la cara" : "Tira de la cara"}</button>`).join("")}<span></span>
-      ${["+X", "+Y", "+Z", "-X", "-Y", "-Z"].map((d) => `<button class="mini ${c.direccion === d ? "activo" : ""}" data-dir="${d}">${d}</button>`).join("")}</div>` : ""}</div>`;
-  const apoyos = E.condiciones.map((c, k) => [c, k]).filter(([c]) => c.tipo === "apoyo");
-  const cargas = E.condiciones.map((c, k) => [c, k]).filter(([c]) => c.tipo === "carga");
-  const p = problemas3();
-  $("#panel").innerHTML = `<h2>Apoyos y cargas</h2>
-    ${tick1() ? "" : `<div class="nota aviso">Completa antes los archivos.</div>`}
-    ${E.mallaEstado.en_marcha ? `<div class="nota">Mallando en segundo plano…</div>` : ""}
-    <h3>Apoyos (empotrados)</h3>${apoyos.map(([c, k]) => cond(c, k)).join("")}
-    <button data-nueva="apoyo">Añadir apoyo</button>
-    <h3>Cargas</h3>${cargas.map(([c, k]) => cond(c, k)).join("")}
-    <button data-nueva="carga">Añadir carga</button>
-    <h3>Cómo se selecciona una cara</h3>
-    <div class="rango-et"><label for="ang-v">Pliegue máximo entre triángulos</label><span>${E.anguloVecino}°</span></div>
-    <input id="ang-v" type="range" min="1" max="60" step="1" value="${E.anguloVecino}">
-    <div class="pista">Bájalo si se seleccionan caras de más; súbelo para seguir una superficie curva.</div>
-    <div class="rango-et"><label for="ang-s">Giro máximo desde el punto pinchado</label><span>${E.anguloSemilla}°</span></div>
-    <input id="ang-s" type="range" min="1" max="180" step="1" value="${E.anguloSemilla}">
-    <div class="pista">Evita que la selección dé la vuelta a un redondeo. 180° lo desactiva.</div>
-    ${E.activa === null ? `<div class="nota aviso">Elige o añade un apoyo o una carga para poder pinchar.</div>` : ""}
-    ${p.length && tick1() ? `<div class="nota aviso">${p.map(esc).join("<br>")}</div>` : tick3() ? `<div class="nota ok">Listo: apoyos y cargas definidos.</div>` : ""}`;
-}
-
-function avisosRevision() {
-  const a = [];
-  for (const c of E.condiciones) {
-    const A = areaDe(c);
-    if (c.tipo === "carga" && A > 0 && A < 3) a.push(["aviso", `${c.nombre} se reparte en solo ${n1(A)} mm²: casi una carga puntual. La zona de alrededor no será fiable.`]);
-    if (c.tipo === "carga" && A > 0 && c.fuerza / A > 30) a.push(["aviso", `${c.nombre} ejerce ${n1(c.fuerza / A)} MPa sobre su cara: la presión es alta para PLA. Revisa la fuerza o la zona.`]);
-    if (c.tipo === "apoyo" && A > 0 && A < 3) a.push(["aviso", `${c.nombre} ocupa solo ${n1(A)} mm²: la tensión alrededor de un apoyo tan pequeño no será fiable.`]);
+function editorRegion(lista, i, c) {
+  const r = c.region || (c.region = { type: "faces", triangles: [] });
+  const base = `boundary_conditions.${lista}[${i}]`, tris = trisDe(lista, i), A = areaDe(tris);
+  const tipos = [["faces", "Faces picked on the part"], ["box", "Box"], ["cylinder", "Cylinder (e.g. a hole)"], ["end", "End of the part"]];
+  const xyz = (k, etq) => `<div class="campo"><label>${etq}<span class="ayuda" title="Point [x, y, z] in mm, in the STL coordinates shown in the view.">?</span></label><span class="entrada tres">${[0, 1, 2].map((j) => `<input type="number" step="any" data-reg="${k}" data-k="${j}" value="${(r[k] || [])[j] ?? ""}" aria-label="${etq} ${"XYZ"[j]}">`).join("")}<span class="unidad">mm</span></span><div data-notas="${base}.region.${k}">${notas(`${base}.region.${k}`)}</div></div>`;
+  let h = `<div class="campo"><label for="reg-tipo">Region</label><span class="entrada"><select id="reg-tipo">${tipos.map(([v, t]) => `<option value="${v}" ${r.type === v ? "selected" : ""}>${t}</option>`).join("")}</select></span></div>`;
+  if (r.type === "faces") {
+    h += `<p class="pista">Click faces in the view to add them, right-click to remove. ${tris.length ? `${ent(tris.length)} triangles, ${n1(A)} mm².` : "No faces yet."}</p>
+      <div class="rango-et"><label for="ang-v">Max fold between triangles</label><span>${E.gui.anguloVecino}°</span></div>
+      <input id="ang-v" type="range" min="1" max="60" step="1" value="${E.gui.anguloVecino}">
+      <div class="pista">Lower it if too much is selected; raise it to follow a curved surface.</div>
+      <div class="rango-et"><label for="ang-s">Max turn from the clicked point</label><span>${E.gui.anguloSemilla}°</span></div>
+      <input id="ang-s" type="range" min="1" max="180" step="1" value="${E.gui.anguloSemilla}">
+      <div class="pista">Stops the selection running round a fillet. 180° turns it off.</div>
+      ${tris.length ? `<button class="mini" id="reg-vaciar">Clear faces</button>` : ""}`;
+  } else {
+    if (r.type === "box") h += xyz("min", "Min corner") + xyz("max", "Max corner") + `<button class="mini" id="reg-ajustar">Fit to the part</button>`;
+    if (r.type === "cylinder") h += xyz("center", "Point on the axis")
+      + `<div class="campo"><label for="reg-radio">Radius</label><span class="entrada"><input id="reg-radio" type="number" step="any" min="0" value="${r.radius ?? ""}"><span class="unidad">mm</span></span><div data-notas="${base}.region.radius">${notas(`${base}.region.radius`)}</div></div>
+         <div class="campo"><label for="reg-eje">Axis</label><span class="entrada"><select id="reg-eje">${["X", "Y", "Z"].map((x) => `<option ${String(r.axis || "Z").toUpperCase() === x ? "selected" : ""}>${x}</option>`).join("")}</select></span></div>`;
+    if (r.type === "end") h += `<div class="campo"><label for="reg-cara">Face</label><span class="entrada"><select id="reg-cara">${E.schema.faces.map((f) => `<option ${r.face === f ? "selected" : ""}>${f}</option>`).join("")}</select></span></div>`;
+    h += `<div class="campo"><label for="reg-normal" title="Keep only the surfaces facing this direction (within about 60°).">Facing<span class="ayuda" title="Keep only the surfaces facing this direction (within about 60°). Useful when a box catches several faces.">?</span></label><span class="entrada"><select id="reg-normal"><option value="">any direction</option>${E.schema.normals.map((x) => `<option ${String(r.normal || "").toUpperCase() === x ? "selected" : ""}>${x}</option>`).join("")}</select></span><div data-notas="${base}.region.normal">${notas(`${base}.region.normal`)}</div></div>
+      <p class="pista">Preview: ${tris.length ? `${ent(tris.length)} STL triangles, ${n1(A)} mm²` : "catches no STL triangles"}. The engine applies it to its own mesh.</p>`;
   }
-  if (E.comparacion?.estado === "aviso") a.push(["aviso", E.comparacion.mensaje]);
-  if (E.comparacion?.estado === "dudoso") a.push(["mal", "Has indicado que STL y G-code son la misma pieza aunque sus dimensiones no encajan. Si no lo son, el resultado no servirá."]);
-  if (G.tri > 500000) a.push(["aviso", "El STL tiene muchos triángulos: la selección y el análisis irán más lentos."]);
-  if (E.malla.modo === "rapida") a.push(["aviso", "La malla es rápida (borrador): el FoS es orientativo."]);
-  return a;
+  return h + `<div data-notas="${base}.region" data-exacta="1">${notas(`${base}.region`)}</div><div data-notas="${base}.region.type">${notas(`${base}.region.type`)}</div>`;
 }
-function panel4() {
-  const R = E.revision;
-  const fila = (c) => `<dt>${esc(c.nombre)}</dt><dd>${c.tipo === "carga" ? `${n1(c.fuerza, 0)} N · ` : ""}${n1(areaDe(c))} mm²</dd>`;
-  const a = avisosRevision();
-  const m = MODOS.find((x) => x[0] === E.malla.modo);
-  $("#panel").innerHTML = `<h2>Revisar</h2>
-    ${tick2() && tick3() ? "" : `<div class="nota aviso">Completa antes los pasos anteriores.</div>`}
-    <dl class="datos">${E.condiciones.map(fila).join("")}
-      <dt>Malla</dt><dd>${m[1]}${E.mallaEstado.meta ? ` · ${E.mallaEstado.meta.n_tets.toLocaleString("es-ES")} elementos` : ""}</dd></dl>
-    <h3>Ajustes</h3>
-    <div class="fila"><label for="mat">Material</label><select id="mat">${E.materiales.map((x) => `<option ${x === R.material ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
-    <div class="fila"><label for="fos">FoS objetivo</label><input id="fos" type="number" min="1" step="0.1" value="${R.fos_objetivo}"></div>
-    <div class="fila"><label for="cli">Cliente (para el informe)</label><input id="cli" type="text" value="${esc(R.cliente)}" style="width:130px"></div>
-    <h3>Comprobaciones</h3>
-    ${a.length ? a.map(([c, t]) => `<div class="nota ${c}">${esc(t)}</div>`).join("") : `<div class="nota ok">Sin avisos.</div>`}
-    <div class="nota aviso">El análisis es lineal y estático: no cubre pandeo, fluencia con carga mantenida ni fatiga.</div>
-    <button class="principal" id="confirmar" ${tick2() && tick3() ? "" : "disabled"}>${R.confirmada ? "✓ Revisión confirmada" : "Confirmar revisión"}</button>`;
+function editorCondicion() {
+  const a = E.activa, c = activa();
+  if (!c) return "";
+  const base = `boundary_conditions.${a.lista}[${a.i}]`;
+  let h = `<div class="editor"><div class="editor-cab"><b>${a.lista === "supports" ? "Support" : "Load"}</b><button class="mini" id="cond-borrar">Delete</button></div>
+    <div class="campo"><label for="cond-nombre">Name</label><span class="entrada"><input id="cond-nombre" type="text" value="${esc(c.name || "")}"></span><div data-notas="${base}.name">${notas(`${base}.name`)}</div></div>
+    ${editorRegion(a.lista, a.i, c)}`;
+  if (a.lista === "supports") {
+    const u = c.joint || { type: "ideal" };
+    h += `<div class="campo"><label for="union-tipo" title="${esc(AYUDA_UNION[u.type] || "")}">Joint<span class="ayuda" title="${esc(Object.entries(AYUDA_UNION).map(([k, v]) => `${k}: ${v}`).join("\n"))}">?</span></label><span class="entrada"><select id="union-tipo">${Object.keys(E.schema.joints).map((t) => `<option ${u.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></span><div data-notas="${base}.joint.type">${notas(`${base}.joint.type`)}</div></div>
+      <p class="pista">${esc(AYUDA_UNION[u.type] || "")}</p>`;
+    for (const k of E.schema.joints[u.type || "ideal"]) {
+      const [t, un] = ETQ_UNION[k] || [k, ""];
+      h += `<div class="campo"><label>${t}</label><span class="entrada"><input type="number" step="any" min="0" data-union="${k}" value="${u[k] ?? ""}"><span class="unidad">${un}</span></span><div data-notas="${base}.joint.${k}">${notas(`${base}.joint.${k}`)}</div></div>`;
+    }
+  } else {
+    const f = Array.isArray(c.force_N) ? c.force_N : [0, 0, 0], mag = Math.hypot(...f);
+    h += `<div class="campo"><label>Force<span class="ayuda" title="Total force on the region, as a vector [Fx, Fy, Fz] in newtons, in the STL axes. It is spread over the region as a uniform traction.">?</span></label><span class="entrada tres">${[0, 1, 2].map((k) => `<input type="number" step="any" data-fuerza="${k}" value="${f[k]}" aria-label="F${"xyz"[k]}">`).join("")}<span class="unidad">N</span></span><div data-notas="${base}.force_N">${notas(`${base}.force_N`)}</div></div>
+      <div class="campo"><label for="f-mag">Magnitude</label><span class="entrada"><input id="f-mag" type="number" step="any" min="0" value="${+mag.toFixed(4)}"><span class="unidad">N</span></span></div>
+      <div class="pista">Set the direction:</div>
+      <div class="ejes">${["+X", "+Y", "+Z", "-X", "-Y", "-Z"].map((d) => `<button class="mini" data-dir="${d}">${d}</button>`).join("")}
+      <button class="mini" data-dir="push" title="Along the mean normal of the region, into the part">Push face</button><button class="mini" data-dir="pull" title="Along the mean normal of the region, out of the part">Pull face</button></div>`;
+  }
+  return h + `</div>`;
+}
+function pContorno() {
+  const b = cc(), t = b.thermal || {};
+  const fila = (lista, c, i) => {
+    const tris = trisDe(lista, i), act = E.activa?.lista === lista && E.activa?.i === i;
+    const extra = lista === "loads" && Array.isArray(c.force_N) ? ` · ${n1(Math.hypot(...c.force_N), 0)} N` : "";
+    const err = mensajes().some((x) => x.nivel === "mal" && x.path.startsWith(`boundary_conditions.${lista}[${i}]`));
+    return `<button class="cond ${act ? "activa" : ""}" data-cond="${lista}:${i}"><span class="cond-cab"><span class="punto" style="background:var(${lista === "supports" ? "--azul" : "--rojo"})"></span>${esc(c.name || "")}${err ? ' <span class="mal-txt">!</span>' : ""}
+      <span class="cond-area">${esc(c.region?.type || "?")}${tris.length ? ` · ${n1(areaDe(tris))} mm²` : " · no faces"}${extra}</span></span></button>`;
+  };
+  return `<h2>Boundary conditions</h2>
+    <div data-notas="boundary_conditions" data-exacta="1">${notas("boundary_conditions")}</div>
+    <h3>Supports (fixed)</h3><div data-notas="boundary_conditions.supports">${notas("boundary_conditions.supports")}</div>${b.supports.map((c, i) => fila("supports", c, i)).join("")}
+    <button data-nueva="supports">Add support</button>
+    <h3>Loads</h3>${b.loads.map((c, i) => fila("loads", c, i)).join("")}
+    <button data-nueva="loads">Add load</button>
+    ${editorCondicion()}
+    <h3>Thermal load</h3>
+    <div class="campo"><label for="t-act" title="Uniform temperature change of the whole part, e.g. cooling from print to use temperature.">Apply a temperature change<span class="ayuda" title="Uniform temperature change of the whole part, e.g. cooling from print to use temperature.">?</span></label><span class="entrada"><input type="checkbox" id="t-act" ${t.enabled ? "checked" : ""}></span><div data-notas="boundary_conditions.thermal.enabled">${notas("boundary_conditions.thermal.enabled")}</div></div>
+    ${t.enabled ? `<div class="campo"><label for="t-dt">ΔT</label><span class="entrada"><input id="t-dt" type="number" step="any" value="${t.delta_T_C ?? -40}"><span class="unidad">°C</span></span><div data-notas="boundary_conditions.thermal.delta_T_C">${notas("boundary_conditions.thermal.delta_T_C")}</div></div>` : ""}
+    <p class="pista">Coordinates are in the STL frame (mm), as shown by the axes in the view.</p>`;
+}
+function pSolver() {
+  return `<h2>Solver</h2>${campos("solver")}<p class="pista">The defaults suit almost every part. The solve is linear and static.</p>`;
+}
+function recursos() {
+  const ch = E.check, m = ch?.memory, ram = E.schema.ram_total;
+  if (!ch) return `<p class="pista">Checking…</p>`;
+  let h = "";
+  if (m) {
+    const frac = ram ? m.bytes / ram : 0, cl = frac > 0.8 ? "mal" : frac > 0.6 ? "aviso" : "ok";
+    h += `<div class="recurso ${cl}"><div class="rec-cab"><span>Memory needed</span><b>up to ${gb(m.bytes)}${ram ? ` of ${gb(ram)}` : ""}</b></div>
+      ${ram ? `<div class="medidor"><i style="width:${Math.min(100, 100 * frac).toFixed(1)}%"></i></div>` : ""}
+      <small>${m.from_mesh ? `Current mesh: ${ent(m.elements)} elements` : `At the mesh limit: ${ent(m.elements)} elements`}, order ${m.order}, ${ent(m.dof)} degrees of freedom.</small></div>`;
+  }
+  const todos = [...ch.errors.map((x) => ["mal", x]), ...ch.warnings.map((x) => ["aviso", x])];
+  h += todos.length ? todos.map(([c, x]) => `<div class="nota ${c}">${x.path ? `<a href="#" data-ir="${esc(x.path)}"><code>${esc(x.path)}</code></a> ` : ""}${esc(x.message)}</div>`).join("")
+    : `<div class="nota ok">Pre-checks passed.</div>`;
+  return h;
+}
+function pintaRecursos() { const r = $("#recursos"); if (r) r.innerHTML = recursos(); }
+function trabajo(tipo) {
+  if (!E.log && !(E.job.running && E.job.kind === tipo)) return E.aviso ? `<div class="nota mal">${esc(E.aviso)}</div>` : "";
+  if (E.job.kind && E.job.kind !== tipo && !E.job.running) return "";
+  let h = "";
+  if (E.aviso) h += `<div class="nota mal">${esc(E.aviso)}</div>`;
+  if (E.job.running && E.job.kind === tipo) h += `<div id="trabajo"><p>${esc(E.job.step || "Starting")}…</p><div class="barra"><i></i></div><button id="cancelar">Cancel</button></div>`;
+  else if (E.job.exit_code) h += `<div class="nota mal">The ${tipo === "mesh" ? "mesh" : "analysis"} did not finish (exit code ${E.job.exit_code}). The log below says why.</div>`;
+  return h + `<details class="log" ${E.job.running || E.job.exit_code ? "open" : ""}><summary>Engine log</summary><pre id="log">${esc(E.log)}</pre></details>`;
+}
+function pintaTrabajo() {
+  const t = $("#trabajo p");
+  if (t) t.textContent = `${E.job.step || "Starting"}…`;
+}
+function pintaLog() {
+  const l = $("#log");
+  if (!l) return;
+  const abajo = l.scrollHeight - l.scrollTop - l.clientHeight < 30;
+  l.textContent = E.log;
+  if (abajo) l.scrollTop = l.scrollHeight;
 }
 
 const fm = (x) => (x >= 14.995 ? "≥ 15" : n1(x, 2));
-function panel5() {
-  const r = E.resultado;
-  let h = `<h2>Resultados</h2>`;
-  if (E.enMarcha) h += `<p>${esc(E.pasoMotor)}…</p><div class="barra"><i></i></div><button id="cancelar">Cancelar</button>`;
-  if (E.error) h += `<div class="nota mal">El análisis no terminó.</div><pre>${esc(E.error)}</pre>`;
-  if (!r && !E.enMarcha && !E.error) h += `<p class="pista">Todavía no hay resultados. Completa los pasos y pulsa «Analizar».</p>`;
-  if (r) {
-    if (E.desfasado) h += `<div class="nota aviso">Has cambiado algo desde este análisis: estos resultados ya no corresponden.</div>`;
-    const obj = r.fos_objetivo;
-    const cl = (x) => (x < 1 ? "mal" : x >= obj ? "ok" : "");
-    h += `<div class="veredicto ${r.clase}">${esc(r.veredicto)}<small>objetivo FoS ${n1(obj, 1)}</small></div>
-      <div class="metricas">
-      <div class="metrica ${cl(r.fos_paredes)}"><small>FoS paredes y pieles</small><b>${fm(r.fos_paredes)}</b></div>
-      <div class="metrica ${cl(r.fos_relleno)}"><small>FoS relleno</small><b>${fm(r.fos_relleno)}</b></div>
-      <div class="metrica"><small>Flecha máxima</small><b>${n1(r.flecha_mm, 2)} mm</b></div>
-      <div class="metrica"><small>Primer fallo local</small><b>${n1(r.rotura_N, 0)} N</b></div></div>
-      <p class="pista">${esc(r.modo_fallo)}.</p>
-      <details class="ayuda"><summary>Cómo leer el FoS</summary>
-        <p><b>FoS = cuántas veces más carga aguanta la pieza antes de que empiece a romper.</b> Con ${n1(r.fos, 2)}, la pieza empieza a fallar hacia ${n1(r.rotura_N, 0)} N (${n1(r.fos, 2)} × ${n1(r.carga_N, 0)} N). 1 significa que rompe justo con esta carga; 2, que aguanta el doble.</p>
-        <p><b>Dos números porque hay dos materiales.</b> Paredes y pieles son plástico macizo; el relleno es una red de líneas finas, más débil. Si el relleno falla antes, la pieza se daña por dentro pero las paredes aún la sostienen: por eso el veredicto mira las paredes para decir si aguanta y el relleno para poner reservas.</p>
-        <p><b>Veredicto</b> con objetivo ${n1(r.fos_objetivo, 1)}: APTA si las paredes llegan al objetivo y el relleno también; CON RESERVAS si las paredes llegan pero el relleno no; NO APTA si las paredes no llegan.</p>
-        <p><b>El mapa y el número no coinciden, y es a propósito.</b> El mapa da el valor de cada elemento. En esquinas vivas o pegado a los apoyos la tensión se dispara en un punto, pero una grieta necesita un tamaño mínimo para empezar; por eso el número de la pieza promedia en un radio de ${n1(r.radio_critico_mm ?? 0, 2)} mm (unos 2,5 cordones). Una mancha roja diminuta no es una rotura; una zona roja amplia, sí.</p>
-        <p><b>Lo que no cubre:</b> es rotura estática a corto plazo. Con carga mantenida (fluencia), repetida (fatiga) o piezas esbeltas a compresión (pandeo) hace falta más margen.</p>
-      </details>`;
-    for (const a of r.alertas) h += `<div class="nota ${a.startsWith("CRÍTICO") ? "mal" : "aviso"}">${esc(a)}</div>`;
-    const sec = (t, cuerpo, abierta = false) => `<details ${abierta ? "open" : ""}><summary>${t}</summary>${cuerpo}</details>`;
-    const dl = (filas) => `<dl class="datos">${filas.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
-    h += sec("Resumen", dl([
-      ["Carga aplicada", `${n1(r.carga_N, 0)} N`],
-      ["Primer fallo local", `${n1(r.rotura_N, 0)} N (×${n1(r.fos, 2)} la carga)`],
-      r.rigidez_N_mm && ["Rigidez aparente", `${n1(r.rigidez_N_mm, 0)} N/mm`],
-      ["Von Mises máx. · p99", `${n1(r.vm_max, 1)} · ${n1(r.vm_p99 ?? 0, 1)} MPa`],
-      r.fos_pico !== null && r.fos_pico !== undefined && ["FoS local mínimo", fm(r.fos_pico)],
-      r.fos_apoyos !== null && ["FoS junto a los apoyos", `${fm(r.fos_apoyos)} (apoyo ideal)`],
-      r.punto_critico && ["Punto crítico", `(${r.punto_critico.map((x) => n1(x, 1)).join("; ")}) mm`],
-    ]) + (r.punto_critico ? `<button id="ir-critico" class="mini">Ir al punto crítico</button>` : ""), true);
-    if (E.gcode) h += sec("Pieza leída del G-code", datosGcode() + dl([
-      ["Patrón usado", `${esc(r.patron)} (${esc(r.patron_fuente || "")})`],
-      r.angulo_relleno !== null && ["Ángulo del relleno", `${n1(r.angulo_relleno, 0)}°`]]));
-    h += sec("Caso de carga", dl([
-      ...E.condiciones.map((c) => [esc(c.nombre), c.tipo === "carga" ? `${n1(c.fuerza, 0)} N sobre ${n1(areaDe(c))} mm²` : `empotrado, ${n1(areaDe(c))} mm²`]),
-      ["Reacción en los apoyos", `${n1(r.equilibrio.reaccion_total_N ?? 0, 1)} N`],
-      ["Equilibrio", r.equilibrio.equilibrio_ok ? "correcto" : "revisar"]]));
-    const cv = r.convergencia;
-    h += sec("Malla y convergencia", dl([
-      ["Elementos", `${r.tets.toLocaleString("es-ES")}`], ["Tipo", esc(r.tipo_elemento)], ["Tamaño medio", `${n1(r.h_mm, 2)} mm`],
-      r.calidad_malla && ["Jacobiano mín · medio", `${n1(r.calidad_malla.jacobiano_escalado_min, 2)} · ${n1(r.calidad_malla.jacobiano_escalado_media, 2)}`],
-      cv?.ok && ["Con aristas ×1,5", `flecha ${n1(cv.variacion_despl_pct, 1)} %, FoS ${n1(cv.variacion_fos_pct, 1)} % (${cv.tets_gruesa.toLocaleString("es-ES")} elementos)`],
-      cv && !cv.ok && ["Con aristas ×1,5", "no se pudo mallar"],
-      !cv && ["Convergencia", "no comprobada (actívala en el paso Malla)"]]));
-    h += sec("Calidad y límites", dl([
-      ["Ajuste STL–G-code", `${n1(r.alineacion_mm ?? 0, 2)} mm · ${n1(r.alineacion_deg ?? 0, 1)}°`],
-      ["Solver", `${esc(r.solver.metodo)}, ${r.solver.iteraciones ?? "—"} iteraciones`],
-      ["Motor", `v${esc(r.version)}`]])
-      + `<p class="pista">Análisis lineal y estático a corto plazo. No cubre pandeo, fluencia con carga mantenida ni fatiga: para esos casos hace falta más margen. Los apoyos son ideales (empotrados): la tensión pegada a ellos no es fiable.</p>`);
-    h += `<h3>Descargar</h3><div class="botonera">
-      ${r.pdf ? `<a class="boton" href="${r.pdf}" target="_blank" rel="noopener">Informe PDF</a>` : ""}
-      ${r.vtu ? `<a class="boton" href="${r.vtu}" download="${esc(E.caso)}.vtu">ParaView (.vtu)</a>` : ""}
-      <a class="boton" href="${r.csv}" download>CSV</a>
-      <button id="captura">Captura PNG</button></div>`;
-    if (!r.web) h += `<div class="nota aviso">Este análisis es anterior al visor 3D: vuelve a analizar para ver los campos.</div>`;
-  }
-  $("#panel").innerHTML = h;
+function pResultados() {
+  let h = `<h2>Results</h2>${campos("results")}<h3>Before running</h3><div id="recursos">${recursos()}</div>`;
+  const listo = E.caso && !E.errors.length && E.check?.valid && !E.job.running;
+  h += `<button class="principal" id="analizar2" ${listo ? "" : "disabled"}>${E.job.running && E.job.kind === "run" ? "Analysing…" : E.result ? "Run again" : "Run analysis"}</button>`;
+  h += trabajo("run");
+  const r = E.result;
+  if (!r) return h + (E.job.running ? "" : `<p class="pista">No results yet.</p>`);
+  if (r.stale) h += `<div class="nota aviso">Settings changed since this analysis: these results no longer match them.</div>`;
+  const obj = r.target, cl = (x) => (x < 1 ? "mal" : x >= obj ? "ok" : "");
+  h += `<h3>Last analysis</h3><div class="veredicto ${r.class}">${esc(r.verdict)}<small>target FoS ${n1(obj, 1)}</small></div>
+    <div class="metricas">
+    <div class="metrica ${cl(r.fos_walls)}"><small>FoS walls and skins</small><b>${fm(r.fos_walls)}</b></div>
+    <div class="metrica ${cl(r.fos_infill)}"><small>FoS infill</small><b>${fm(r.fos_infill)}</b></div>
+    <div class="metrica"><small>Max deflection</small><b>${n1(r.deflection_mm, 2)} mm</b></div>
+    <div class="metrica"><small>First local failure</small><b>${n1(r.failure_load_N, 0)} N</b></div></div>
+    <p class="pista">${esc(r.failure_mode)}.</p>
+    <details class="ayuda"><summary>How to read the FoS</summary>
+      <p><b>FoS = how many times the load the part carries before it starts to break.</b> With ${n1(r.fos, 2)}, the part starts to fail at about ${n1(r.failure_load_N, 0)} N (${n1(r.fos, 2)} × ${n1(r.load_N, 0)} N). 1 means it breaks at this load; 2, that it carries twice as much.</p>
+      <p><b>Two numbers because there are two materials.</b> Walls and skins are solid plastic; the infill is a lattice of thin lines, weaker. If the infill fails first the part is damaged inside but the walls still hold it, so the verdict uses the walls to say whether it holds and the infill to add reservations.</p>
+      <p><b>Verdict</b> with target ${n1(r.target, 1)}: PASSES if walls and infill reach the target; WITH RESERVATIONS if the walls do but the infill does not; FAILS if the walls do not.</p>
+      <p><b>The map and the number differ on purpose.</b> The map shows each element. At sharp corners or right next to supports stress peaks at a point, but a crack needs a minimum size to start, so the part's number averages over a radius of ${n1(r.critical_radius_mm ?? 0, 2)} mm (about 2.5 beads). A tiny red spot is not a failure; a broad red zone is.</p>
+      <p><b>What it does not cover:</b> short-term static failure only. Sustained load (creep), repeated load (fatigue) or slender parts in compression (buckling) need more margin.</p>
+    </details>`;
+  for (const a of r.alerts) h += `<div class="nota ${/^CRITICAL|^CRÍTICO/.test(a) ? "mal" : "aviso"}">${esc(a)}</div>`;
+  const sec = (t, cuerpo, abierta = false) => `<details ${abierta ? "open" : ""}><summary>${t}</summary>${cuerpo}</details>`;
+  const dl = (filas) => `<dl class="datos">${filas.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+  h += sec("Summary", dl([
+    ["Applied load", `${n1(r.load_N, 0)} N`],
+    ["First local failure", `${n1(r.failure_load_N, 0)} N (×${n1(r.fos, 2)} the load)`],
+    r.stiffness_N_mm && ["Apparent stiffness", `${n1(r.stiffness_N_mm, 0)} N/mm`],
+    ["Von Mises max · p99", `${n1(r.vm_max, 1)} · ${n1(r.vm_p99 ?? 0, 1)} MPa`],
+    r.fos_peak !== null && r.fos_peak !== undefined && ["Minimum local FoS", fm(r.fos_peak)],
+    r.fos_supports !== null && ["FoS next to supports", `${fm(r.fos_supports)} (ideal support)`],
+    r.critical_point && ["Critical point", `(${r.critical_point.map((x) => n1(x, 1)).join(", ")}) mm`],
+  ]) + (r.critical_point ? `<button id="ir-critico" class="mini">Go to the critical point</button>` : ""), true);
+  if (E.gcode) h += sec("Part read from the G-code", datosGcode() + dl([
+    ["Pattern used", `${esc(r.pattern)} (${esc(r.pattern_source || "")})`],
+    r.infill_angle !== null && r.infill_angle !== undefined && ["Infill angle", `${n1(r.infill_angle, 0)}°`]]));
+  h += sec("Load case", dl([
+    ...condiciones().map(({ c, lista, i }) => [esc(c.name), lista === "loads" ? `${n1(Math.hypot(...(c.force_N || [0])), 0)} N on ${n1(areaDe(trisDe(lista, i)))} mm²` : `${esc(c.joint?.type || "ideal")} support, ${n1(areaDe(trisDe(lista, i)))} mm²`]),
+    ["Support reaction", `${n1(r.reaction_N ?? 0, 1)} N`],
+    ["Equilibrium", r.equilibrium_ok ? "correct" : "check"]]));
+  const cv = r.convergence;
+  h += sec("Mesh and convergence", dl([
+    ["Elements", ent(r.elements)], ["Type", esc(r.element_type)], ["Mean size", `${n1(r.h_mm, 2)} mm`],
+    r.mesh_quality && ["Scaled Jacobian min · mean", `${n1(r.mesh_quality.jacobiano_escalado_min, 2)} · ${n1(r.mesh_quality.jacobiano_escalado_media, 2)}`],
+    cv?.ok && ["With edges ×1.5", `deflection ${n1(cv.variacion_despl_pct, 1)} %, FoS ${n1(cv.variacion_fos_pct, 1)} % (${ent(cv.tets_gruesa)} elements)`],
+    cv && !cv.ok && ["With edges ×1.5", "could not be meshed"],
+    !cv && ["Convergence", "not checked (turn on mesh.check_convergence)"]]));
+  h += sec("Quality and limits", dl([
+    ["STL–G-code fit", `${n1(r.alignment_mm ?? 0, 2)} mm · ${n1(r.alignment_deg ?? 0, 1)}°`],
+    ["Solver", `${esc(r.solver.method)}, ${r.solver.iterations ?? "—"} iterations`],
+    ["Engine", `v${esc(r.version)}`]])
+    + `<p class="pista">Linear, static, short-term analysis. It does not cover buckling, creep under sustained load or fatigue: those need more margin. Supports are ideal (rigid): stress right next to them is not reliable.</p>`);
+  h += `<h3>Download</h3><div class="botonera">
+    ${r.pdf ? `<a class="boton" href="${r.pdf}" target="_blank" rel="noopener">PDF report</a>` : ""}
+    ${r.vtu ? `<a class="boton" href="${r.vtu}" download="${esc(E.caso)}.vtu">ParaView (.vtu)</a>` : ""}
+    <a class="boton" href="${r.csv}" download>CSV</a>
+    <button id="captura">PNG screenshot</button></div>`;
+  if (!r.web) h += `<div class="nota aviso">This analysis has no 3D results file: run it again to see the fields.</div>`;
+  return h;
 }
 
-/* ---------- Controles de la vista (pasos 2 y 5) ---------- */
+/* ---------- Controles de la vista (malla y resultados) ---------- */
 function pintaControles() {
   const V = visorActivo(), caja = $("#controles");
   if (!V) { caja.innerHTML = ""; return; }
@@ -626,25 +875,25 @@ function pintaControles() {
   const [a, b] = V.rango();
   const umax = V.U ? V.rangoDatos("u", "mag")[1] : 0;
   const kmax = umax > 0 ? Math.max(1, Math.round(0.4 * V.radio / umax)) : 1;
-  caja.innerHTML = `<details open><summary>Vista</summary>
-    <label class="et">Campo<select id="v-campo">${opciones}</select></label>
-    ${c.comp === 3 ? `<label class="et">Componente<select id="v-comp">${[["mag", "Magnitud"], [0, "X"], [1, "Y"], [2, "Z"]].map(([v, t]) => `<option value="${v}" ${String(o.comp) === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
-    ${cat ? "" : `<div class="et">Color</div>
-    <select id="v-escala">${esFoS ? `<option value="objetivo" ${o.escala === "objetivo" ? "selected" : ""}>Bandas del objetivo</option>` : ""}<option value="continua" ${V.modoEscala() === "continua" ? "selected" : ""}>Continua</option><option value="bandas" ${o.escala === "bandas" ? "selected" : ""}>Por bandas</option></select>`}
-    ${cat || V.modoEscala() === "objetivo" ? "" : `<div class="et">Rango de color</div>
-    <select id="v-rango"><option value="auto" ${o.rango === "auto" ? "selected" : ""}>Auto (toda la pieza)</option><option value="visible" ${o.rango === "visible" ? "selected" : ""}>Auto (lo visible)</option><option value="manual" ${o.rango === "manual" ? "selected" : ""}>Manual</option></select>
-    <div class="dos"><input id="v-min" type="number" step="any" value="${+nEje(a, a, b).replace(/\./g, "").replace(",", ".")}" ${o.rango === "manual" ? "" : "disabled"} aria-label="Mínimo"><span>a</span><input id="v-max" type="number" step="any" value="${+nEje(b, a, b).replace(/\./g, "").replace(",", ".")}" ${o.rango === "manual" ? "" : "disabled"} aria-label="Máximo"></div>
-    ${o.escala === "bandas" ? `<label class="et fila-et">Nº de bandas<input id="v-bandas" type="number" min="2" max="32" value="${o.bandas}"></label>` : ""}
-    <select id="v-paleta">${[["laminax", "Frío a cálido"], ["arcoiris", "Arcoíris (ParaView)"], ["viridis", "Viridis"], ["grises", "Grises (imprimir)"]].map(([v, t]) => `<option value="${v}" ${o.paleta === v ? "selected" : ""}>${t}</option>`).join("")}</select>
-    <label class="chk"><input type="checkbox" id="v-log" ${o.log ? "checked" : ""} ${a > 0 ? "" : "disabled"}> Escala logarítmica</label>
-    <label class="chk"><input type="checkbox" id="v-fuera" ${o.fueraGris ? "checked" : ""}> Fuera de rango en gris</label>`}
-    ${V.U ? `<div class="et">Deformada <span id="v-def-t">×${o.deformada}</span></div><input id="v-def" type="range" min="0" max="${kmax}" step="${Math.max(1, Math.round(kmax / 40))}" value="${o.deformada}">` : ""}
-    <div class="et">Sección <button class="mini" id="v-sin-cortes">Quitar</button></div>
-    ${["x", "y", "z"].map((e) => `<div class="corte"><span>${e.toUpperCase()}</span><input id="v-c${e}" type="range" min="0" max="1" step="0.005" value="${o.cortes[e].pos}" aria-label="Sección en ${e.toUpperCase()}"><button class="mini ${o.cortes[e].inv ? "activo" : ""}" id="v-i${e}" title="Quedarse con el otro lado" aria-label="Invertir la sección en ${e.toUpperCase()}">⇄</button></div>`).join("")}
-    ${cat ? "" : `<label class="chk"><input type="checkbox" id="v-umb" ${o.umbral.activo ? "checked" : ""}> Mostrar solo donde</label>
-    ${o.umbral.activo ? `<div class="dos"><select id="v-umbm"><option value="bajo" ${o.umbral.modo === "bajo" ? "selected" : ""}>es menor que</option><option value="sobre" ${o.umbral.modo === "sobre" ? "selected" : ""}>es mayor que</option></select><input id="v-umbv" type="number" step="any" value="${o.umbral.valor}"></div>` : ""}`}
-    <label class="chk"><input type="checkbox" id="v-aris" ${o.verAristas ? "checked" : ""}> Aristas de la malla</label>
-    ${V === VR ? `<label class="chk"><input type="checkbox" id="v-cond" ${E.verCondiciones ? "checked" : ""}> Apoyos y cargas</label>` : ""}
+  caja.innerHTML = `<details open><summary>View</summary>
+    <label class="et">Field<select id="v-campo">${opciones}</select></label>
+    ${c.comp === 3 ? `<label class="et">Component<select id="v-comp">${[["mag", "Magnitude"], [0, "X"], [1, "Y"], [2, "Z"]].map(([v, t]) => `<option value="${v}" ${String(o.comp) === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
+    ${cat ? "" : `<div class="et">Colour</div>
+    <select id="v-escala">${esFoS ? `<option value="objetivo" ${o.escala === "objetivo" ? "selected" : ""}>Target bands</option>` : ""}<option value="continua" ${V.modoEscala() === "continua" ? "selected" : ""}>Continuous</option><option value="bandas" ${o.escala === "bandas" ? "selected" : ""}>Banded</option></select>`}
+    ${cat || V.modoEscala() === "objetivo" ? "" : `<div class="et">Colour range</div>
+    <select id="v-rango"><option value="auto" ${o.rango === "auto" ? "selected" : ""}>Auto (whole part)</option><option value="visible" ${o.rango === "visible" ? "selected" : ""}>Auto (visible)</option><option value="manual" ${o.rango === "manual" ? "selected" : ""}>Manual</option></select>
+    <div class="dos"><input id="v-min" type="number" step="any" value="${+nEje(a, a, b)}" ${o.rango === "manual" ? "" : "disabled"} aria-label="Minimum"><span>to</span><input id="v-max" type="number" step="any" value="${+nEje(b, a, b)}" ${o.rango === "manual" ? "" : "disabled"} aria-label="Maximum"></div>
+    ${o.escala === "bandas" ? `<label class="et fila-et">Bands<input id="v-bandas" type="number" min="2" max="32" value="${o.bandas}"></label>` : ""}
+    <select id="v-paleta">${[["laminax", "Cool to warm"], ["arcoiris", "Rainbow (ParaView)"], ["viridis", "Viridis"], ["grises", "Greys (print)"]].map(([v, t]) => `<option value="${v}" ${o.paleta === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+    <label class="chk"><input type="checkbox" id="v-log" ${o.log ? "checked" : ""} ${a > 0 ? "" : "disabled"}> Log scale</label>
+    <label class="chk"><input type="checkbox" id="v-fuera" ${o.fueraGris ? "checked" : ""}> Out of range in grey</label>`}
+    ${V.U ? `<div class="et">Deformed <span id="v-def-t">×${o.deformada}</span></div><input id="v-def" type="range" min="0" max="${kmax}" step="${Math.max(1, Math.round(kmax / 40))}" value="${o.deformada}">` : ""}
+    <div class="et">Section <button class="mini" id="v-sin-cortes">Reset</button></div>
+    ${["x", "y", "z"].map((e) => `<div class="corte"><span>${e.toUpperCase()}</span><input id="v-c${e}" type="range" min="0" max="1" step="0.005" value="${o.cortes[e].pos}" aria-label="Section along ${e.toUpperCase()}"><button class="mini ${o.cortes[e].inv ? "activo" : ""}" id="v-i${e}" title="Keep the other side" aria-label="Flip the ${e.toUpperCase()} section">⇄</button></div>`).join("")}
+    ${cat ? "" : `<label class="chk"><input type="checkbox" id="v-umb" ${o.umbral.activo ? "checked" : ""}> Show only where</label>
+    ${o.umbral.activo ? `<div class="dos"><select id="v-umbm"><option value="bajo" ${o.umbral.modo === "bajo" ? "selected" : ""}>is below</option><option value="sobre" ${o.umbral.modo === "sobre" ? "selected" : ""}>is above</option></select><input id="v-umbv" type="number" step="any" value="${o.umbral.valor}"></div>` : ""}`}
+    <label class="chk"><input type="checkbox" id="v-aris" ${o.verAristas ? "checked" : ""}> Mesh edges</label>
+    ${V === VR ? `<label class="chk"><input type="checkbox" id="v-cond" ${E.verCondiciones ? "checked" : ""}> Supports and loads</label>` : ""}
     </details>`;
   pintaLeyenda();
 }
@@ -660,137 +909,128 @@ function pintaSonda() {
   const V = visorActivo();
   const val = (f) => {
     if (f.c.categorias) return esc(f.c.categorias[Math.round(f.v)] ?? "—");
-    if (Array.isArray(f.v)) return `${nv(Math.hypot(...f.v))} ${f.c.unidad} (${f.v.map((x) => nv(x, 2)).join("; ")})`;
+    if (Array.isArray(f.v)) return `${nv(Math.hypot(...f.v))} ${f.c.unidad} (${f.v.map((x) => nv(x, 2)).join(", ")})`;
     if (V.esFoS(f.c.id) && f.v >= 14.995) return "≥ 15";
     return `${nv(f.v)} ${f.c.unidad}`;
   };
   const principales = ["fos", "fos_paredes", "fos_relleno", "u", "vm", "s1", "s3", "fase", "vf_relleno", "theta", "calidad"];
   const filas = s.filas.filter((f) => principales.includes(f.c.id) || f.c.id === V.opc.campo);
-  caja.innerHTML = `<button class="mini cerrar" id="sonda-cerrar" aria-label="Cerrar">×</button>
-    <b>Punto (${s.punto.map((x) => n1(x, 1)).join("; ")}) mm</b><dl class="datos">${filas.map((f) => `<dt>${esc(f.c.nombre)}</dt><dd>${val(f)}</dd>`).join("")}</dl>
-    <p class="pista">Elemento ${s.tet.toLocaleString("es-ES")}</p>`;
+  caja.innerHTML = `<button class="mini cerrar" id="sonda-cerrar" aria-label="Close">×</button>
+    <b>Point (${s.punto.map((x) => n1(x, 1)).join(", ")}) mm</b><dl class="datos">${filas.map((f) => `<dt>${esc(f.c.nombre)}</dt><dd>${val(f)}</dd>`).join("")}</dl>
+    <p class="pista">Element ${ent(s.tet)}</p>`;
   caja.hidden = false;
 }
 
 /* ---------- Casos ---------- */
-function nuevoNombre(tipo) {
-  const n = E.condiciones.filter((c) => c.tipo === tipo).length + 1;
-  return `${tipo === "apoyo" ? "Apoyo" : "Carga"} ${n}`;
-}
 async function refrescaSelector() {
-  const l = await api("/api/casos");
-  $("#selector-caso").innerHTML = `<option value="">Elegir caso…</option>` + l.map((n) => `<option ${n === E.caso ? "selected" : ""}>${esc(n)}</option>`).join("");
+  const l = await api("/api/cases");
+  $("#selector-caso").innerHTML = `<option value="">Open case…</option>` + l.map((n) => `<option ${n === E.caso ? "selected" : ""}>${esc(n)}</option>`).join("");
+}
+function aplicaCaso(d) {
+  E.caso = d.name; E.project = d.project; E.gui = { anguloVecino: 15, anguloSemilla: 45, ...d.gui };
+  E.errors = d.errors; E.stl = d.stl; E.gcode = d.gcode; E.fileErrors = d.file_errors; E.mesh = d.mesh;
 }
 async function abreCaso(nombre) {
-  Object.assign(E, { caso: nombre, stl: null, gcode: null, comparacion: null, condiciones: [], activa: null, resultado: null, error: null, desfasado: false, errorArchivo: null, dudosoAceptado: false, enMarcha: false, sonda: null,
-    malla: { ...MALLA_DEF }, mallaEstado: { lista: false, en_marcha: false, meta: null, error: null, paso: "" },
-    revision: { fos_objetivo: 2.0, material: "pla.json", cliente: "", confirmada: false } });
+  Object.assign(E, { activa: null, result: null, sonda: null, check: null, log: "", logOffset: 0, aviso: "" });
   cargado.malla = cargado.resultados = null;
-  if (G.malla) { escena.remove(G.malla); G.malla = null; if (bordes) escena.remove(bordes); flechas.clear(); }
+  quitaGeometria(); G.tri = 0;
   VM.visible(false); VR.visible(false); dibuja();
   $("#vacio").hidden = false;
-  const d = await api(`/api/caso?nombre=${encodeURIComponent(nombre)}`);
-  E.caso = d.nombre; E.stl = d.stl; E.gcode = d.gcode; E.comparacion = d.comparacion;
-  if (d.interfaz) {
-    E.condiciones = d.interfaz.condiciones || [];
-    Object.assign(E.revision, d.interfaz.revision || {});
-    // Casos de antes del paso Malla: el nivel vivía en la revisión.
-    const nivel = d.interfaz.revision?.nivel_malla;
-    Object.assign(E.malla, d.interfaz.malla || (nivel ? { modo: { 2: "rapida", 3: "auto", 4: "fina" }[nivel] || "auto" } : {}));
-    E.dudosoAceptado = !!d.interfaz.dudosoAceptado;
-    E.desfasado = !!d.interfaz.desfasado;
-    E.anguloVecino = d.interfaz.anguloVecino ?? E.anguloVecino;
-    E.anguloSemilla = d.interfaz.anguloSemilla ?? E.anguloSemilla;
-  }
-  if (d.stl) cargaGeometria(await (await fetch(`/casos/${d.nombre}/pieza.stl`)).arrayBuffer());
-  await sondeaMalla();
-  await sondea();
-  E.paso = !tick1() ? 1 : !tick2() ? 2 : !tick3() ? 3 : !tick4() ? 4 : 5;
+  aplicaCaso(await api(`/api/case?name=${encodeURIComponent(nombre)}`));
+  localStorage.setItem("laminax.case", E.caso);
+  if (E.stl) cargaGeometria(await (await fetch(`/api/part.stl?name=${encodeURIComponent(E.caso)}&t=${Date.now()}`)).arrayBuffer());
+  E.result = (await api(`/api/result?name=${encodeURIComponent(E.caso)}`)).result;
+  E.seccion = !E.stl ? "geometry" : !E.gcode ? "print" : !condiciones().length ? "boundary_conditions" : E.result ? "results" : E.seccion;
   await refrescaSelector();
   await cargaVisores();
+  pintaTodo();
   pinta();
+  comprobar();
+  sondeaTrabajo();
 }
 async function subir(tipo, archivo) {
-  E.errorArchivo = null;
-  $("#guardado").textContent = "Leyendo el archivo…";
+  await guardarYa();
+  $("#guardado").textContent = "Reading the file…";
+  E.aviso = "";
   try {
-    const d = await api(`/api/subir?tipo=${tipo}&nombre=${encodeURIComponent(E.caso)}`, await archivo.arrayBuffer());
-    E.stl = d.stl; E.gcode = d.gcode; E.comparacion = d.comparacion;
-    if (tipo === "stl") {
-      for (const c of E.condiciones) c.triangulos = [];   // los índices ya no corresponden a la pieza nueva
-      cargaGeometria(await (await fetch(`/casos/${E.caso}/pieza.stl?t=${Date.now()}`)).arrayBuffer());
-    }
-    E.dudosoAceptado = false;
-    cambioMalla();
-    $("#guardado").textContent = "Guardado";
-  } catch (e) { E.errorArchivo = e.message; $("#guardado").textContent = ""; }
-  pinta();
+    const d = await api(`/api/upload?kind=${tipo}&name=${encodeURIComponent(E.caso)}`, await archivo.arrayBuffer());
+    aplicaCaso(d);
+    if (tipo === "stl") cargaGeometria(await (await fetch(`/api/part.stl?name=${encodeURIComponent(E.caso)}&t=${Date.now()}`)).arrayBuffer());
+    if (E.result) E.result.stale = true;
+    $("#guardado").textContent = "Saved";
+  } catch (e) { E.fileErrors = { ...E.fileErrors, [tipo === "stl" ? "geometry.stl" : "print.gcode"]: e.message }; $("#guardado").textContent = ""; }
+  await cargaVisores();
+  pintaTodo(); pinta();
+  comprobar();
 }
-/* Cambiar archivos u opciones de malla cambia la huella del caso: la malla vieja ya no vale. */
-function cambioMalla() {
-  E.mallaEstado.lista = false;
-  cargado.malla = null;
-  cambioConfig();
-  guardar(async () => { await sondeaMalla(); await cargaVisores(); pinta(); });
-}
-let tSondeo = null, tSondeoMalla = null;
-async function sondea() {
-  if (!E.caso) return;
-  const p = await api(`/api/progreso?nombre=${encodeURIComponent(E.caso)}`);
-  const antes = E.enMarcha;
-  E.enMarcha = p.en_marcha; E.pasoMotor = p.paso; E.error = p.error;
-  if (p.resultado) E.resultado = p.resultado;
-  if (antes && !p.en_marcha && p.resultado) { E.desfasado = false; guardar(); await cargaVisores(); }
-  clearTimeout(tSondeo);
-  if (p.en_marcha) tSondeo = setTimeout(async () => { await sondea(); pinta(); }, 2000);
-}
-async function sondeaMalla() {
-  if (!E.caso) return;
-  const antes = E.mallaEstado.en_marcha;
-  E.mallaEstado = await api(`/api/malla?nombre=${encodeURIComponent(E.caso)}`);
-  if (antes && !E.mallaEstado.en_marcha) await cargaVisores();
-  clearTimeout(tSondeoMalla);
-  if (E.mallaEstado.en_marcha) tSondeoMalla = setTimeout(async () => { await sondeaMalla(); if (E.paso === 2 || E.paso === 4) pinta(); else pintaPasos(); }, 1500);
-}
-async function mallar() {
-  clearTimeout(tGuardar);
-  try {
-    await api(`/api/guardar?nombre=${encodeURIComponent(E.caso)}`, estadoGuardable());
-    await api(`/api/mallar?nombre=${encodeURIComponent(E.caso)}`, {});
-    E.mallaEstado.error = null;
-  } catch (e) { E.mallaEstado.error = e.message; }
-  await sondeaMalla();
-  pinta();
+function pideNombre() {
+  $("#panel").innerHTML = `<h2>New case</h2><form id="form-nuevo"><div class="campo"><label for="nombre-nuevo">Name</label><span class="entrada"><input id="nombre-nuevo" type="text" placeholder="motor_bracket" autofocus></span></div><div id="err" class="nota mal" hidden></div><button class="principal">Create</button></form>
+    <p class="pista">Letters, numbers, - and _. The case is saved in the LAMINAX work folder (<code>.trabajo/projects/gui/</code>).</p>`;
+  $("#form-nuevo").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const n = $("#nombre-nuevo").value.trim();
+    try { await api(`/api/new?name=${encodeURIComponent(n)}`, {}); await abreCaso(n.replace(/[^A-Za-z0-9_-]/g, "_")); E.seccion = "geometry"; pinta(); }
+    catch (err) { $("#err").hidden = false; $("#err").textContent = err.message; }
+  });
 }
 
 /* ---------- Eventos ---------- */
+function nuevoNombre(lista) {
+  const usados = new Set(condiciones().map(({ c }) => c.name));
+  for (let n = 1; ; n++) { const t = `${lista === "supports" ? "support" : "load"} ${n}`; if (!usados.has(t)) return t; }
+}
+function irA(ruta) {
+  const s = seccionDe(ruta);
+  const m = ruta.match(/^boundary_conditions\.(supports|loads)\[(\d+)\]/);
+  if (m) E.activa = { lista: m[1], i: +m[2] };
+  if (E.schema.settings.some((a) => a.path === ruta && a.level === "advanced")) { E.avanzado = true; $("#avanzado").checked = true; }
+  E.seccion = s; pintaTodo(); pinta();
+}
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("button,[data-cond]");
+  const ir = ev.target.closest("[data-ir]");
+  if (ir) { ev.preventDefault(); return irA(ir.dataset.ir); }
+  const t = ev.target.closest("button");
   if (!t) return;
-  if (t.dataset.paso) {
-    E.paso = +t.dataset.paso; G.previo = null; E.sonda = null; $("#sonda").hidden = true;
-    // Al pasar a elegir apoyos sin malla, se malla en segundo plano mientras tanto.
-    if (E.paso >= 3 && tick1() && !E.mallaEstado.lista && !E.mallaEstado.en_marcha && !E.enMarcha && !E.mallaEstado.error) await mallar();
+  if (t.dataset.seccion) {
+    E.seccion = t.dataset.seccion; G.previo = null; E.sonda = null; $("#sonda").hidden = true;
+    if (E.seccion === "results") comprobar();
+    pintaTodo(); return pinta();
+  }
+  if (t.dataset.cond) {
+    const [lista, i] = t.dataset.cond.split(":");
+    E.activa = { lista, i: +i }; E.seccion = "boundary_conditions";
     pintaTodo(); return pinta();
   }
   if (t.dataset.vista) return ponVista(t.dataset.vista);
-  if (t.dataset.modo) { E.malla.modo = t.dataset.modo; cambioMalla(); return pinta(); }
-  if (t.dataset.borrar !== undefined) {
-    ev.stopPropagation();
-    E.condiciones.splice(+t.dataset.borrar, 1); E.activa = null;
-    cambioConfig(); pintaTodo(); return pinta();
-  }
+  if (t.dataset.restaurar) { restaura(ajuste(t.dataset.restaurar)); return pinta(); }
   if (t.dataset.nueva) {
-    E.condiciones.push({ tipo: t.dataset.nueva, nombre: nuevoNombre(t.dataset.nueva), triangulos: [], fuerza: t.dataset.nueva === "carga" ? 100 : undefined, direccion: "dentro" });
-    E.activa = E.condiciones.length - 1;
-    cambioConfig(); return pinta();
+    const l = cc()[t.dataset.nueva];
+    l.push(t.dataset.nueva === "supports" ? { name: nuevoNombre("supports"), region: { type: "faces", triangles: [] }, joint: { type: "ideal" } }
+      : { name: nuevoNombre("loads"), region: { type: "faces", triangles: [] }, force_N: [0, 0, -100] });
+    E.activa = { lista: t.dataset.nueva, i: l.length - 1 };
+    cambio(false); pintaTodo(); return pinta();
   }
-  if (t.dataset.dir) { E.condiciones[E.activa].direccion = t.dataset.dir; cambioConfig(); pintaFlechas(); dibuja(); return pinta(); }
-  if (t.dataset.cond !== undefined) { if (E.activa !== +t.dataset.cond) { E.activa = +t.dataset.cond; pinta(); } return; }
-  if (t.id === "nuevo-caso") { $("#nombre-dlg")?.remove(); return pideNombre(); }
-  if (t.id === "confirmar") { E.revision.confirmada = true; guardar(); return pinta(); }
-  if (t.id === "cancelar") { await api("/api/cancelar", {}); return; }
-  if (t.id === "mallar") return mallar();
+  if (t.dataset.dir) {
+    const c = activa(), f = c.force_N || [0, 0, 0], mag = Math.hypot(...f) || 100;
+    let d = EJES[t.dataset.dir];
+    if (!d) { const nm = normalMedia(trisDe(E.activa.lista, E.activa.i)); d = nm.map((x) => (t.dataset.dir === "push" ? -x : x)); }
+    c.force_N = d.map((x) => +(x * mag).toFixed(4));
+    cambio(false); pintaFlechas(); dibuja(); return pinta();
+  }
+  if (t.id === "cond-borrar") {
+    cc()[E.activa.lista].splice(E.activa.i, 1); E.activa = null;
+    cambio(false); pintaTodo(); return pinta();
+  }
+  if (t.id === "reg-vaciar") { activa().region.triangles = []; cambio(false); pintaTodo(); return pinta(); }
+  if (t.id === "reg-ajustar" && G.malla) {
+    const bb = G.malla.geometry.boundingBox, r = activa().region;
+    r.min = bb.min.toArray().map((x) => +x.toFixed(3)); r.max = bb.max.toArray().map((x) => +x.toFixed(3));
+    cambio(false); pintaTodo(); return pinta();
+  }
+  if (t.id === "nuevo-caso") return pideNombre();
+  if (t.id === "cancelar") { await api("/api/cancel", {}); return; }
+  if (t.id === "mallar") return lanzar("mesh");
+  if (t.id === "analizar" || t.id === "analizar2") { E.seccion = "results"; return lanzar("run"); }
   if (t.id === "v-sin-cortes" || /^v-i[xyz]$/.test(t.id)) {
     const V = visorActivo(), c = V.opc.cortes;
     if (t.id === "v-sin-cortes") V.poner({ cortes: { x: { pos: 1, inv: false }, y: { pos: 1, inv: false }, z: { pos: 1, inv: false } } });
@@ -799,7 +1039,7 @@ document.addEventListener("click", async (ev) => {
   }
   if (t.id === "sonda-cerrar") { E.sonda = null; visorActivo()?.ponMarca(null); return pintaSonda(); }
   if (t.id === "ir-critico") {
-    const p = E.resultado.punto_critico;
+    const p = E.result.critical_point;
     miraA(p); VR.ponMarca(p);
     E.sonda = VR.valoresEn(VR.tetCercano(p), new THREE.Vector3(...p));
     return pintaSonda();
@@ -808,29 +1048,8 @@ document.addEventListener("click", async (ev) => {
     dibuja();
     const a = document.createElement("a");
     a.href = render.domElement.toDataURL("image/png"); a.download = `${E.caso}_${VR.opc.campo}.png`; a.click();
-    return;
-  }
-  if (t.id === "analizar") {
-    clearTimeout(tGuardar);
-    try {
-      await api(`/api/guardar?nombre=${encodeURIComponent(E.caso)}`, estadoGuardable());
-      await api(`/api/analizar?nombre=${encodeURIComponent(E.caso)}`, { material: E.revision.material, comprobar_malla: E.malla.convergencia });
-      E.resultado = null; E.error = null; E.paso = 5; cargado.resultados = null;
-      await sondea();
-    } catch (e) { E.error = e.message; E.paso = 5; }
-    pinta();
   }
 });
-function pideNombre() {
-  const panel = $("#panel");
-  panel.innerHTML = `<h2>Nuevo caso</h2><form id="form-nuevo"><div class="fila"><input id="nombre-nuevo" type="text" placeholder="soporte_motor" style="flex:1" autofocus></div><div id="err" class="nota mal" hidden></div><button class="principal">Crear</button></form>`;
-  $("#form-nuevo").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const n = $("#nombre-nuevo").value.trim();
-    if (!n) { $("#err").hidden = false; $("#err").textContent = "Pon un nombre al caso."; return; }
-    await abreCaso(n);
-  });
-}
 /* Controles de la vista: los que cambian la geometría reconstruyen; los de color solo el mapa. */
 function controlVista(t) {
   const V = visorActivo();
@@ -860,8 +1079,8 @@ function controlVista(t) {
     }
     case "v-umb": {
       const [a, b] = V.rangoDatos();
-      const valor = V.esFoS() ? o.objetivo : V.info(o.campo).id === "calidad" ? 0.2 : +((a + b) / 2).toPrecision(3);
-      V.poner({ umbral: { activo: t.checked, modo: o.umbral.modo, valor: o.umbral.activo ? o.umbral.valor : valor } }); break;
+      const valor_ = V.esFoS() ? o.objetivo : V.info(o.campo).id === "calidad" ? 0.2 : +((a + b) / 2).toPrecision(3);
+      V.poner({ umbral: { activo: t.checked, modo: o.umbral.modo, valor: o.umbral.activo ? o.umbral.valor : valor_ } }); break;
     }
     case "v-umbm": V.poner({ umbral: { ...o.umbral, modo: t.value } }); break;
     case "v-umbv": if (Number.isFinite(num(t.value))) V.poner({ umbral: { ...o.umbral, valor: num(t.value) } }); return true;
@@ -873,28 +1092,85 @@ function controlVista(t) {
   pintaControles();
   return true;
 }
+const VIVOS = ["v-def", "v-cx", "v-cy", "v-cz", "v-min", "v-max", "v-umbv", "v-bandas"];
+/* Un ajuste del esquema: el valor tal como lo guarda el proyecto (número, null = auto, texto...). */
+function leeCampo(t) {
+  const a = ajuste(t.dataset.ruta);
+  if (a.type === "bool") return t.checked;
+  if (a.type === "vector3") {
+    const v = [...(valor(a) || [0, 0, 0])];
+    v[+t.dataset.k] = t.value === "" ? 0 : parseFloat(t.value);
+    return v;
+  }
+  if (a.type === "float" || a.type === "int" || (a.options.length && typeof a.options[0] === "number")) {
+    if (t.value === "") return a.nullable ? null : a.default;
+    const x = Number(t.value);
+    return Number.isFinite(x) ? x : t.value;
+  }
+  if (a.type === "path" && a.nullable && t.value === "") return null;
+  return t.value;
+}
 document.addEventListener("input", (ev) => {
   const t = ev.target;
-  if (["v-def", "v-cx", "v-cy", "v-cz", "v-min", "v-max", "v-umbv", "v-bandas"].includes(t.id)) return controlVista(t);
+  if (VIVOS.includes(t.id)) return controlVista(t);
   if (t.id === "ang-v" || t.id === "ang-s") {
-    if (t.id === "ang-v") E.anguloVecino = +t.value; else E.anguloSemilla = +t.value;
+    if (t.id === "ang-v") E.gui.anguloVecino = +t.value; else E.gui.anguloSemilla = +t.value;
     t.previousElementSibling.lastElementChild.textContent = `${t.value}°`;
     guardar();
-  } else if (t.id === "fuerza") { E.condiciones[E.activa].fuerza = parseFloat(t.value); cambioConfig(); pintaFlechas(); dibuja(); pintaPasos(); }
-  else if (t.id === "fos") { E.revision.fos_objetivo = parseFloat(t.value) || 2; cambioConfig(); pintaPasos(); }
-  else if (t.id === "cli") { E.revision.cliente = t.value; guardar(); }
+  }
 });
 document.addEventListener("change", async (ev) => {
   const t = ev.target;
-  if (t.id?.startsWith("v-") && !["v-def", "v-cx", "v-cy", "v-cz", "v-min", "v-max", "v-umbv", "v-bandas"].includes(t.id)) return controlVista(t);
+  if (t.id?.startsWith("v-") && !VIVOS.includes(t.id)) return controlVista(t);
   if (t.id === "selector-caso" && t.value) return abreCaso(t.value);
-  if (t.matches('input[type=file]') && t.files[0]) return subir(t.dataset.tipo, t.files[0]);
-  if (t.id === "acepta") { E.dudosoAceptado = t.checked; cambioConfig(); return pinta(); }
-  if (t.id === "mat") { E.revision.material = t.value; cambioConfig(); return pinta(); }
-  if (t.id === "m-arista") { const v = parseFloat(t.value); E.malla.arista_mm = v > 0 ? v : null; cambioMalla(); return pinta(); }
-  if (t.id === "m-tope") { E.malla.tope = Math.max(5000, Math.round(+t.value) || 150000); cambioMalla(); return pinta(); }
-  if (t.id === "m-orden") { E.malla.orden = +t.value; cambioMalla(); return pinta(); }
-  if (t.id === "m-conv") { E.malla.convergencia = t.checked; return guardar(); }
+  if (t.id === "avanzado") { E.avanzado = t.checked; localStorage.setItem("laminax.advanced", t.checked ? "1" : "0"); return pinta(); }
+  if (t.matches("input[type=file]") && t.files[0]) return subir(t.dataset.tipo, t.files[0]);
+  if (!E.project) return;
+  if (t.dataset.ruta) {
+    const a = ajuste(t.dataset.ruta);
+    pon(a, leeCampo(t));
+    // Los que cambian qué se enseña (nivel de malla, orden...) rehacen el panel; los demás no.
+    if (a.type === "enum" || a.type === "bool" || a.options.length) pinta(); else pintaArbol();
+    return;
+  }
+  const c = activa();
+  if (t.id === "cond-nombre" && c) { c.name = t.value; cambio(false); return pinta(); }
+  if (t.id === "reg-tipo" && c) {
+    const bb = G.malla?.geometry.boundingBox, lo = bb ? bb.min.toArray().map((x) => +x.toFixed(2)) : [0, 0, 0], hi = bb ? bb.max.toArray().map((x) => +x.toFixed(2)) : [10, 10, 10];
+    const mid = lo.map((x, k) => +((x + hi[k]) / 2).toFixed(2));
+    c.region = { faces: { type: "faces", triangles: [] }, box: { type: "box", min: lo, max: hi }, cylinder: { type: "cylinder", center: mid, radius: 2, axis: "Z" }, end: { type: "end", face: "X_min" } }[t.value];
+    cambio(false); pintaTodo(); return pinta();
+  }
+  if (t.dataset.reg && c) {
+    const k = t.dataset.reg, v = [...(c.region[k] || [0, 0, 0])];
+    v[+t.dataset.k] = t.value === "" ? 0 : parseFloat(t.value);
+    c.region[k] = v; cambio(false); pintaTodo(); return pinta();
+  }
+  if (t.id === "reg-radio" && c) { c.region.radius = t.value === "" ? null : parseFloat(t.value); cambio(false); pintaTodo(); return pinta(); }
+  if (t.id === "reg-eje" && c) { c.region.axis = t.value; cambio(false); pintaTodo(); return pinta(); }
+  if (t.id === "reg-cara" && c) { c.region.face = t.value; cambio(false); pintaTodo(); return pinta(); }
+  if (t.id === "reg-normal" && c) { if (t.value) c.region.normal = t.value; else delete c.region.normal; cambio(false); pintaTodo(); return pinta(); }
+  if (t.id === "union-tipo" && c) {
+    const viejo = c.joint || {}, nuevo = { type: t.value };
+    for (const k of E.schema.joints[t.value]) if (viejo[k] !== undefined) nuevo[k] = viejo[k];
+    c.joint = nuevo; cambio(false); return pinta();
+  }
+  if (t.dataset.union && c) {
+    if (t.value === "") delete c.joint[t.dataset.union]; else c.joint[t.dataset.union] = parseFloat(t.value);
+    cambio(false); return pintaArbol();
+  }
+  if (t.dataset.fuerza && c) {
+    const f = [...(c.force_N || [0, 0, 0])];
+    f[+t.dataset.fuerza] = t.value === "" ? 0 : parseFloat(t.value);
+    c.force_N = f; cambio(false); pintaFlechas(); dibuja(); return pinta();
+  }
+  if (t.id === "f-mag" && c) {
+    const f = c.force_N || [0, 0, -1], m0 = Math.hypot(...f) || 1, m = Math.max(0, parseFloat(t.value) || 0);
+    c.force_N = (Math.hypot(...f) ? f : [0, 0, -1]).map((x) => +(x * m / m0).toFixed(4));
+    cambio(false); pintaFlechas(); dibuja(); return pinta();
+  }
+  if (t.id === "t-act") { const th = (cc().thermal ??= { enabled: false, delta_T_C: -40 }); th.enabled = t.checked; cambio(false); return pinta(); }
+  if (t.id === "t-dt") { cc().thermal.delta_T_C = parseFloat(t.value); cambio(false); return pintaArbol(); }
 });
 for (const ev of ["dragover", "drop"]) document.addEventListener(ev, (e) => {
   const z = e.target.closest?.(".soltar");
@@ -904,7 +1180,11 @@ for (const ev of ["dragover", "drop"]) document.addEventListener(ev, (e) => {
 
 (async () => {
   ajusta();
-  try { E.materiales = await api("/api/materiales"); } catch { /* se queda con pla.json */ }
+  $("#avanzado").checked = E.avanzado;
+  E.schema = await api("/api/schema");
   await refrescaSelector();
-  pinta();
+  const ultimo = localStorage.getItem("laminax.case");
+  const casos = [...$("#selector-caso").options].map((o) => o.value);
+  if (ultimo && casos.includes(ultimo)) await abreCaso(ultimo);
+  else pinta();
 })();

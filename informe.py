@@ -76,13 +76,13 @@ H_AZUL, H_VERDE, H_ROJO, H_AMBAR = "#1A6E78", "#1A6E78", "#C0473A", "#EA9A33"
 # =============================================================================
 # Aviso legal común a todos los informes. LAMINAX es software libre sin garantía (MIT): el informe no
 # puede parecer una certificación ni el trabajo de una empresa que responda del resultado.
-AVISO_LEGAL = ("<b>Aviso legal.</b> Informe generado automáticamente con LAMINAX, software libre (licencia "
-               "MIT) que se distribuye «tal cual», sin garantía de ningún tipo. Los resultados son "
-               "estimaciones de un modelo numérico a partir de la geometría, el G-code y el material que "
-               "indicó quien hizo el análisis; no son una certificación ni sustituyen a los ensayos. Antes "
-               "de usar la pieza donde su fallo pueda causar daños a personas o bienes, un técnico "
-               "competente debe revisar el análisis y validarlo con ensayos. Los autores de LAMINAX no "
-               "responden de los daños derivados de su uso.")
+AVISO_LEGAL = ("<b>Legal notice.</b> Report generated automatically with LAMINAX, free software (MIT "
+               "licence) provided \"as is\", without warranty of any kind. The results are estimates from a "
+               "numerical model built from the geometry, G-code and material given by whoever ran the "
+               "analysis; they are not a certification and do not replace testing. Before the part is used "
+               "where its failure could harm people or property, a competent engineer must review the "
+               "analysis and validate it with tests. The LAMINAX authors are not liable for any damage "
+               "arising from its use.")
 
 def registrar_fuentes():
     """Fuentes de marca: IBM Plex Sans para texto y títulos, IBM Plex Mono para TODO
@@ -212,15 +212,15 @@ def _loc(cond):
     if cond.get("cara"):
         return cond["cara"]
     if cond.get("tipo") == "region":
-        return "caras seleccionadas"
+        return "picked faces"
     if cond.get("tipo") == "caja" and cond.get("coords"):
         c = cond["coords"]
-        cara_n = f", cara {cond['normal']}" if cond.get("normal") else ""
-        return (f"caja X[{min(c[0],c[1]):.0f},{max(c[0],c[1]):.0f}] "
+        cara_n = f", facing {cond['normal']}" if cond.get("normal") else ""
+        return (f"box X[{min(c[0],c[1]):.0f},{max(c[0],c[1]):.0f}] "
                 f"Y[{min(c[2],c[3]):.0f},{max(c[2],c[3]):.0f}] "
                 f"Z[{min(c[4],c[5]):.0f},{max(c[4],c[5]):.0f}]{cara_n}")
     if cond.get("tipo") == "cilindro":
-        return "cilindro (tornillo)"
+        return "cylinder (e.g. bolt hole)"
     return cond.get("tipo") or "—"
 
 
@@ -319,19 +319,19 @@ def renderizar(grid, out_dir, crit=None, anclajes=None, fuerzas=None):
     try:
         p["malla"] = _render_malla(grid, os.path.join(od, "render_malla.png"))
     except Exception as e:
-        print(f"      (aviso: malla no renderizada: {e})")
+        print(f"      (warning: mesh not rendered: {e})")
     # Setup
     try:
         p["setup"] = _render_setup(grid, anclajes or [], fuerzas or [],
                                    os.path.join(od, "render_setup.png"))
     except Exception as e:
-        print(f"      (aviso: caso de carga no renderizado: {e})")
+        print(f"      (warning: load case not rendered: {e})")
     if "Desplazamiento_mm" in grid.point_data:
-        grid.point_data["|Desplazamiento| (mm)"] = np.linalg.norm(
+        grid.point_data["|Displacement| (mm)"] = np.linalg.norm(
             grid.point_data["Desplazamiento_mm"], axis=1)
-        p["desp_iso"] = _plot(grid, "|Desplazamiento| (mm)", "Despl. (mm)",
+        p["desp_iso"] = _plot(grid, "|Displacement| (mm)", "Displ. (mm)",
                               os.path.join(od, "render_desp_iso.png"), "viridis", True, vista="iso", zoom=1.15)
-        p["desp_top"] = _plot(grid, "|Desplazamiento| (mm)", "Despl. (mm)",
+        p["desp_top"] = _plot(grid, "|Displacement| (mm)", "Displ. (mm)",
                               os.path.join(od, "render_desp_top.png"), "viridis", True, vista="top", zoom=1.05)
 
     # Para tensión/fallo: interpolamos celda->nodo SOLO para visualizar (suaviza el
@@ -362,7 +362,7 @@ def renderizar(grid, out_dir, crit=None, anclajes=None, fuerzas=None):
         p["tw_top"] = _plot(grid_pt, "Tsai_Wu", "Tsai-Wu", os.path.join(od, "render_tw_top.png"),
                             "RdYlGn_r", True, clim=tw_clim, vista="top", zoom=1.05)
         if crit is not None:
-            p["tw_det"] = _plot(grid_pt, "Tsai_Wu", "Tsai-Wu (detalle)",
+            p["tw_det"] = _plot(grid_pt, "Tsai_Wu", "Tsai-Wu (detail)",
                                 os.path.join(od, "render_tw_det.png"), "RdYlGn_r", True,
                                 clim=tw_clim, foco=crit, zoom=2.6, marcador=crit)
     return p
@@ -384,10 +384,10 @@ def grafica_histograma(grid, png, vm_p99, vm_max):
     fig, ax = plt.subplots(figsize=(7.2, 3.2), dpi=150)
     ax.hist(vm, bins=30, weights=w, color=H_AZUL, edgecolor="white", linewidth=0.5)
     ax.axvline(vm_p99, color=H_AMBAR, ls="--", lw=1.6, label=f"p99 = {vm_p99:.1f} MPa")
-    ax.axvline(vm_max, color=H_ROJO, ls="--", lw=1.6, label=f"máx = {vm_max:.1f} MPa")
-    ax.set_xlabel("Tensión de Von Mises (MPa)")
-    ax.set_ylabel("% del volumen")
-    ax.set_title("Distribución del volumen de la pieza por nivel de tensión")
+    ax.axvline(vm_max, color=H_ROJO, ls="--", lw=1.6, label=f"max = {vm_max:.1f} MPa")
+    ax.set_xlabel("Von Mises stress (MPa)")
+    ax.set_ylabel("% of the volume")
+    ax.set_title("Part volume by stress level")
     ax.legend(frameon=False, fontsize=9)
     ax.grid(alpha=0.25)
     for s in ("top", "right"):
@@ -402,9 +402,9 @@ def grafica_convergencia(serie, png):
     fig, ax = plt.subplots(figsize=(7.2, 3.0), dpi=150)
     ax.plot(n, d, "o-", color=H_AZUL, lw=2, ms=8)
     ax.set_xscale("log")
-    ax.set_xlabel("Número de elementos (escala logarítmica)")
-    ax.set_ylabel("Desplazamiento máximo (mm)")
-    ax.set_title("Convergencia de malla (respuesta global)")
+    ax.set_xlabel("Number of elements (log scale)")
+    ax.set_ylabel("Max displacement (mm)")
+    ax.set_title("Mesh convergence (global response)")
     ax.grid(alpha=0.25, which="both")
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
@@ -416,17 +416,17 @@ def grafica_carga_despl(png, d_max, F_app, fos):
     d_rot, F_rot = d_max * fos, F_app * fos
     fig, ax = plt.subplots(figsize=(7.2, 3.2), dpi=150)
     xmax = max(d_rot, d_max) * 1.15
-    ax.plot([0, d_rot], [0, F_rot], color=H_AZUL, lw=2, label="Respuesta elástica")
+    ax.plot([0, d_rot], [0, F_rot], color=H_AZUL, lw=2, label="Elastic response")
     ax.scatter([d_max], [F_app], color=H_VERDE, zorder=5, s=45)
-    ax.annotate(f"Servicio\n{F_app:.0f} N", (d_max, F_app), textcoords="offset points",
+    ax.annotate(f"Service\n{F_app:.0f} N", (d_max, F_app), textcoords="offset points",
                 xytext=(8, -18), fontsize=9, color=H_VERDE)
     ax.scatter([d_rot], [F_rot], color=H_ROJO, zorder=5, s=45)
-    ax.annotate(f"Rotura estimada\n{F_rot:.0f} N", (d_rot, F_rot), textcoords="offset points",
+    ax.annotate(f"Estimated failure\n{F_rot:.0f} N", (d_rot, F_rot), textcoords="offset points",
                 xytext=(-20, 8), fontsize=9, color=H_ROJO)
     ax.set_xlim(0, xmax); ax.set_ylim(0, F_rot * 1.15)
-    ax.set_xlabel("Desplazamiento del punto de carga (mm)")
-    ax.set_ylabel("Carga aplicada (N)")
-    ax.set_title("Curva carga–desplazamiento (modelo elástico-lineal)")
+    ax.set_xlabel("Displacement at the load (mm)")
+    ax.set_ylabel("Applied load (N)")
+    ax.set_title("Load–displacement curve (linear elastic model)")
     ax.grid(alpha=0.25)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
@@ -539,10 +539,8 @@ def _hazte_cab_pie(meta):
             canvas.setStrokeColor(LINE_300); canvas.setLineWidth(0.6)
             canvas.line(20 * mm, 14 * mm, w - 20 * mm, 14 * mm)
             canvas.setFont(F_MONO, 7); canvas.setFillColor(SLATE400)
-            canvas.drawString(20 * mm, 9 * mm,
-                              f"{meta['empresa'].upper()}  ·  FEM ORTÓTROPO PARA FDM")
-            canvas.drawRightString(w - 20 * mm, 9 * mm,
-                                   f"{meta['referencia']} · REV {meta['revision']}")
+            canvas.drawString(20 * mm, 9 * mm, "LAMINAX  ·  ORTHOTROPIC FEA FOR FDM PARTS")
+            canvas.drawRightString(w - 20 * mm, 9 * mm, meta["fecha"])
             canvas.restoreState()
             return
         if doc.page > 1:
@@ -552,17 +550,16 @@ def _hazte_cab_pie(meta):
             except Exception:
                 pass
             canvas.setFont(F_TIT, 9); canvas.setFillColor(PETROL700)
-            canvas.drawString(28 * mm, h - 14 * mm, meta["empresa"])
+            canvas.drawString(28 * mm, h - 14 * mm, "LAMINAX")
             canvas.setFont(F_MONO, 7.5); canvas.setFillColor(SLATE400)
-            canvas.drawRightString(w - 20 * mm, h - 14 * mm,
-                                   f"{meta['referencia']} · Rev. {meta['revision']}")
+            canvas.drawRightString(w - 20 * mm, h - 14 * mm, meta["proyecto"][:80])
             canvas.setStrokeColor(LINE_300); canvas.setLineWidth(0.6)
             canvas.line(20 * mm, h - 17.5 * mm, w - 20 * mm, h - 17.5 * mm)
         canvas.setStrokeColor(LINE_300); canvas.setLineWidth(0.6)
         canvas.line(20 * mm, 14 * mm, w - 20 * mm, 14 * mm)
         canvas.setFont(F_BODY, 7.5); canvas.setFillColor(SLATE400)
         canvas.drawString(20 * mm, 9 * mm,
-                          f"{meta['empresa']} · análisis estructural por elementos finitos")
+                          "LAMINAX · finite element analysis · free software, no warranty, not a certification")
         canvas.restoreState()
     return cab_pie
 
@@ -589,11 +586,11 @@ class CanvasNumerado(canvas.Canvas):
         total = len(self._guardadas)
         for est in self._guardadas:
             self.__dict__.update(est)
-            # En la PORTADA (pág. 1) no se numera: ahí el pie ya lleva la referencia/revisión.
+            # En la PORTADA (pág. 1) no se numera.
             if self._pageNumber > 1:
                 self.setFont(F_BODY, 7.5)
                 self.setFillColor(GRIS)
-                self.drawRightString(A4[0] - 20 * mm, 9 * mm, f"Página {self._pageNumber} de {total}")
+                self.drawRightString(A4[0] - 20 * mm, 9 * mm, f"Page {self._pageNumber} of {total}")
             super().showPage()
         super().save()
 
@@ -643,27 +640,27 @@ def construir_pdf(pdf_path, datos):
     rompe = fos_p < 1.0
     h = crit.get("valores_hashin_en_este_punto", {})
     if fos_r < fos_p:
-        modo = "daño en el relleno (rotura local de sus líneas)"
+        modo = "infill damage (local breakage of its lines)"
     elif h.get("hashin_despegue_capas", 0) > h.get("hashin_rotura_hilo", 0):
-        modo = "delaminación (despegue entre capas)"
+        modo = "delamination (layers separating)"
     else:
-        modo = "rotura del cordón de material"
+        modo = "bead rupture (the deposited material breaks)"
     carga_paredes_N = fos_p * carga_N
     if not cumple:
-        estado, color_estado = "NO APTA", ROJO
+        estado, color_estado = "FAILS", ROJO
     elif reservas:
-        estado, color_estado = "APTA CON RESERVAS", AMBAR
+        estado, color_estado = "PASSES WITH RESERVATIONS", AMBAR
     elif al_limite:
-        estado, color_estado = "APTA (AL LÍMITE)", AMBAR
+        estado, color_estado = "PASSES (MARGINAL)", AMBAR
     else:
-        estado, color_estado = "APTA", VERDE
+        estado, color_estado = "PASSES", VERDE
     texto_relleno = (
-        f"Paredes y pieles aguantan con un factor de seguridad de <b>{fos_p_txt}</b>, pero el relleno "
-        f"empieza a dañarse antes (factor <b>{fos_r_txt}</b>)"
-        + (": con la carga de servicio ya se rompen localmente líneas del relleno. La pieza sigue "
-           "entera, pero ese daño no se recupera, así que solo es aceptable para cargas ocasionales."
+        f"Walls and skins hold with a safety factor of <b>{fos_p_txt}</b>, but the infill starts to "
+        f"be damaged earlier (factor <b>{fos_r_txt}</b>)"
+        + (": at the service load some infill lines already break locally. The part stays whole, "
+           "but that damage does not recover, so it is acceptable only for occasional loads."
            if fos_r < 1.0 else
-           ", sin llegar al criterio de aceptación. El margen interno es menor que el exterior.")
+           ", below the acceptance criterion. The internal margin is smaller than the external one.")
     )
 
     def P(t, s="cuerpo"):
@@ -706,11 +703,11 @@ def construir_pdf(pdf_path, datos):
              Table([[""]], colWidths=[ANCHO_UTIL],
                    style=TableStyle([("LINEBELOW", (0, 0), (-1, -1), 1.0, AZUL)])),
              Spacer(1, 16 * mm),
-             Paragraph("INFORME TÉCNICO · ANÁLISIS ESTRUCTURAL", est_eyebrow),
+             Paragraph("TECHNICAL REPORT · STRUCTURAL ANALYSIS", est_eyebrow),
              Spacer(1, 3 * mm),
-             Paragraph("INFORME DE ANÁLISIS ESTRUCTURAL", est_tit_d),
-             Paragraph("Análisis por el método de los elementos finitos<br/>"
-                       "Pieza fabricada por deposición de material fundido (FDM)", est_sub_d),
+             Paragraph(ident["proyecto"], est_tit_d),
+             Paragraph("Finite element analysis<br/>"
+                       "Part made by fused deposition modelling (FDM)", est_sub_d),
              Spacer(1, 6 * mm), imagen(pngs.get("portada"), ancho_mm=124), Spacer(1, 6 * mm)]
 
     # Tira de MÉTRICAS CLAVE en mono (homenaje al cover del kit: "instrumento de medida").
@@ -723,9 +720,9 @@ def construir_pdf(pdf_path, datos):
     def _metric(lbl, val, amber=False):
         return [Paragraph(lbl, est_kl), Spacer(1, 1.5 * mm),
                 Paragraph(val, est_kv_a if amber else est_kv)]
-    tira = Table([[_metric("FACTOR DE SEGURIDAD", fos_txt),
+    tira = Table([[_metric("SAFETY FACTOR", fos_txt),
                    _metric("σ VON MISES (p99)", f"{vm_p99:.2f} MPa"),
-                   _metric("DESPLAZAMIENTO MÁX.", f"{dmax:.2f} mm")]],
+                   _metric("MAX DISPLACEMENT", f"{dmax:.2f} mm")]],
                  colWidths=[ANCHO_UTIL / 3] * 3)
     tira.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                               ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
@@ -734,14 +731,12 @@ def construir_pdf(pdf_path, datos):
                               ("LINEBEFORE", (1, 0), (2, 0), 0.5, LINE_300)]))
     flow += [tira, Spacer(1, 8 * mm)]
     estado_par = Paragraph(estado, ParagraphStyle('st', fontName=F_TIT, textColor=color_estado, fontSize=11))
-    control = [[Paragraph("Proyecto", E["celb"]), Paragraph(ident["proyecto"], E["cel"]),
-                Paragraph("Referencia", E["celb"]), Paragraph(ident["referencia"], E["cel"])],
-               [Paragraph("Cliente", E["celb"]), Paragraph(ident["cliente"], E["cel"]),
-                Paragraph("Revisión", E["celb"]), Paragraph(ident["revision"], E["cel"])],
-               [Paragraph("Pieza", E["celb"]), Paragraph(datos["nombre_pieza"], E["cel"]),
-                Paragraph("Fecha", E["celb"]), Paragraph(ident["fecha"], E["cel"])],
-               [Paragraph("Realizado por", E["celb"]), Paragraph(ident["ingeniero"], E["cel"]),
-                Paragraph("Resultado", E["celb"]), estado_par]]
+    control = [[Paragraph("Project", E["celb"]), Paragraph(ident["proyecto"], E["cel"]),
+                Paragraph("Date", E["celb"]), Paragraph(ident["fecha"], E["cel"])],
+               [Paragraph("Part", E["celb"]), Paragraph(datos["nombre_pieza"], E["cel"]),
+                Paragraph("Material", E["celb"]), Paragraph(datos["nombre_material"], E["cel"])],
+               [Paragraph("Prepared by", E["celb"]), Paragraph(ident["ingeniero"], E["cel"]),
+                Paragraph("Result", E["celb"]), estado_par]]
     tc = Table(control, colWidths=[ANCHO_UTIL * 0.18, ANCHO_UTIL * 0.37, ANCHO_UTIL * 0.17, ANCHO_UTIL * 0.28])
     tc.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.white),
                             ("BOX", (0, 0), (-1, -1), 0.8, LINE_300),
@@ -752,102 +747,102 @@ def construir_pdf(pdf_path, datos):
                             ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
                             ("LEFTPADDING", (0, 0), (-1, -1), 6)]))
     flow += [tc, Spacer(1, 4 * mm),
-             Paragraph("Documento confidencial. Los resultados corresponden a la pieza, material y "
-                       "condiciones de carga descritos en este informe.", est_nota_d), PageBreak()]
+             Paragraph("The results apply only to the part, material and load case described in this "
+                       "report. Not a certification: see the legal notice in section 9.", est_nota_d), PageBreak()]
 
     # ---------------- ÍNDICE ----------------
     toc = TableOfContents()
     toc.levelStyles = [ParagraphStyle("toc0", fontName=F_BODY, fontSize=11, leading=20,
                                       leftIndent=4, firstLineIndent=-4, textColor=colors.black)]
-    flow += [Paragraph("Índice", ParagraphStyle("toctit", parent=E["h1"])),
+    flow += [Paragraph("Contents", ParagraphStyle("toctit", parent=E["h1"])),
              HRFlowable(width="100%", thickness=0.8, color=AZUL, spaceBefore=1, spaceAfter=10),
              toc, PageBreak()]
 
     # ---------------- 1. RESUMEN EJECUTIVO ----------------
-    flow += H(1, "Resumen ejecutivo")
+    flow += H(1, "Executive summary")
     if not cumple:
-        f1 = (f"El análisis concluye que la pieza <b>no cumple</b> el criterio de aceptación "
-              f"(factor de seguridad ≥ {objetivo:g}) para la carga de servicio de {carga_N:.0f} N: "
-              f"el factor de seguridad de paredes y pieles es <b>{fos_p:.2f}</b>"
-              + (", e indica fallo de la pieza." if rompe else ".")
-              + (f" Además, el relleno empieza a dañarse antes (factor <b>{fos_r_txt}</b>)."
+        f1 = (f"The analysis concludes that the part <b>does not meet</b> the acceptance criterion "
+              f"(safety factor ≥ {objetivo:g}) for the service load of {carga_N:.0f} N: "
+              f"the safety factor of walls and skins is <b>{fos_p:.2f}</b>"
+              + (", which means the part fails." if rompe else ".")
+              + (f" The infill also starts to be damaged earlier (factor <b>{fos_r_txt}</b>)."
                  if fos_r < fos_p else ""))
     elif reservas:
-        f1 = (f"El análisis concluye que la pieza <b>cumple con reservas</b> el criterio de "
-              f"aceptación (FS ≥ {objetivo:g}) para la carga de servicio de {carga_N:.0f} N. "
+        f1 = (f"The analysis concludes that the part <b>meets with reservations</b> the acceptance "
+              f"criterion (SF ≥ {objetivo:g}) for the service load of {carga_N:.0f} N. "
               + texto_relleno)
     elif al_limite:
-        f1 = (f"El análisis concluye que la pieza <b>cumple, pero al límite</b>, el criterio de "
-              f"aceptación (FS ≥ {objetivo:g}) para la carga de servicio de {carga_N:.0f} N: el "
-              f"factor de seguridad es <b>{fos:.2f}</b>, con margen prácticamente nulo.")
+        f1 = (f"The analysis concludes that the part <b>meets, but only just</b>, the acceptance "
+              f"criterion (SF ≥ {objetivo:g}) for the service load of {carga_N:.0f} N: the "
+              f"safety factor is <b>{fos:.2f}</b>, with practically no margin.")
     else:
-        f1 = (f"El análisis concluye que la pieza <b>cumple</b> el criterio de aceptación "
-              f"(FS ≥ {objetivo:g}) para la carga de servicio de {carga_N:.0f} N, con un factor de "
-              f"seguridad de <b>{fos_txt}</b>.")
+        f1 = (f"The analysis concludes that the part <b>meets</b> the acceptance criterion "
+              f"(SF ≥ {objetivo:g}) for the service load of {carga_N:.0f} N, with a safety "
+              f"factor of <b>{fos_txt}</b>.")
     flow += [P(f1),
-             P(f"El desplazamiento máximo es de <b>{dmax:.2f} mm</b> y la zona más solicitada "
-               f"(en {cc_txt}) trabaja al <b>{pct:.0f}%</b> de su capacidad. El primer fallo local "
-               f"aparecería con <b>{rotura_txt}</b>"
-               + (f", y el de paredes y pieles con {carga_paredes_N:.0f} N." if reservas else "."))]
-    rec = ("No apta; requiere rediseño antes de su puesta en servicio." if not cumple else
-           "Apta para cargas ocasionales; para cargas repetidas o mantenidas conviene subir el relleno."
+             P(f"The maximum displacement is <b>{dmax:.2f} mm</b> and the most loaded zone "
+               f"(at {cc_txt}) works at <b>{pct:.0f}%</b> of its capacity. The first local failure "
+               f"would appear at <b>{rotura_txt}</b>"
+               + (f", and that of walls and skins at {carga_paredes_N:.0f} N." if reservas else "."))]
+    rec = ("Not suitable; it needs a redesign before use." if not cumple else
+           "Suitable for occasional loads; for repeated or sustained loads, increase the infill."
            if reservas else
-           "Apta pero sin margen; conviene reforzarla si la carga pudiera superarse." if al_limite else
-           "Apta para el uso previsto.")
-    flow += [P(f"<b>Recomendación:</b> {rec} (Detalle en la sección 10.)")]
+           "Suitable but with no margin; reinforce it if the load could be exceeded." if al_limite else
+           "Suitable for the intended use.")
+    flow += [P(f"<b>Recommendation:</b> {rec} (Details in section 10.) This is the model's estimate: "
+               f"a competent engineer should review it and the part should be tested.")]
 
     # ---------------- 2. OBJETO Y ALCANCE ----------------
-    flow += H(2, "Objeto y alcance del estudio")
-    flow += [P(f"El objeto del estudio es evaluar la integridad estructural de la pieza ante las "
-               f"cargas de servicio indicadas, determinando deformaciones, estado tensional, "
-               f"reacciones en los apoyos, factor de seguridad frente a rotura y modo de fallo más "
-               f"probable. El <b>criterio de aceptación</b> establecido es un factor de seguridad "
-               f"mínimo de <b>{objetivo:g}</b>. El alcance se limita al caso de carga de la sección "
-               f"4; no comprende fatiga, impacto, fluencia ni efectos térmicos salvo indicación "
-               f"expresa.")]
+    flow += H(2, "Purpose and scope")
+    flow += [P(f"The purpose of the study is to assess the structural integrity of the part under the "
+               f"given service loads: deformation, stress state, support reactions, safety factor "
+               f"against failure and most likely failure mode. The <b>acceptance criterion</b> is a "
+               f"minimum safety factor of <b>{objetivo:g}</b>. The scope is limited to the load case "
+               f"in section 4; it does not cover fatigue, impact, creep or thermal effects unless "
+               f"stated.")]
 
     # ---------------- 3. DESCRIPCIÓN ----------------
-    flow += H(3, "Descripción de la pieza y del modelo")
+    flow += H(3, "Part and model description")
     bbox = modelo.get("bbox_pieza_mm", [0, 0, 0])
-    flow += [P("El modelo reproduce la pieza <b>tal como se fabrica</b>: la geometría procede de "
-               "su definición CAD y la estructura interna real (paredes, relleno y orientación de "
-               "los cordones) se incorpora a partir de la información de fabricación. Así, rigidez "
-               "y resistencia reflejan la anisotropía real de la pieza, no la de un sólido ideal."),
-             tabla_kv([("Dimensiones (X×Y×Z)", f"{bbox[0]} × {bbox[1]} × {bbox[2]} mm"),
-                       ("Patrón de relleno", solver.get("patron_infill", "—")),
+    flow += [P("The model represents the part <b>as printed</b>: the geometry comes from its STL "
+               "and the actual internal structure (walls, infill and bead directions) is read from "
+               "the G-code. Stiffness and strength therefore follow the real anisotropy of the part, "
+               "not that of an ideal solid."),
+             tabla_kv([("Size (X×Y×Z)", f"{bbox[0]} × {bbox[1]} × {bbox[2]} mm"),
+                       ("Infill pattern", solver.get("patron_infill", "—")),
                        ("Material", datos["nombre_material"])], E)]
 
     # ---------------- 4. CASO DE CARGA ----------------
-    flow += H(4, "Condiciones de contorno y caso de carga") + [
-             P("Se representan las sujeciones (en azul) y las cargas aplicadas (flechas rojas).")]
+    flow += H(4, "Boundary conditions and load case") + [
+             P("Supports are shown in blue and applied loads as red arrows.")]
     if pngs.get("setup"):
         flow += [imagen(pngs["setup"], ancho_mm=135),
-                 cap("Modelo de cálculo: sujeciones y cargas."), Spacer(1, 4)]
+                 cap("Analysis model: supports and loads."), Spacer(1, 4)]
     if carga.get("anclajes"):
-        flow += [Paragraph("Sujeciones", E["h2"]),
+        flow += [Paragraph("Supports", E["h2"]),
                  tabla_datos([[a["nombre"], _loc(a), a["tipo_union"]]
                               for a in carga["anclajes"]],
                              [ANCHO_UTIL * 0.28, ANCHO_UTIL * 0.46, ANCHO_UTIL * 0.26],
-                             ["Sujeción", "Localización", "Tipo de unión"], E)]
+                             ["Support", "Location", "Joint type"], E)]
     if carga.get("fuerzas"):
-        flow += [Spacer(1, 4), Paragraph("Cargas aplicadas", E["h2"]),
+        flow += [Spacer(1, 4), Paragraph("Applied loads", E["h2"]),
                  tabla_datos([[f["nombre"], _loc(f),
                                "(" + ", ".join(f"{v:.0f}" for v in f["vector_N"]) + ")",
                                f"{f['magnitud_N']:.0f}", f"{f['presion_MPa']:.2f}"]
                               for f in carga["fuerzas"]],
                              [ANCHO_UTIL * 0.18, ANCHO_UTIL * 0.40, ANCHO_UTIL * 0.18,
                               ANCHO_UTIL * 0.12, ANCHO_UTIL * 0.12],
-                             ["Carga", "Localización", "Vector (N)", "Módulo (N)", "Presión (MPa)"], E)]
+                             ["Load", "Location", "Vector (N)", "Magnitude (N)", "Pressure (MPa)"], E)]
 
     # ---------------- 5. MALLA ----------------
-    flow += H(5, "Malla y calidad del modelo") + [
-             tabla_kv([("Tipo de elemento finito", modelo.get("tipo_elemento", "—")),
-                       ("Número de elementos", f"{modelo.get('n_elementos', 0):,}".replace(",", ".")),
-                       ("Tamaño medio de elemento", f"{modelo.get('tamano_elemento_mm', 0)} mm"),
-                       ("Método de resolución", solver.get("metodo", "—"))], E)]
+    flow += H(5, "Mesh and model quality") + [
+             tabla_kv([("Finite element type", modelo.get("tipo_elemento", "—")),
+                       ("Number of elements", f"{modelo.get('n_elementos', 0):,}"),
+                       ("Mean element size", f"{modelo.get('tamano_elemento_mm', 0)} mm"),
+                       ("Solution method", solver.get("metodo", "—"))], E)]
     if pngs.get("malla"):
         flow += [Spacer(1, 4), imagen(pngs["malla"], ancho_mm=130),
-                 cap("Malla de elementos finitos empleada en el cálculo.")]
+                 cap("Finite element mesh used in the analysis.")]
 
     # Convergencia de malla (solo si hay estudio para ESTA pieza)
     conv = datos.get("convergencia")
@@ -856,77 +851,74 @@ def construir_pdf(pdf_path, datos):
         trabajo = serie[len(serie) // 2] if len(serie) >= 2 else serie[-1]
         err_trab = trabajo.get("error_vs_fina_pct", 0.0)
         if err_trab <= 12.0:
-            txt_conv = (f"Para garantizar que el resultado no depende del tamaño de malla, el modelo "
-                        f"se ha resuelto con mallas progresivamente más finas (de "
-                        f"{serie[0]['n_elementos']} a {serie[-1]['n_elementos']} elementos). El "
-                        f"desplazamiento global converge: la malla de trabajo queda a un "
-                        f"<b>{err_trab:.1f}%</b> de una malla mucho más fina, lo que confirma que la "
-                        f"solución es prácticamente independiente de la malla.")
+            txt_conv = (f"To make sure the result does not depend on the mesh size, the model was "
+                        f"solved with progressively finer meshes (from "
+                        f"{serie[0]['n_elementos']} to {serie[-1]['n_elementos']} elements). The "
+                        f"global displacement converges: the working mesh is within "
+                        f"<b>{err_trab:.1f}%</b> of a much finer mesh, so the solution is practically "
+                        f"mesh-independent.")
         else:
-            txt_conv = (f"El modelo se ha resuelto con mallas de {serie[0]['n_elementos']} a "
-                        f"{serie[-1]['n_elementos']} elementos. <b>ATENCIÓN:</b> el desplazamiento "
-                        f"todavía VARÍA de forma apreciable con la malla (la de trabajo difiere un "
-                        f"<b>{err_trab:.1f}%</b> de la más fina), por lo que el resultado debe tomarse "
-                        f"con cautela: conviene refinar la malla o revisar la definición de la carga "
-                        f"si es muy localizada.")
-        bloque = [Paragraph("Convergencia de malla", E["h2"]), P(txt_conv),
-                  tabla_datos([[f"{s['n_elementos']:,}".replace(",", "."), f"{s['tamano_mm']:.2f}",
+            txt_conv = (f"The model was solved with meshes of {serie[0]['n_elementos']} to "
+                        f"{serie[-1]['n_elementos']} elements. <b>WARNING:</b> the displacement still "
+                        f"CHANGES noticeably with the mesh (the working mesh differs by "
+                        f"<b>{err_trab:.1f}%</b> from the finest), so treat the result with caution: "
+                        f"refine the mesh, or check the load definition if it is very localised.")
+        bloque = [Paragraph("Mesh convergence", E["h2"]), P(txt_conv),
+                  tabla_datos([[f"{s['n_elementos']:,}", f"{s['tamano_mm']:.2f}",
                                 f"{s['desplazamiento_mm']:.3f}", f"{s.get('error_vs_fina_pct', 0):.1f} %"]
                                for s in serie],
                               [ANCHO_UTIL * 0.28, ANCHO_UTIL * 0.24, ANCHO_UTIL * 0.26, ANCHO_UTIL * 0.22],
-                              ["Elementos", "Tamaño (mm)", "Despl. (mm)", "Δ vs malla fina"], E)]
+                              ["Elements", "Size (mm)", "Displ. (mm)", "Δ vs finest mesh"], E)]
         if conv.get("png"):
             bloque += [Spacer(1, 3 * mm), imagen(conv["png"], ancho_mm=150),
-                       cap("Convergencia del desplazamiento con el refinado de malla.")]
+                       cap("Displacement convergence with mesh refinement.")]
         flow += [KeepTogether(bloque)]
 
-    flow += [Spacer(1, 3), P("El detalle del método numérico y el control de calidad se recogen en "
-                             "el anexo A3.", "nota")]
+    flow += [Spacer(1, 3), P("The numerical method and quality checks are detailed in appendix A3.", "nota")]
 
     # ---------------- 6. RESULTADOS ----------------
-    flow += [PageBreak()] + H(6, "Resultados e interpretación")
+    flow += [PageBreak()] + H(6, "Results and interpretation")
     vm = stats.get("von_mises_MPa", {})
 
     flow += [KeepTogether([
-        Paragraph("6.1  Desplazamientos", E["h2"]),
-        P(f"La deformación máxima es de <b>{dmax:.2f} mm</b>, mostrada sobre la pieza deformada "
-          "(escala exagerada) en vista isométrica y superior."),
+        Paragraph("6.1  Displacements", E["h2"]),
+        P(f"The maximum displacement is <b>{dmax:.2f} mm</b>, shown on the deformed part "
+          "(exaggerated scale) in isometric and top views."),
         dos_vistas(pngs.get("desp_iso"), pngs.get("desp_top")),
-        cap("Desplazamiento total (mm): vista isométrica y superior."),
+        cap("Total displacement (mm): isometric and top views."),
         Spacer(1, 6 * mm)])]
 
     flow += [KeepTogether([
-        Paragraph("6.2  Estado tensional (Von Mises)", E["h2"]),
-        P(f"La tensión equivalente de Von Mises alcanza <b>{vm.get('max', 0)} MPa</b> "
-          f"(media {vm.get('media', 0)} MPa). El histograma muestra qué fracción del volumen "
-          f"trabaja a cada nivel de tensión. Es la tensión en el material a la deformación de cada "
-          f"elemento. El Factor de Seguridad no se toma del pico de un elemento: se promedia en "
-          f"{res.get('radio_critico_mm', 1.0):.1f} mm, fuera de la zona de "
-          f"{res.get('radio_apoyo_mm', 3.0):.1f} mm junto a los apoyos ideales."),
+        Paragraph("6.2  Stress state (Von Mises)", E["h2"]),
+        P(f"The equivalent Von Mises stress reaches <b>{vm.get('max', 0)} MPa</b> "
+          f"(mean {vm.get('media', 0)} MPa). The histogram shows which fraction of the volume "
+          f"works at each stress level. It is the stress in the material at each element's strain. "
+          f"The safety factor is not taken from the peak of one element: it is averaged over "
+          f"{res.get('radio_critico_mm', 1.0):.1f} mm, outside the {res.get('radio_apoyo_mm', 3.0):.1f} mm "
+          f"zone next to the ideal supports."),
         dos_vistas(pngs.get("vm_iso"), pngs.get("vm_top")),
-        cap("Tensión de Von Mises (MPa): vista isométrica y superior.")])]
+        cap("Von Mises stress (MPa): isometric and top views.")])]
     if pngs.get("hist"):
         flow += [KeepTogether([Spacer(1, 3 * mm), imagen(pngs["hist"], ancho_mm=150),
-                               cap("Distribución del volumen por nivel de tensión."), Spacer(1, 6 * mm)])]
+                               cap("Volume by stress level."), Spacer(1, 6 * mm)])]
 
-    txt_tw = ((f"El factor de seguridad de la zona crítica, en {cc_txt}, es <b>{fos_txt}</b>: por encima "
-               f"de 1, por lo que <b>no se prevé fallo</b>. De superarse la carga, el fallo se iniciaría "
-               f"por <b>{modo}</b>.") if fos >= 1.0 else
-              (f"El factor de seguridad de la zona crítica, en {cc_txt}, es <b>{fos_txt}</b> (por debajo "
-               f"de 1): se prevé <b>{modo}</b> en esa zona.")) + (" " + texto_relleno if reservas else "")
-    flow += [KeepTogether([Paragraph("6.3  Índice de fallo y zona crítica", E["h2"]), P(txt_tw),
+    txt_tw = ((f"The safety factor of the critical zone, at {cc_txt}, is <b>{fos_txt}</b>: above 1, so "
+               f"<b>no failure is expected</b>. If the load were exceeded, failure would start by "
+               f"<b>{modo}</b>.") if fos >= 1.0 else
+              (f"The safety factor of the critical zone, at {cc_txt}, is <b>{fos_txt}</b> (below 1): "
+               f"<b>{modo}</b> is expected in that zone.")) + (" " + texto_relleno if reservas else "")
+    flow += [KeepTogether([Paragraph("6.3  Failure index and critical zone", E["h2"]), P(txt_tw),
                            dos_vistas(pngs.get("tw_iso"), pngs.get("tw_top")),
-                           cap("Índice de Tsai-Wu (escala recortada al p99; rojo = zona "
-                               "más solicitada). El margen real lo da el factor de seguridad.")])]
+                           cap("Tsai-Wu index (scale clipped at p99; red = most loaded zone). "
+                               "The actual margin is given by the safety factor.")])]
     if pngs.get("tw_det"):
         flow += [KeepTogether([Spacer(1, 4 * mm), imagen(pngs["tw_det"], ancho_mm=120),
-                               cap("Detalle de la zona crítica (punto marcado en rojo)."),
+                               cap("Detail of the critical zone (point marked in red)."),
                                Spacer(1, 6 * mm)])]
 
-    bloque_reac = [Paragraph("6.4  Reacciones en los apoyos", E["h2"]),
-                   P("Fuerzas de reacción que la pieza transmite a sus sujeciones bajo la carga "
-                     "aplicada. Son el dato de partida para dimensionar tornillos, adhesivos o "
-                     "soportes.")]
+    bloque_reac = [Paragraph("6.4  Support reactions", E["h2"]),
+                   P("Reaction forces the part transmits to its supports under the applied load. "
+                     "They are the starting point to size bolts, adhesives or brackets.")]
     if uniones:
         filas = [[u.get("anclaje", "—"),
                   f"{u.get('reaccion_N', {}).get('Fx', 0):.1f}",
@@ -937,55 +929,49 @@ def construir_pdf(pdf_path, datos):
         bloque_reac.append(tabla_datos(filas,
                            [ANCHO_UTIL * 0.28, ANCHO_UTIL * 0.14, ANCHO_UTIL * 0.14,
                             ANCHO_UTIL * 0.14, ANCHO_UTIL * 0.16, ANCHO_UTIL * 0.14],
-                           ["Apoyo", "Fx (N)", "Fy (N)", "Fz (N)", "|F| (N)", "Área (mm²)"], E))
+                           ["Support", "Fx (N)", "Fy (N)", "Fz (N)", "|F| (N)", "Area (mm²)"], E))
     else:
-        bloque_reac.append(P("No se han definido apoyos con reacción reportable."))
+        bloque_reac.append(P("No supports with a reportable reaction were defined."))
     flow += [KeepTogether(bloque_reac)]
 
     # ---------------- 7. EVALUACIÓN DE SEGURIDAD ----------------
-    flow += H(7, "Evaluación de seguridad")
-    flow += [tabla_kv([("Criterio de aceptación", f"Factor de seguridad ≥ {objetivo:g}"),
-                       ("Factor de seguridad (mínimo)", fos_txt),
-                       ("  en paredes y pieles", fos_p_txt),
-                       ("  en el relleno", fos_r_txt),
-                       ("Carga de servicio aplicada", f"{carga_N:.0f} N"),
-                       ("Carga del primer fallo local", rotura_txt),
-                       ("Modo de fallo " + ("(potencial)" if not rompe else ""), modo)],
+    flow += H(7, "Safety assessment")
+    flow += [tabla_kv([("Acceptance criterion", f"Safety factor ≥ {objetivo:g}"),
+                       ("Safety factor (minimum)", fos_txt),
+                       ("  in walls and skins", fos_p_txt),
+                       ("  in the infill", fos_r_txt),
+                       ("Applied service load", f"{carga_N:.0f} N"),
+                       ("Load at first local failure", rotura_txt),
+                       ("Failure mode " + ("(potential)" if not rompe else ""), modo)],
                       E, resaltar=1)]
     flow += [KeepTogether([
         Spacer(1, 3),
-        P("La curva carga–desplazamiento resume el margen disponible: la respuesta es lineal hasta "
-          "el inicio del fallo, marcado en rojo."),
+        P("The load–displacement curve sums up the available margin: the response is linear up to "
+          "the onset of failure, marked in red."),
         imagen(pngs.get("carga_despl"), ancho_mm=150),
-        cap("Carga frente a desplazamiento, con el punto de servicio y la rotura estimada.")])] \
+        cap("Load against displacement, with the service point and the estimated failure.")])] \
         if pngs.get("carga_despl") else []
 
     # ---------------- 8. FABRICACIÓN ----------------
-    c = fab["coste"]
-    flow += H(8, "Fabricación (peso, coste y tiempo)") + [
-             tabla_kv([("Peso de la pieza", f"{fab['masa_g']} g  ({fab['volumen_cm3']} cm³)"),
-                       ("Tiempo de impresión", fab["tiempo_legible"]),
-                       ("Coste de material", f"{c['material_eur']:.2f} €"),
-                       ("Coste de máquina", f"{c['maquina_eur']:.2f} €"),
-                       ("Coste fijo / margen", f"{c['fijo_eur']:.2f} €  /  {c['margen_pct']:.0f} %"),
-                       ("COSTE TOTAL ESTIMADO", f"{c['total_eur']:.2f} €")], E, resaltar=5)]
+    flow += H(8, "Manufacturing (mass and print time)") + [
+             tabla_kv([("Part mass", f"{fab['masa_g']} g  ({fab['volumen_cm3']} cm³)"),
+                       ("Print time", fab["tiempo_legible"]),
+                       ("Source", fab["fuente_datos"])], E)]
 
     # ---------------- 9. LIMITACIONES ----------------
-    flow += H(9, "Limitaciones y validez") + [
-             P("Los resultados son válidos dentro de las hipótesis del análisis: "
-               "(i) comportamiento elástico-lineal (no se modela plastificación ni el "
-               "comportamiento posterior al inicio del fallo); (ii) pequeñas deformaciones; "
-               "(iii) cargas estáticas, sin fatiga ni impacto; (iv) sujeciones idealizadas como "
-               "rígidas en las superficies indicadas; y (v) validez para la pieza fabricada con "
-               "los parámetros de fabricación considerados.")]
+    flow += H(9, "Limitations and validity") + [
+             P("The results are valid within the assumptions of the analysis: "
+               "(i) linear elastic behaviour (no yielding and no behaviour after the onset of "
+               "failure is modelled); (ii) small strains; (iii) static loads, no fatigue or impact; "
+               "(iv) supports idealised as rigid on the given surfaces; and (v) the part printed "
+               "with the print settings in its G-code.")]
     if not modelo.get("material_calibrado", False):
-        flow += [P("<b>Material sin calibrar.</b> Las resistencias son de literatura, no del filamento y "
-                   "la impresora con que se fabrica. Frente a ensayos publicados de dos laboratorios, la "
-                   "rigidez se predice con un ±8 %, pero la carga de rotura salió entre el 48 % y el 120 % "
-                   "de la medida, según el filamento y la impresora. El factor de seguridad de este "
-                   "informe es orientativo y puede ser optimista hasta un 20 %. Para usarlo como dato de "
-                   "diseño, el material debe calibrarse con 3-5 probetas de tracción del mismo filamento "
-                   "y la misma impresora.")]
+        flow += [P("<b>Uncalibrated material.</b> The strengths come from the literature, not from the "
+                   "filament and printer used. Against published tests from two laboratories, stiffness "
+                   "is predicted within ±8 %, but the failure load came out between 48 % and 120 % of the "
+                   "measured one, depending on filament and printer. The safety factor in this report is "
+                   "indicative and may be up to 20 % optimistic. To use it as a design value, calibrate "
+                   "the material with 3-5 tensile coupons of the same filament on the same printer.")]
     est_legal = ParagraphStyle('legal', parent=E["cuerpo"], fontSize=8, leading=11, textColor=GRIS,
                                spaceAfter=0)
     aviso = Table([[Paragraph(
@@ -997,104 +983,103 @@ def construir_pdf(pdf_path, datos):
     flow += [Spacer(1, 3 * mm), KeepTogether(aviso)]
 
     # ---------------- 10. CONCLUSIONES ----------------
-    flow += H(10, "Conclusiones y recomendaciones")
+    flow += H(10, "Conclusions and recommendations")
     if not cumple:
-        flow += [P(f"Tras el análisis por elementos finitos de la pieza <b>{datos['nombre_pieza']}</b> "
-                   f"bajo una carga de servicio de {carga_N:.0f} N, se concluye que <b>no satisface</b> "
-                   f"el criterio de aceptación (factor de seguridad ≥ {objetivo:g}): el factor mínimo "
-                   f"de paredes y pieles es {fos_p:.2f}" + (", e indica fallo de la pieza." if rompe else ".") +
-                   f" El desplazamiento máximo es de {dmax:.2f} mm."),
-                 P(f"La zona crítica se sitúa en {cc_txt}, con modo de fallo por <b>{modo}</b>. El primer "
-                   f"fallo local aparecería con {rotura_N:.0f} N, frente a los {carga_N:.0f} N de servicio."),
-                 P("<b>Recomendaciones:</b> reforzar la zona crítica (mayor densidad de relleno o "
-                   "número de perímetros, o reorientar la impresión para alinear los cordones con la "
-                   "carga), suavizar la geometría para reducir la concentración de tensiones, o "
-                   "limitar la carga de uso por debajo de la admisible. Se aconseja repetir el "
-                   "análisis tras el rediseño.")]
+        flow += [P(f"The finite element analysis of the part <b>{datos['nombre_pieza']}</b> under a "
+                   f"service load of {carga_N:.0f} N concludes that it <b>does not meet</b> the acceptance "
+                   f"criterion (safety factor ≥ {objetivo:g}): the minimum factor of walls and skins is "
+                   f"{fos_p:.2f}" + (", which means the part fails." if rompe else ".") +
+                   f" The maximum displacement is {dmax:.2f} mm."),
+                 P(f"The critical zone is at {cc_txt}, with failure by <b>{modo}</b>. The first local "
+                   f"failure would appear at {rotura_N:.0f} N, against the {carga_N:.0f} N service load."),
+                 P("<b>Recommendations:</b> reinforce the critical zone (higher infill density or more "
+                   "perimeters, or reorient the print to align the beads with the load), smooth the "
+                   "geometry to reduce stress concentrations, or limit the service load below the "
+                   "allowable one. Repeat the analysis after the redesign.")]
     else:
-        cierre = ("apta con reservas" if reservas else
-                  "apta, si bien trabaja muy cerca de su límite" if al_limite else "apta para el uso previsto")
-        flow += [P(f"Tras el análisis por elementos finitos de la pieza <b>{datos['nombre_pieza']}</b> "
-                   f"bajo una carga de servicio de {carga_N:.0f} N, se concluye que es <b>{cierre}</b>: "
-                   f"cumple el criterio de aceptación (factor de seguridad ≥ {objetivo:g}) en paredes y "
-                   f"pieles con un valor de {fos_p_txt}, y presenta un desplazamiento máximo de {dmax:.2f} mm, compatible con "
-                   f"un funcionamiento estructural correcto."),
-                 P(f"La zona más solicitada se sitúa en {cc_txt}, trabajando al {pct:.0f}% de su "
-                   f"capacidad; de superarse la carga, el fallo se iniciaría por "
-                   f"<b>{modo}</b>. El primer fallo local aparecería con {rotura_txt}.")]
+        cierre = ("suitable with reservations" if reservas else
+                  "suitable, although it works very close to its limit" if al_limite else "suitable for the intended use")
+        flow += [P(f"The finite element analysis of the part <b>{datos['nombre_pieza']}</b> under a "
+                   f"service load of {carga_N:.0f} N concludes that it is <b>{cierre}</b>: it meets "
+                   f"the acceptance criterion (safety factor ≥ {objetivo:g}) in walls and skins with "
+                   f"{fos_p_txt}, and its maximum displacement is {dmax:.2f} mm."),
+                 P(f"The most loaded zone is at {cc_txt}, working at {pct:.0f}% of its capacity; if the "
+                   f"load were exceeded, failure would start by <b>{modo}</b>. The first local failure "
+                   f"would appear at {rotura_txt}.")]
         if reservas:
             flow += [P(texto_relleno),
-                     P("<b>Recomendaciones:</b> para cargas repetidas o mantenidas, subir la densidad de "
-                       "relleno o cambiar a un patrón más resistente y repetir el análisis. Para cargas "
-                       "ocasionales, la pieza puede ponerse en servicio.")]
+                     P("<b>Recommendations:</b> for repeated or sustained loads, increase the infill "
+                       "density or use a stronger pattern and repeat the analysis. For occasional loads "
+                       "the model finds the part adequate.")]
         elif al_limite:
-            flow += [P("<b>Recomendaciones:</b> al ser el margen reducido, se aconseja reforzar la "
-                       "zona crítica (más relleno o perímetros) o confirmar que la carga real no "
-                       "superará la de servicio.")]
+            flow += [P("<b>Recommendations:</b> the margin is small: reinforce the critical zone "
+                       "(more infill or perimeters) or confirm that the real load will not exceed the "
+                       "service load.")]
         else:
-            flow += [P("<b>Recomendaciones:</b> la pieza puede ponerse en servicio para el caso "
-                       "analizado. Si se buscara optimizar peso o coste, existe margen para reducir "
-                       "material en las zonas menos solicitadas, verificándolo con un nuevo análisis.")]
+            flow += [P("<b>Recommendations:</b> for the analysed case the model finds the part adequate; "
+                       "confirm it with a test before relying on it. To save weight or print time, there "
+                       "is margin to remove material from the least loaded zones; check it with a new "
+                       "analysis.")]
 
     # ---------------- 11. ANEXOS ----------------
-    flow += [PageBreak()] + H(11, "Anexos") + [
-             Paragraph("A1. Resultados numéricos", E["h2"]),
+    flow += [PageBreak()] + H(11, "Appendices") + [
+             Paragraph("A1. Numerical results", E["h2"]),
              tabla_datos([
-                 ["Desplazamiento máximo", f"{dmax:.4f} mm"],
-                 ["Tsai-Wu máximo / p99 estructural",
+                 ["Max displacement", f"{dmax:.4f} mm"],
+                 ["Tsai-Wu max / structural p99",
                   f"{tw:.3f} / {res.get('indice_tsai_wu_estructural_p99', 0):.3f}"],
-                 ["Von Mises máx / medio / mín",
+                 ["Von Mises max / mean / min",
                   f"{vm.get('max', 0)} / {vm.get('media', 0)} / {vm.get('min', 0)} MPa"],
-                 ["Von Mises p99 estructural", f"{res.get('tension_von_mises_estructural_p99_MPa', 0)} MPa"],
-                 ["Factor de seguridad mínimo", fos_txt],
-                 ["  en paredes y pieles", f"{res.get('factor_seguridad_paredes_pieles', '—')}"],
-                 ["  en el relleno (primer daño interno)", f"{res.get('factor_seguridad_relleno', '—')}"],
-                 ["Hashin rotura de cordón (crítico)", f"{h.get('hashin_rotura_hilo', 0)}"],
-                 ["Hashin delaminación (crítico)", f"{h.get('hashin_despegue_capas', 0)}"],
-             ], [ANCHO_UTIL * 0.55, ANCHO_UTIL * 0.45], ["Magnitud", "Valor"], E),
-             Spacer(1, 6), Paragraph("A2. Datos del modelo numérico", E["h2"]),
+                 ["Von Mises structural p99", f"{res.get('tension_von_mises_estructural_p99_MPa', 0)} MPa"],
+                 ["Minimum safety factor", fos_txt],
+                 ["  in walls and skins", f"{res.get('factor_seguridad_paredes_pieles', '—')}"],
+                 ["  in the infill (first internal damage)", f"{res.get('factor_seguridad_relleno', '—')}"],
+                 ["Hashin bead rupture (critical)", f"{h.get('hashin_rotura_hilo', 0)}"],
+                 ["Hashin delamination (critical)", f"{h.get('hashin_despegue_capas', 0)}"],
+             ], [ANCHO_UTIL * 0.55, ANCHO_UTIL * 0.45], ["Quantity", "Value"], E),
+             Spacer(1, 6), Paragraph("A2. Numerical model data", E["h2"]),
              tabla_datos([
-                 ["Elementos", f"{modelo.get('n_elementos', 0)}"],
-                 ["Tipo de elemento", modelo.get("tipo_elemento", "—")],
-                 ["Tamaño de elemento", f"{modelo.get('tamano_elemento_mm', 0)} mm"],
-                 ["Registro estructura interna (desviación)",
+                 ["Elements", f"{modelo.get('n_elementos', 0)}"],
+                 ["Element type", modelo.get("tipo_elemento", "—")],
+                 ["Element size", f"{modelo.get('tamano_elemento_mm', 0)} mm"],
+                 ["Internal structure registration (deviation)",
                   f"{modelo.get('alineacion_stl_gcode', {}).get('error_medio_mm', 0)} mm"],
-             ], [ANCHO_UTIL * 0.55, ANCHO_UTIL * 0.45], ["Parámetro", "Valor"], E)]
+             ], [ANCHO_UTIL * 0.55, ANCHO_UTIL * 0.45], ["Parameter", "Value"], E)]
 
     # A3 — Método numérico y control de calidad (enriquecido)
     tol = solver.get("tolerancia_rtol")
     tol_txt = f"{tol:.0e}".replace("e-0", "e-") if tol else "—"
     iters = solver.get("iteraciones_cg")
-    flow += [Spacer(1, 6), Paragraph("A3. Método numérico y control de calidad", E["h2"]),
+    flow += [Spacer(1, 6), Paragraph("A3. Numerical method and quality checks", E["h2"]),
              tabla_datos([
-                 ["Formulación", solver.get("formulacion", "Elementos finitos (Galerkin)")],
-                 ["Elemento", modelo.get("tipo_elemento", "—")],
-                 ["Esquema de resolución", solver.get("metodo", "—")
-                  + (f" — {iters} iteraciones" if iters else "")],
-                 ["Precondicionador", solver.get("precondicionador", "—")],
-                 ["Tolerancia de convergencia (relativa)", tol_txt],
-                 ["Verificación del motor",
-                  "Contrastado con soluciones analíticas (tracción, flexión, rotación, térmico)"],
-                 ["Versión del motor", f"LAMINAX {rep.get('motor', {}).get('version', '—')}"],
-                 ["Huella de entradas (SHA1)",
+                 ["Formulation", solver.get("formulacion", "Finite elements (Galerkin)")],
+                 ["Element", modelo.get("tipo_elemento", "—")],
+                 ["Solution scheme", solver.get("metodo", "—")
+                  + (f" — {iters} iterations" if iters else "")],
+                 ["Preconditioner", solver.get("precondicionador", "—")],
+                 ["Convergence tolerance (relative)", tol_txt],
+                 ["Engine verification",
+                  "Checked against analytical solutions (tension, bending, rotation, thermal)"],
+                 ["Engine version", f"LAMINAX {rep.get('motor', {}).get('version', '—')}"],
+                 ["Input fingerprint (SHA1)",
                   " · ".join(f"{k}: {v}" for k, v in
                              rep.get('motor', {}).get('huella_entradas', {}).items()) or "—"],
-             ], [ANCHO_UTIL * 0.42, ANCHO_UTIL * 0.58], ["Aspecto", "Detalle"], E)]
-    flow += [Spacer(1, 4), P("Comprobación de equilibrio global (la resultante de reacciones debe "
-                             "igualar la carga aplicada, 3ª ley de Newton):", "nota"),
+             ], [ANCHO_UTIL * 0.42, ANCHO_UTIL * 0.58], ["Item", "Detail"], E)]
+    flow += [Spacer(1, 4), P("Global equilibrium check (the resultant of the reactions must equal the "
+                             "applied load, Newton's third law):", "nota"),
              tabla_datos([
-                 ["Carga aplicada", f"{equi.get('carga_aplicada_N', 0):.2f} N"],
-                 ["Reacción total", f"{equi.get('reaccion_total_N', 0):.2f} N"],
-                 ["Error relativo de equilibrio", f"{equi.get('error_relativo_pct', 0):.3f} %"],
-             ], [ANCHO_UTIL * 0.55, ANCHO_UTIL * 0.45], ["Comprobación", "Valor"], E)]
-    flow += [Spacer(1, 6), P("Fuente de peso y tiempo: " + fab["fuente_datos"] +
-                             ". Cálculo realizado con LAMINAX (motor FEM ortótropo, dolfinx 0.10).",
+                 ["Applied load", f"{equi.get('carga_aplicada_N', 0):.2f} N"],
+                 ["Total reaction", f"{equi.get('reaccion_total_N', 0):.2f} N"],
+                 ["Relative equilibrium error", f"{equi.get('error_relativo_pct', 0):.3f} %"],
+             ], [ANCHO_UTIL * 0.55, ANCHO_UTIL * 0.45], ["Check", "Value"], E)]
+    flow += [Spacer(1, 6), P("Mass and time source: " + fab["fuente_datos"] +
+                             ". Computed with LAMINAX (orthotropic FEA engine, dolfinx 0.10).",
                              "nota")]
 
     doc = DocLaminax(pdf_path, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
                      topMargin=20 * mm, bottomMargin=18 * mm,
-                     title=f"{ident['proyecto']} — {ident['referencia']}",
-                     author=ident["empresa"])
+                     title=f"{ident['proyecto']} — LAMINAX report",
+                     author=ident["ingeniero"] if ident["ingeniero"] != "—" else "LAMINAX")
     frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="main")
     doc.addPageTemplates([PageTemplate(id="all", frames=[frame], onPage=_hazte_cab_pie(ident))])
     # multiBuild: dos pasadas para que el índice conozca los números de página.
@@ -1106,7 +1091,7 @@ def construir_pdf(pdf_path, datos):
 # 5. ORQUESTACIÓN
 # =============================================================================
 def main():
-    ap = argparse.ArgumentParser(description="LAMINAX - Informe profesional (PASO 3)")
+    ap = argparse.ArgumentParser(description="LAMINAX - PDF report (step 3)")
     ap.add_argument("--config", default="config.json")
     ap.add_argument("--mat", default="MATERIALES/pla.json")
     args = ap.parse_args()
@@ -1120,13 +1105,13 @@ def main():
     out_dir = os.path.dirname(arch.get("output_report", "RESULTADOS/x")) or "RESULTADOS"
     render_dir = os.path.join(out_dir, "render")   # imágenes intermedias en su subcarpeta (orden)
     os.makedirs(render_dir, exist_ok=True)
-    print("📄 LAMINAX — PASO 3: informe profesional")
+    print("LAMINAX — step 3: PDF report")
 
     with open(arch["output_report"]) as f:
         reporte = json.load(f)
     vtu = os.path.join(out_dir, "resultados.vtu")
     if not os.path.exists(vtu):
-        raise SystemExit(f"❌ No existe {vtu}. Ejecuta antes resuelve.py.")
+        raise SystemExit(f"✗ {vtu} does not exist. Run resuelve.py first.")
     grid = pv.read(vtu)
     if isinstance(grid, pv.MultiBlock):
         grid = grid.combine()
@@ -1135,11 +1120,11 @@ def main():
     crit = [cc.get("X", 0), cc.get("Y", 0), cc.get("Z", 0)] if cc else None
     cargas = reporte.get("caso_carga", {})
 
-    print("   🖼️  Renderizando vistas 3D...")
+    print("   Rendering 3D views...")
     pngs = renderizar(grid, render_dir, crit=crit,
                       anclajes=cargas.get("anclajes", []), fuerzas=cargas.get("fuerzas", []))
 
-    print("   📈 Generando gráficas...")
+    print("   Drawing charts...")
     res = reporte.get("resultados", {})
     vmst = reporte.get("estadisticas_campo", {}).get("von_mises_MPa", {})
     try:
@@ -1147,7 +1132,7 @@ def main():
                                           res.get("tension_von_mises_estructural_p99_MPa", 0),
                                           vmst.get("max", 0))
     except Exception as e:
-        print(f"      (aviso: histograma no generado: {e})")
+        print(f"      (warning: histogram not drawn: {e})")
     try:
         pngs["carga_despl"] = grafica_carga_despl(
             os.path.join(render_dir, "graf_carga_despl.png"),
@@ -1155,7 +1140,7 @@ def main():
             reporte.get("verificacion_equilibrio", {}).get("carga_aplicada_N", 0),
             res.get("factor_seguridad_minimo", 1.0))
     except Exception as e:
-        print(f"      (aviso: curva carga-desplazamiento no generada: {e})")
+        print(f"      (warning: load-displacement curve not drawn: {e})")
 
     # Estudio de convergencia (solo si existe y corresponde a esta misma pieza)
     conv = None
@@ -1171,38 +1156,34 @@ def main():
         d_ref = cj.get("referencia_desplazamiento_mm", 0.0)
         consistente = d_rep > 0 and d_ref > 0 and abs(d_ref - d_rep) <= 0.5 * d_rep
         if cj.get("pieza") == pieza_stl and cj.get("serie") and consistente:
-            print("   📐 Incorporando estudio de convergencia de malla...")
+            print("   Adding the mesh convergence study...")
             cj["png"] = grafica_convergencia(cj["serie"], os.path.join(render_dir, "graf_convergencia.png"))
             conv = cj
         elif cj.get("pieza") == pieza_stl and not consistente:
-            print(f"   (convergencia.json desfasado del caso actual: ref {d_ref} vs reporte "
-                  f"{d_rep} mm; se omite. Re-ejecuta convergencia.py para este config.)")
+            print(f"   (convergencia.json does not match this case: ref {d_ref} vs report "
+                  f"{d_rep} mm; left out. Run convergencia.py again for this config.)")
         else:
-            print("   (hay convergencia.json pero es de otra pieza; se omite)")
+            print("   (convergencia.json is for another part; left out)")
 
-    print("   ⚖️  Peso, coste y tiempo...")
+    print("   Mass and print time...")
     fab = peso_coste_tiempo(arch["input_gcode"], material, config)
 
     inf = config.get("informe", {})
     identidad = {
-        "empresa": inf.get("empresa") or "LAMINAX",
-        "cliente": inf.get("cliente") or "—",
-        "proyecto": inf.get("proyecto") or "Estudio estructural de pieza FDM",
-        "referencia": inf.get("referencia") or "—",
-        "revision": inf.get("revision") or "—",
+        "proyecto": inf.get("proyecto") or "Structural analysis of an FDM part",
         "ingeniero": inf.get("ingeniero") or "—",
         "fos_objetivo": inf.get("fos_objetivo", 1.0),
         "fecha": datetime.date.today().isoformat(),
     }
     pdf_path = arch.get("output_pdf", os.path.join(out_dir, "informe.pdf"))
-    print("   📝 Componiendo el documento...")
+    print("   Laying out the document...")
     construir_pdf(pdf_path, {
         "reporte": reporte, "fabricacion": fab, "pngs": pngs, "identidad": identidad,
         "convergencia": conv,
         "nombre_pieza": os.path.basename(arch.get("input_stl", "—")),
         "nombre_material": material.get("nombre", os.path.basename(args.mat)),
     })
-    print(f"✅ Informe generado: {pdf_path}")
+    print(f"✓ Report written: {pdf_path}")
 
 
 if __name__ == "__main__":

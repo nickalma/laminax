@@ -8,7 +8,7 @@ All notable changes are listed here. The project follows [semantic versioning](h
 - Project files (`*.laminax.json`) with the sections of a classic FEA pre-processor: geometry, print,
   material, mesh, boundary conditions, solver, results. Every setting is defined once in `ajustes.py`, with
   validation that reports every problem at once.
-- Command line: `laminax.py new | validate | run | gui | settings | materials | clean`.
+- Command line: `laminax.py new | validate | run | mesh | gui | settings | materials | clean`. `mesh` only meshes the part and reads its material.
 - A single work folder (`.trabajo/` or `$LAMINAX_WORKDIR`) for meshes, cache (capped at 2 GB), results and
   compiled kernels.
 - Continuous integration on Linux and macOS.
@@ -19,7 +19,18 @@ All notable changes are listed here. The project follows [semantic versioning](h
 - Unexpected errors print a short message and save the details to `.trabajo/last_error.log` instead of a
   traceback (`LAMINAX_DEBUG=1` shows it).
 
+- New local interface built on the project files: each case is a folder with `project.laminax.json`, the
+  STL and the G-code, and runs through the same path as `laminax.py run`. Settings panels are generated
+  from the settings definition (units, help, restore default, Advanced toggle), validation and pre-check
+  messages appear next to their field, regions can be faces, box, cylinder or end with a `normal` filter,
+  joints can be ideal, adhesive or bolted, thermal ΔT can be set, the memory estimate is shown against
+  the RAM, and the engine log streams into the page without tracebacks.
+- Tests for the interface server (T22).
+
 ### Changed
+- Everything the user sees is in English: interface, engine output, quality checklist and PDF reports.
+- The PDF report no longer has client and company fields: `results.report_title` and
+  `results.report_author` replace them, and the manufacturing section shows mass and print time only.
 - Advanced engine options are project settings instead of environment variables (the variables still work
   as developer overrides).
 - Tests generate their own geometry and G-code; no example parts are needed.

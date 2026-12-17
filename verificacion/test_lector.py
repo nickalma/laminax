@@ -182,7 +182,7 @@ def test():
                 campo_material_gcode(g2)
                 comprobar(False, "varias piezas en la cama: no se detectó")
             except ValueError as e:
-                comprobar("piezas separadas" in str(e), "varias piezas en la cama: se rechaza con un mensaje claro")
+                comprobar("separate parts" in str(e), "varias piezas en la cama: se rechaza con un mensaje claro")
             vaso = os.path.join(tmp, "vaso.stl")
             _stl(vaso, "vaso")
             gv = orca(vaso, tmp, spiral_mode=1)

@@ -29,6 +29,7 @@ import test_puentes
 import test_ajustes
 import test_cli
 import test_comprobaciones
+import test_servidor
 
 if __name__ == "__main__":
     print("\n" + "#" * 70)
@@ -57,6 +58,7 @@ if __name__ == "__main__":
         ("T19 Ajustes del proyecto", test_ajustes.test),
         ("T20 Línea de comandos de principio a fin", test_cli.test),
         ("T21 Comprobaciones previas y errores sin traceback", test_comprobaciones.test),
+        ("T22 Servidor de la interfaz", test_servidor.test),
     ]
 
     def _elegidas(args):

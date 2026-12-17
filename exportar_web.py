@@ -120,7 +120,7 @@ def escribir(ruta, puntos, tets, campos, meta=None):
 def leer_cabecera(ruta):
     with open(ruta, "rb") as f:
         if f.read(4) != MAGIA:
-            raise ValueError("No es un fichero del visor de LAMINAX.")
+            raise ValueError("Not a LAMINAX viewer file.")
         n = struct.unpack("<I", f.read(4))[0]
         return json.loads(f.read(n))
 
@@ -130,7 +130,7 @@ def leer(ruta):
     with open(ruta, "rb") as f:
         datos = f.read()
     if datos[:4] != MAGIA:
-        raise ValueError("No es un fichero del visor de LAMINAX.")
+        raise ValueError("Not a LAMINAX viewer file.")
     n = struct.unpack("<I", datos[4:8])[0]
     cab = json.loads(datos[8:8 + n])
     arrs = {b["nombre"]: np.frombuffer(datos, "<f4" if b["tipo"] == "f32" else "<u4", b["n"], b["offset"])
@@ -143,13 +143,13 @@ def campos_material(vf_wall, vf_skin, vf_infill, theta_rad):
     fr = np.stack([vf_wall, vf_skin, vf_infill], axis=1)
     fase = np.where(fr.sum(axis=1) < 0.02, 3, np.argmax(fr, axis=1))
     return [
-        {"id": "fase", "nombre": "Fase dominante", "grupo": "Material leído", "unidad": "", "donde": "celda",
-         "datos": fase, "categorias": ["Pared", "Piel", "Relleno", "Hueco"]},
-        {"id": "vf_pared", "nombre": "Fracción de pared", "grupo": "Material leído", "unidad": "", "donde": "celda", "datos": vf_wall},
-        {"id": "vf_piel", "nombre": "Fracción de piel", "grupo": "Material leído", "unidad": "", "donde": "celda", "datos": vf_skin},
-        {"id": "vf_relleno", "nombre": "Fracción de relleno", "grupo": "Material leído", "unidad": "", "donde": "celda", "datos": vf_infill},
-        {"id": "material_total", "nombre": "Material depositado", "grupo": "Material leído", "unidad": "",
+        {"id": "fase", "nombre": "Dominant phase", "grupo": "Material read", "unidad": "", "donde": "celda",
+         "datos": fase, "categorias": ["Wall", "Skin", "Infill", "Void"]},
+        {"id": "vf_pared", "nombre": "Wall fraction", "grupo": "Material read", "unidad": "", "donde": "celda", "datos": vf_wall},
+        {"id": "vf_piel", "nombre": "Skin fraction", "grupo": "Material read", "unidad": "", "donde": "celda", "datos": vf_skin},
+        {"id": "vf_relleno", "nombre": "Infill fraction", "grupo": "Material read", "unidad": "", "donde": "celda", "datos": vf_infill},
+        {"id": "material_total", "nombre": "Deposited material", "grupo": "Material read", "unidad": "",
          "donde": "celda", "datos": fr.sum(axis=1)},
-        {"id": "theta", "nombre": "Dirección del cordón", "grupo": "Material leído", "unidad": "°", "donde": "celda",
+        {"id": "theta", "nombre": "Bead direction", "grupo": "Material read", "unidad": "°", "donde": "celda",
          "datos": np.degrees(theta_rad)},
     ]

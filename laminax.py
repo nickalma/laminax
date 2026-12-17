@@ -4,6 +4,7 @@ laminax.py  —  Línea de comandos de LAMINAX (lo que ve el usuario va en ingl�
     python laminax.py new my_part --stl part.stl --gcode part.gcode
     python laminax.py validate my_part.laminax.json
     python laminax.py run my_part.laminax.json
+    python laminax.py mesh my_part.laminax.json
     python laminax.py gui
     python laminax.py settings [--all | --markdown]
     python laminax.py materials
@@ -89,15 +90,22 @@ def cmd_validate(a):
     print(f"   memory:    up to {_gb(info['memoria_max'])} at the mesh limit")
 
 
-def cmd_run(a):
-    p = _cargar(a.project)
-    _comprobar(p, a.project)
-    salida = carpeta_salida(p, a.project)
+def preparar(ruta):
+    """Lo común a `run` y `mesh` (y a la interfaz): validar, comprobaciones previas y escribir la
+    configuración del motor. Devuelve (proyecto, carpeta de salida, ruta del engine_config.json)."""
+    p = _cargar(ruta)
+    _comprobar(p, ruta)
+    salida = carpeta_salida(p, ruta)
     os.makedirs(salida, exist_ok=True)
-    config = ajustes.a_config_motor(p, os.path.dirname(os.path.abspath(a.project)), salida)
+    config = ajustes.a_config_motor(p, os.path.dirname(os.path.abspath(ruta)), salida)
     ruta_cfg = os.path.join(salida, "engine_config.json")
     with open(ruta_cfg, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
+    return p, salida, ruta_cfg
+
+
+def cmd_run(a):
+    p, salida, ruta_cfg = preparar(a.project)
     cmd = [sys.executable, os.path.join(AQUI, "analizar.py"), "--config", ruta_cfg,
            "--mat", ajustes.ruta_material(p["material"]["name"], os.path.dirname(os.path.abspath(a.project))),
            "--reusar-malla"]
@@ -106,6 +114,12 @@ def cmd_run(a):
     if not p["results"]["pdf_report"]:
         cmd.append("--sin-informe")
     sys.exit(subprocess.run(cmd, cwd=AQUI).returncode)
+
+
+def cmd_mesh(a):
+    _, salida, ruta_cfg = preparar(a.project)
+    sys.exit(subprocess.run([sys.executable, os.path.join(AQUI, "prepara_pieza.py"), "--config", ruta_cfg],
+                            cwd=AQUI).returncode)
 
 
 def cmd_gui(a):
@@ -180,6 +194,9 @@ def main(argv=None):
     s = sub.add_parser("run", help="mesh, solve and report a project")
     s.add_argument("project")
     s.set_defaults(f=cmd_run)
+    s = sub.add_parser("mesh", help="only mesh the part and read its material (no solve)")
+    s.add_argument("project")
+    s.set_defaults(f=cmd_mesh)
     s = sub.add_parser("gui", help="open the graphical interface in the browser")
     s.add_argument("--port", type=int, default=8765)
     s.set_defaults(f=cmd_gui)

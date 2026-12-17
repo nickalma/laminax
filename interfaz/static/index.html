@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,15 +10,16 @@
 <body>
 <header>
   <strong>LAMINAX</strong>
-  <select id="selector-caso" aria-label="Caso"></select>
-  <button id="nuevo-caso">Nuevo caso</button>
+  <select id="selector-caso" aria-label="Case"></select>
+  <button id="nuevo-caso">New case</button>
+  <label class="interruptor" title="Show the advanced settings too, as in a slicer"><input type="checkbox" id="avanzado"> Advanced</label>
   <span id="guardado"></span>
 </header>
 <main>
-  <nav id="pasos" aria-label="Pasos"></nav>
+  <nav id="pasos" aria-label="Project settings"></nav>
   <section id="vista">
     <canvas id="lienzo"></canvas>
-    <div id="vacio">Carga un STL para ver la pieza</div>
+    <div id="vacio">Load an STL to see the part</div>
     <div id="ayuda-vista" hidden></div>
     <div id="controles" hidden></div>
     <div id="leyenda" hidden></div>

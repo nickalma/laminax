@@ -44,7 +44,7 @@ def _preparar_superficie(stl_in, objetivo, salida):
     ms = ml.MeshSet()
     ms.load_new_mesh(stl_in)
     if ms.current_mesh().face_number() == 0:
-        print("ERROR_MALLADO: el STL no tiene caras (¿archivo vacío o corrupto?).", flush=True)
+        print("ERROR_MALLADO: the STL has no faces (empty or corrupt file?).", flush=True)
         sys.exit(1)
     # Reparación tolerante (cada paso es opcional: no todas las versiones traen todo)
     for filtro in ("meshing_remove_duplicate_vertices", "meshing_remove_duplicate_faces",
@@ -123,8 +123,8 @@ def _asegurar_concha_unica_y_estanca(surf, objetivo):
         region = np.asarray(etiquetada.cell_data.get("RegionId"))
         if region is not None and region.size and int(region.max()) > 0:
             n_reg = int(region.max()) + 1
-            _aviso(f"el STL tiene {n_reg} cuerpos/conchas sueltos; me quedo con el mayor "
-                   f"(revisa que sea la pieza que quieres analizar).")
+            _aviso(f"the STL has {n_reg} separate bodies/shells; the largest is kept "
+                   f"(check it is the part you want to analyse).")
             surf = surf.connectivity("largest").extract_surface().triangulate().clean()
     except Exception:
         pass
@@ -137,11 +137,11 @@ def _asegurar_concha_unica_y_estanca(surf, objetivo):
                 surf = cerrada
             else:
                 surf = cerrada
-                _aviso(f"el STL NO es estanco (quedan {surf.n_open_edges} aristas de borde "
-                       f"tras intentar cerrarlo); la malla puede salir incompleta. "
-                       f"Conviene reparar el STL en el CAD/slicer.")
+                _aviso(f"the STL is NOT watertight ({surf.n_open_edges} open edges remain "
+                       f"after trying to close it); the mesh may be incomplete. "
+                       f"Repair the STL in your CAD or slicer.")
     except Exception:
-        _aviso("no pude verificar/cerrar la estanqueidad del STL; sigo, pero vigila el resultado.")
+        _aviso("could not check or close the STL surface; continuing, but watch the result.")
     return surf
 
 
@@ -179,7 +179,7 @@ def _intentar_tetgen(surf):
             tet.tetrahedralize(**kw)
             grid = tet.grid
             if grid is None or grid.n_cells == 0:
-                raise RuntimeError("tetgen devolvió una malla vacía")
+                raise RuntimeError("tetgen returned an empty mesh")
             return grid, i
         except Exception as e:
             ultimo_error = e
@@ -203,8 +203,8 @@ def _reportar_calidad(grid):
         print(f"CALIDAD_MALLA min={sj.min():.4f} media={sj.mean():.4f} pct_mala={pct_mala:.2f}",
               flush=True)
         if malos > 0:
-            _aviso(f"calidad de malla: jacobiano escalado mín={sj.min():.2f} media={sj.mean():.2f}; "
-                   f"tets pobres (<0.1): {malos} de {len(sj)} ({pct_mala:.1f}%).")
+            _aviso(f"mesh quality: scaled Jacobian min={sj.min():.2f} mean={sj.mean():.2f}; "
+                   f"poor tetrahedra (<0.1): {malos} of {len(sj)} ({pct_mala:.1f}%).")
     except Exception:
         pass
 
@@ -225,8 +225,8 @@ def _hijo_tetgen(ruta, objetivo, salida, con_meshfix):
         print(f"DETALLE: {info}", flush=True)
         sys.exit(1)
     if info > 0:
-        _aviso(f"tetgen necesitó ajustes más tolerantes (intento {info + 1}); la calidad de malla "
-               f"puede ser algo menor.")
+        _aviso(f"tetgen needed more tolerant settings (attempt {info + 1}); mesh quality "
+               f"may be slightly lower.")
     np.savez(salida, points=grid.points.astype(np.float64),
              cells=grid.cells_dict[pv.CellType.TETRA].astype(np.int64))
 
@@ -272,8 +272,8 @@ def main():
         except Exception:
             desv, vol_rel = float("inf"), float("nan")
         if con_meshfix:
-            avisos = avisos + ["AVISO: la superficie se reparó con MeshFix antes de rellenar el "
-                               "volumen; mira la fidelidad de la malla."]
+            avisos = avisos + ["AVISO: the surface was repaired with MeshFix before filling the "
+                               "volume; check the mesh fidelity."]
         if mejor is None or desv < mejor[0]:
             mejor = (desv, vol_rel, puntos, tets, avisos, etiqueta)
         return desv <= tolerancia
@@ -300,9 +300,9 @@ def main():
             if os.path.exists(f"{salida}.s{k}.stl") and probar(f"{salida}.s{k}.stl", True, f"estrategia {k + 1} reparada"):
                 break
     if mejor is None:
-        print("ERROR_MALLADO: tetgen no pudo rellenar el volumen con ninguna estrategia de remallado, "
-              "ni tras reparar la superficie (MeshFix). Causa típica: STL muy dañado, no estanco o con "
-              "auto-intersecciones. Repara el STL en el CAD o prueba otro tamaño de elemento.", flush=True)
+        print("ERROR_MALLADO: tetgen could not fill the volume with any remeshing strategy, "
+              "even after repairing the surface (MeshFix). Typical cause: a badly damaged STL, not "
+              "watertight or self-intersecting. Repair the STL in your CAD or try another element size.", flush=True)
         sys.exit(1)
 
     desv, vol_rel, puntos, tets, avisos, etiqueta = mejor

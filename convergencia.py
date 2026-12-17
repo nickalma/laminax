@@ -31,14 +31,14 @@ def _run(cfg_path, mat, tolerar_fallo=False):
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
             if r.returncode == -9 or r.returncode == 137:
-                motivo = ("se quedó SIN MEMORIA (el sistema lo mató). Esta malla es demasiado "
-                          "grande para esta máquina.")
+                motivo = ("ran OUT OF MEMORY (killed by the system). This mesh is too large "
+                          "for this computer.")
             elif r.returncode < 0 or r.returncode >= 128:
-                motivo = f"terminó de forma anómala (señal {abs(r.returncode)})."
+                motivo = f"ended abnormally (signal {abs(r.returncode)})."
             else:
                 motivo = (next((l for l in (r.stdout or "").splitlines()
-                                if "ERROR" in l or "❌" in l), "")
-                          or (r.stderr or "")[-300:]).strip() or f"código {r.returncode}"
+                                if "ERROR" in l or "❌" in l or "✗" in l), "")
+                          or (r.stderr or "")[-300:]).strip() or f"exit code {r.returncode}"
             if not tolerar_fallo:
                 raise RuntimeError(f"{paso}: {motivo}")
             return False, f"{paso}: {motivo}"
@@ -84,8 +84,8 @@ def main():
     tmp_rep = os.path.join(out_dir, "_conv_report.json")
     conv_json = os.path.join(out_dir, "convergencia.json")
 
-    print("🔬 LAMINAX — Estudio de convergencia de malla")
-    print(f"   Tamaños objetivo (mm): {objetivos}")
+    print("LAMINAX — mesh convergence study")
+    print(f"   Target element sizes (mm): {objetivos}")
     serie = []
     for obj in objetivos:
         cfg = copy.deepcopy(config)
@@ -97,16 +97,16 @@ def main():
             json.dump(cfg, f)
         ok, motivo = _run(tmp_cfg, args.mat, tolerar_fallo=True)
         if not ok:
-            print(f"   objetivo {obj:>5} mm -> ⚠️  OMITIDA: {motivo}")
+            print(f"   target {obj:>5} mm -> ⚠ SKIPPED: {motivo}")
             continue
         r = _resultado(tmp_rep)
         serie.append(r)
-        print(f"   objetivo {obj:>5} mm -> {r['n_elementos']:>6} elem, h={r['tamano_mm']:.2f} mm, "
-              f"despl={r['desplazamiento_mm']:.3f} mm, FoS={r['fos']:.3f}, VM_p99={r['vm_p99_MPa']:.2f}")
+        print(f"   target {obj:>5} mm -> {r['n_elementos']:>6} elem, h={r['tamano_mm']:.2f} mm, "
+              f"displ={r['desplazamiento_mm']:.3f} mm, FoS={r['fos']:.3f}, VM_p99={r['vm_p99_MPa']:.2f}")
 
     if len(serie) < 2:
-        print("❌ No hay al menos DOS mallas resueltas: no se puede demostrar convergencia. "
-              "Usa --objetivos con tamaños MAYORES (mallas más ligeras).")
+        print("✗ Fewer than TWO meshes solved: convergence cannot be shown. "
+              "Use larger element sizes (lighter meshes).")
         _run(args.config, args.mat)          # deja el caso canónico restaurado igualmente
         sys.exit(1)
 
@@ -126,15 +126,15 @@ def main():
               "serie": unicos, "referencia_desplazamiento_mm": round(ref, 4)}
     with open(conv_json, "w") as f:
         json.dump(salida, f, indent=2, ensure_ascii=False)
-    print(f"   -> Guardado {conv_json} ({len(unicos)} mallas)")
+    print(f"   -> Saved {conv_json} ({len(unicos)} meshes)")
 
     # Restaurar estado canónico (caché + reporte con la malla por defecto)
-    print("   Restaurando el caso por defecto...")
+    print("   Restoring the working mesh...")
     _run(args.config, args.mat)
     for f in (tmp_cfg, tmp_rep):
         if os.path.exists(f):
             os.remove(f)
-    print("✅ Convergencia completada y estado canónico restaurado.")
+    print("✓ Convergence study finished; working mesh restored.")
 
 
 if __name__ == "__main__":

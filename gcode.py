@@ -99,13 +99,13 @@ def _deducir_diametro(file_path, defecto=1.75):
             if not 0.6 <= lleno <= 1.5:
                 if 0.75 <= lleno_otro <= 1.3:
                     d = otro
-                    print(f"   ⚠️  El G-code no declara el diámetro de filamento. Con {defecto} mm la piel "
-                          f"saldría llena al {100 * lleno:.0f} %; con {otro} mm, al {100 * lleno_otro:.0f} %: "
-                          f"se usa {otro} mm.")
+                    print(f"   ⚠ The G-code does not declare the filament diameter. With {defecto} mm the skin "
+                          f"would be {100 * lleno:.0f} % full; with {otro} mm, {100 * lleno_otro:.0f} %: "
+                          f"{otro} mm is used.")
                 else:
-                    print(f"   ⚠️  El G-code no declara el diámetro de filamento y no se puede deducir "
-                          f"(la piel saldría llena al {100 * lleno:.0f} % con {defecto} mm). Se supone "
-                          f"{defecto} mm: si la impresora usa 2,85 mm, el material leído está mal.")
+                    print(f"   ⚠ The G-code does not declare the filament diameter and it cannot be inferred "
+                          f"(the skin would be {100 * lleno:.0f} % full with {defecto} mm). {defecto} mm "
+                          f"is assumed: if the printer uses 2.85 mm, the material read is wrong.")
     except Exception:
         pass
     _DIAMETRO_DEDUCIDO[clave] = d

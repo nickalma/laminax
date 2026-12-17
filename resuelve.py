@@ -43,17 +43,17 @@ args = parser.parse_args()
 # =============================================================================
 # BLINDAJE 3: LECTURA Y VALIDACIÓN ESTRICTA (Fail-Fast)
 # =============================================================================
-print0("⚙️ 0. Validando archivos de configuración y material...")
+print0("0. Checking the configuration and material files...")
 
 def load_json_safe(filepath):
     try:
         with open(filepath, "r") as file:
             return json.load(file)
     except FileNotFoundError:
-        print0(f"❌ ERROR CRÍTICO: No se encontró el archivo '{filepath}'.")
+        print0(f"✗ File not found: '{filepath}'.")
         sys.exit(1)
     except json.JSONDecodeError as e:
-        print0(f"❌ ERROR CRÍTICO: El archivo '{filepath}' tiene un error de sintaxis JSON. Revisa las comas. Detalles: {e}")
+        print0(f"✗ The file '{filepath}' is not valid JSON. Details: {e}")
         sys.exit(1)
 
 config = load_json_safe(args.config)
@@ -64,42 +64,42 @@ material_properties = load_json_safe(args.mat)
 # 120 % de la medida: depende del filamento y de la impresora concretos. calibrar.py marca el suyo.
 material_calibrado = material_properties.get("_procedencia", {}).get("metodo") == "calibrado"
 AVISO_SIN_CALIBRAR = (
-    "AVISO (MATERIAL SIN CALIBRAR): las resistencias son de literatura, no del filamento y la impresora "
-    "con que se imprime. Frente a ensayos publicados, la rigidez sale a ±8 %, pero la carga de rotura "
-    "entre el 48 % y el 120 % de la medida: el FoS es orientativo y puede ser optimista hasta un 20 %. "
-    "Para usar el FoS como dato de diseño, calibra el material con 3-5 probetas (calibrar.py).")
+    "WARNING (UNCALIBRATED MATERIAL): the strengths come from the literature, not from the filament and "
+    "printer used. Against published tests, stiffness comes out within ±8 %, but the failure load between "
+    "48 % and 120 % of the measured one: the FoS is indicative and may be up to 20 % optimistic. To use "
+    "the FoS as a design value, calibrate the material with 3-5 coupons (calibrar.py).")
 
 # Validamos que las claves maestras existan antes de arrancar
 claves_config = ["archivos", "malla", "condiciones_contorno"]
 for clave in claves_config:
     if clave not in config:
-        print0(f"❌ ERROR CRÍTICO: Falta la sección obligatoria '{clave}' en {args.config}.")
+        print0(f"✗ Required section '{clave}' is missing in {args.config}.")
         sys.exit(1)
 
 claves_mat = ["material_filamento", "resistencias_rotura_MPa"]
 for clave in claves_mat:
     if clave not in material_properties:
-        print0(f"❌ ERROR CRÍTICO: Falta la sección obligatoria '{clave}' en {args.mat}.")
+        print0(f"✗ Required section '{clave}' is missing in {args.mat}.")
         sys.exit(1)
 
 # Tamaño de elemento (lo escribe prepara_pieza en el caché). Solo se usa como TOLERANCIA
 # para localizar las caras de apoyos/fuerzas. No es un parámetro del config (se deriva).
 _cache = dir_cache(config)
 if not os.path.exists(os.path.join(_cache, "funciones_datos.npz")):
-    print0(f"❌ ERROR CRÍTICO: este caso no está preparado (o cambió el STL, el G-code o la malla). "
-           f"Ejecuta antes:\n   python prepara_pieza.py --config {args.config}")
+    print0(f"✗ This case is not prepared (or the STL, G-code or mesh changed). "
+           f"Run first:\n   python prepara_pieza.py --config {args.config}")
     sys.exit(1)
 tocar(_cache)
 _datos_meta = np.load(os.path.join(_cache, "funciones_datos.npz"))
 if "voxel_size_usado" not in _datos_meta.files:
-    print0("❌ ERROR CRÍTICO: el caché no tiene el tamaño de elemento. Re-ejecuta prepara_pieza.py.")
+    print0("✗ The cache has no element size. Run prepara_pieza.py again.")
     sys.exit(1)
 voxel_size = float(_datos_meta["voxel_size_usado"])
 # El caché es único: comprobar que es de ESTE caso y no del último que se preparó.
 _huella_cache = str(_datos_meta["huella_caso"]) if "huella_caso" in _datos_meta.files else None
 if _huella_cache != huella_caso(config):
-    print0(f"❌ ERROR CRÍTICO: el caché no corresponde a {args.config} (se preparó otro caso, o "
-           f"cambió el STL, el G-code o la malla). Ejecuta antes:\n"
+    print0(f"✗ The cache does not match {args.config} (another case was prepared, or "
+           f"the STL, G-code or mesh changed). Run first:\n"
            f"   python prepara_pieza.py --config {args.config}")
     sys.exit(1)
 os.makedirs(os.path.dirname(config["archivos"]["output_xdmf"]), exist_ok=True)
@@ -107,20 +107,20 @@ os.makedirs(os.path.dirname(config["archivos"]["output_xdmf"]), exist_ok=True)
 # =============================================================================
 # 1. CARGA DE GEOMETRÍA DESDE EL CACHÉ (MODO RELÁMPAGO Y SEGURO)
 # =============================================================================
-print0("📂 1. Cargando geometría relámpago desde el caché...")
+print0("1. Loading the prepared mesh from the cache...")
 
 cache_path = os.path.join(_cache, "geometria_laminada.xdmf")
 cache_datos_path = os.path.join(_cache, "funciones_datos.npz")
 
 if not os.path.exists(cache_path) or not os.path.exists(cache_datos_path):
-    print0("❌ ERROR CRÍTICO: No existe el caché geométrico. ¡Ejecuta generar_cache.py primero!")
+    print0("✗ There is no prepared mesh. Run prepara_pieza.py first.")
     sys.exit(1)
 
 try:
     with io.XDMFFile(MPI.COMM_WORLD, cache_path, "r") as xdmf:
         domain = xdmf.read_mesh(name="mesh")
 except Exception as e:
-    print0(f"❌ ERROR CRÍTICO: El archivo de caché XDMF está corrupto. Vuelve a generarlo. Detalles: {e}")
+    print0(f"✗ The cached XDMF mesh is corrupt. Prepare the part again. Details: {e}")
     sys.exit(1)
 
 W_escalar = fem.functionspace(domain, ("DG", 0))
@@ -138,7 +138,7 @@ try:
     old_coords = datos["coords"]
     new_coords = W_escalar.tabulate_dof_coordinates()
     
-    print0("   -> Mapeando memoria espacial con cKDTree (Alta precisión)...")
+    print0("   -> Mapping the material onto the mesh (cKDTree)...")
     tree = cKDTree(old_coords)
     # Buscamos para cada nueva coordenada, su índice exacto en las coordenadas antiguas
     _, mapeo_indices = tree.query(new_coords)
@@ -153,7 +153,7 @@ try:
         theta_func_b.x.array[:] = datos["theta_func_b"][mapeo_indices]
     else:   # caché de antes del laminado: una sola dirección
         theta_func_b.x.array[:] = theta_func.x.array
-        print0("   ⚠️  Caché sin la segunda capa de cordón (versión anterior): vuelve a preparar la pieza.")
+        print0("   ⚠ Cache from an older version (no second bead layer): prepare the part again.")
 
     # DIAGNÓSTICO: forzar material macizo (vf=1) para aislar el efecto del campo vf
     # del efecto de la geometría voxelizada (staircase) en estudios de convergencia.
@@ -162,7 +162,7 @@ try:
         vf_wall.x.array[:] = 1.0
         vf_skin.x.array[:] = 0.0
         vf_infill.x.array[:] = 0.0
-        print0("   ⚠️  Pieza tratada como MACIZA (print.treat_as_solid): se ignora la estructura del G-code.")
+        print0("   ⚠ Part treated as SOLID (print.treat_as_solid): the G-code structure is ignored.")
 
     # Referencia de macizo: lo impreso macizo de este G-code equivale al material de pla.json
     # (probetas impresas al 100 %). Pared y piel se escalan a esa lectura; el relleno la usa como
@@ -175,8 +175,8 @@ try:
         vf_wall.x.array[:] *= _f
         vf_skin.x.array[:] *= _f
         vf_infill.x.array[:] = np.minimum(vf_infill.x.array, 1.0 - (vf_wall.x.array + vf_skin.x.array))
-        print0(f"   -> Referencia de macizo: este G-code deposita {100 * rho_macizo:.1f} % en pared y piel; "
-               f"eso equivale al material de referencia")
+        print0(f"   -> Solid reference: this G-code deposits {100 * rho_macizo:.1f} % in walls and skins; "
+               f"that equals the reference material")
 
     # OPTIMIZACIÓN: escalar la DENSIDAD DE RELLENO sin re-laminar. optimizar.py barre este
     # factor (misma malla/material cacheados) para hallar el relleno mínimo que cumple el FoS.
@@ -185,7 +185,7 @@ try:
     _infill_scale = float(avanzado(config, "escala_relleno"))
     if abs(_infill_scale - 1.0) > 1e-9:
         vf_infill.x.array[:] = np.clip(vf_infill.x.array * _infill_scale, 0.0, 1.0)
-        print0(f"   -> [OPTIMIZACIÓN] densidad de relleno escalada ×{_infill_scale:.3f}")
+        print0(f"   -> Infill stiffness scaled ×{_infill_scale:.3f} (print.infill_stiffness_scale)")
 
     vf_wall.x.scatter_forward()
     vf_skin.x.scatter_forward()
@@ -193,19 +193,19 @@ try:
     theta_func.x.scatter_forward()
     theta_func_b.x.scatter_forward()
 except Exception as e:
-    print0(f"❌ ERROR CRÍTICO: Fallo al mapear los datos al espacio 3D. Detalles: {e}")
+    print0(f"✗ Could not map the material onto the mesh. Details: {e}")
     sys.exit(1)
 
-print0(f"✅ Caché cargado e inyectado con éxito: {domain.topology.index_map(3).size_local} elementos 3D.")
+print0(f"   -> Cache loaded: {domain.topology.index_map(3).size_local} 3D elements.")
 
 # AVISO de alineación floja: si el STL y el G-code no casaron bien en el PASO 1, el material
 # está mal mapeado y los resultados no son fiables. resuelve.py no debe callárselo.
 try:
     _err_align = float(datos["align_err_mm"]) if "align_err_mm" in datos.files else 0.0
     if _err_align > 2.0:
-        print0(f"⚠️  AVISO: alineación STL↔G-code floja ({_err_align:.2f} mm). El material puede "
-               f"estar mal mapeado y los resultados no ser fiables. Revisa que STL y G-code sean "
-               f"la MISMA pieza (geometría/escala) — vuelve a ejecutar prepara_pieza y mira el aviso.")
+        print0(f"⚠ WARNING: poor STL↔G-code alignment ({_err_align:.2f} mm). The material may be "
+               f"mapped wrongly and the results may not be reliable. Check that the STL and G-code are "
+               f"the SAME part (geometry and scale).")
 except Exception:
     pass
 # =============================================================================
@@ -221,8 +221,8 @@ C_filamento = calcular_Cij(
 )
 
 if np.linalg.eigvalsh(matriz_6x6(C_filamento)).min() <= 0:
-    print0(f"❌ ERROR CRÍTICO: las constantes de {args.mat} no son físicamente admisibles "
-           f"(matriz de rigidez no definida positiva). Revisa E, nu y G.")
+    print0(f"✗ The constants in {args.mat} are not physically admissible "
+           f"(stiffness matrix not positive definite). Check E, nu and G.")
     sys.exit(1)
 
 
@@ -232,7 +232,7 @@ if np.linalg.eigvalsh(matriz_6x6(C_filamento)).min() <= 0:
 # =============================================================================
 # 3. HOMOGENEIZACIÓN CONTINUA (Leyes de Potencia Calibrables por Patrón)
 # =============================================================================
-print0("⚙️ 3. Construyendo el modelo matemático efectivo basado en datos empíricos...")
+print0("3. Building the effective material model...")
 
 # 1. Fracciones topológicas seguras
 vf_solido = ufl.conditional(vf_wall + vf_skin > 1.0, 1.0, vf_wall + vf_skin)
@@ -245,26 +245,26 @@ _patron_deducido = str(_datos_meta["patron_deducido"]) if "patron_deducido" in _
 _patron_config = config.get("condiciones_impresion", {}).get("patron_infill", "")
 # Orden: lo que declara el G-code; si no, lo deducido de sus trayectorias; si no, el config.
 patron_usuario = _patron_gcode or _patron_deducido or _patron_config or "grid"
-patron_fuente = ("G-code" if _patron_gcode else "deducido de las trayectorias" if _patron_deducido
-                 else "config" if _patron_config else "por defecto")
+patron_fuente = ("G-code" if _patron_gcode else "inferred from the toolpaths" if _patron_deducido
+                 else "config" if _patron_config else "default")
 celda_relleno, _celda_exacta = normalizar_patron(patron_usuario)
 if celda_relleno is None:
-    avisos_patron = (f"El patrón '{patron_usuario}' no tiene ley calculada: se usa rectilinear.")
+    avisos_patron = (f"The pattern '{patron_usuario}' has no computed law: rectilinear is used.")
     celda_relleno = "rectilinear"
 elif not _celda_exacta:
-    avisos_patron = (f"El patrón '{patron_usuario}' no tiene ley propia: se usa la de '{celda_relleno}', "
-                     f"la más parecida. La rigidez del relleno es aproximada.")
-elif patron_fuente == "deducido de las trayectorias":
-    avisos_patron = (f"El G-code no declara el patrón de relleno: por sus trayectorias es '{patron_usuario}'.")
+    avisos_patron = (f"The pattern '{patron_usuario}' has no law of its own: the closest one, '{celda_relleno}', "
+                     f"is used. The infill stiffness is approximate.")
+elif patron_fuente == "inferred from the toolpaths":
+    avisos_patron = (f"The G-code does not declare its infill pattern: from its toolpaths it is '{patron_usuario}'.")
 elif patron_fuente != "G-code":
-    avisos_patron = (f"El G-code no declara el patrón de relleno: se usa '{patron_usuario}' ({patron_fuente}).")
+    avisos_patron = (f"The G-code does not declare its infill pattern: '{patron_usuario}' is used ({patron_fuente}).")
 else:
     avisos_patron = None
 if avisos_patron:
     print0(f"⚠️  {avisos_patron}")
 theta_relleno_rad = float(_datos_meta["theta_relleno"]) if "theta_relleno" in _datos_meta.files else 0.0
-print0(f"   -> Relleno: {patron_usuario} ({patron_fuente}), celda '{celda_relleno}', "
-       f"ángulo {np.degrees(theta_relleno_rad):.0f}°")
+print0(f"   -> Infill: {patron_usuario} ({patron_fuente}), cell '{celda_relleno}', "
+       f"angle {np.degrees(theta_relleno_rad):.0f}°")
 
 # 3. Mezcla de fases: fase maciza (pared+piel) + fase de relleno a la densidad de ESA fase.
 _phi_s = np.clip(vf_wall.x.array + vf_skin.x.array, 0.0, 1.0)
@@ -303,15 +303,15 @@ def sigma_efectivo(u):
 # =============================================================================
 # 4. CONDICIONES DE CONTORNO INTELIGENTES (Cajas/Cilindros y Newtons -> MPa)
 # =============================================================================
-print("🔒 4. Aplicando condiciones de contorno espaciales...")
+print("4. Applying the boundary conditions...")
 dim = domain.topology.dim
 # Orden del elemento. Orden 2 (cuadrático) evita el shear locking del hexaedro
 # lineal: en flexión, orden 1 puede sobreestimar la rigidez un 15-60% según la
 # malla (ver verificacion/comparativa_locking.py). Orden 2 da ~1% de error con
 # muchas menos incógnitas que refinar. Configurable: baja a 1 para previsualizar.
 orden_elemento = int(config.get("malla", {}).get("orden_elemento", 2))
-print0(f"   -> Orden del elemento finito: {orden_elemento} "
-       f"({'cuadrático, anti-locking' if orden_elemento >= 2 else 'lineal, rápido'})")
+print0(f"   -> Element order: {orden_elemento} "
+       f"({'quadratic, no locking' if orden_elemento >= 2 else 'linear, fast'})")
 V = fem.functionspace(domain, ("Lagrange", orden_elemento, (dim,)))
 fdim = dim - 1
 
@@ -410,7 +410,7 @@ def localizar_caras(condicion):
             return np.isclose(x[eje], limites[cara], atol=tol)
             
     else:
-        raise ValueError(f"Tipo de contorno desconocido: {condicion['tipo']}")
+        raise ValueError(f"Unknown boundary region type: {condicion['tipo']}")
     
     facets = mesh.locate_entities_boundary(domain, fdim, locator)
     facets = np.sort(facets)
@@ -422,7 +422,7 @@ def localizar_caras(condicion):
     if nrm and len(facets) > 0:
         clave = nrm.strip().upper().replace(" ", "")
         if clave not in _DIRS_NORMAL:
-            raise ValueError(f"'normal' desconocida: {nrm}. Usa una de {list(_DIRS_NORMAL)}.")
+            raise ValueError(f"Unknown 'normal': {nrm}. Use one of {list(_DIRS_NORMAL)}.")
         d = np.array(_DIRS_NORMAL[clave])
         N = _normales_salientes(facets)
         cos = N @ d
@@ -454,9 +454,9 @@ if "anclajes" in config.get("condiciones_contorno", {}):
                 "facets": facets  # <--- NUEVO: Guardamos la geometría para el residual
             }
             marker_id += 1
-            print(f"   -> Anclaje '{anclaje['nombre']}' fijado (ID: {marker_id-1}).")
+            print(f"   -> Support '{anclaje['nombre']}' fixed (ID {marker_id-1}).")
         else:
-            print(f"⚠️  ADVERTENCIA: El anclaje '{anclaje['nombre']}' no atrapó ninguna cara de la malla. Revisa las coordenadas.")
+            print(f"⚠ WARNING: the support '{anclaje['nombre']}' caught no mesh face. Check its region.")
 
 if "fuerzas" in config.get("condiciones_contorno", {}):
     for fuerza in config["condiciones_contorno"]["fuerzas"]:
@@ -473,11 +473,11 @@ if "fuerzas" in config.get("condiciones_contorno", {}):
                     mn = N.mean(axis=0)
                     sug = ejes[int(np.argmax(np.abs(mn)))] if mn[int(np.argmax(np.abs(mn)))] > 0 \
                           else ejes[3 + int(np.argmax(np.abs(mn)))]
-                    msg = (f"CARGA MAL DEFINIDA: la fuerza '{fuerza['nombre']}' (caja) atrapa VARIAS "
-                           f"superficies con orientaciones mezcladas (coherencia {coherencia:.2f}). "
-                           f"El resultado puede NO converger con la malla. Añade \"normal\": \"{sug}\" "
-                           f"(o la cara que toque) para cargar UNA sola superficie.")
-                    print(f"⚠️  ADVERTENCIA: {msg}")
+                    msg = (f"POORLY DEFINED LOAD: the load '{fuerza['nombre']}' (box) catches SEVERAL "
+                           f"surfaces facing different ways (coherence {coherencia:.2f}). "
+                           f"The result may NOT converge with the mesh. Add \"normal\": \"{sug}\" "
+                           f"(or the right face) to load ONE surface only.")
+                    print(f"⚠ WARNING: {msg}")
                     avisos_preproceso.append(msg)
             facet_indices.append(facets)
             facet_markers.append(np.full_like(facets, marker_id, dtype=np.int32))
@@ -491,8 +491,8 @@ if "fuerzas" in config.get("condiciones_contorno", {}):
             }
             marker_id += 1
         else:
-            print(f"⚠️  ADVERTENCIA: La fuerza '{fuerza['nombre']}' no atrapó ninguna cara de la "
-                  f"malla. Revisa las coordenadas (mira el bbox que imprime prepara_pieza).")
+            print(f"⚠ WARNING: the load '{fuerza['nombre']}' caught no mesh face. "
+                  f"Check its region against the part's bounding box.")
 
 # 4.3. Crear Medida de Integración (ds) para las superficies marcadas
 if len(facet_indices) > 0:
@@ -529,7 +529,7 @@ for m_id, datos in fuerzas_aplicadas.items():
         presion_neta = np.linalg.norm(vector_T_MPa)
         datos["area_mm2"] = float(area_superficie)        # para el informe (PASO 3)
         datos["presion_MPa"] = float(presion_neta)
-        print(f"   -> Fuerza '{datos['nombre']}': {np.linalg.norm(vector_N):.1f} N repartidos en {area_superficie:.2f} mm² (Presión neta: {presion_neta:.2f} MPa)")
+        print(f"   -> Load '{datos['nombre']}': {np.linalg.norm(vector_N):.1f} N spread over {area_superficie:.2f} mm² (net pressure {presion_neta:.2f} MPa)")
 
         # GUARDIA DE ÁREA ASTILLA. Que la región coja CERO caras ya se avisa; el caso
         # traicionero es que coja una esquirla: la carga se vuelve puntual, la presión se
@@ -541,24 +541,24 @@ for m_id, datos in fuerzas_aplicadas.items():
         _h_elem = float(voxel_size)
         _area_min = 3.0 * _h_elem ** 2
         if area_superficie < _area_min:
-            _msg = (f"la fuerza '{datos['nombre']}' se reparte en solo {area_superficie:.2f} mm² "
-                    f"(menos de 3 elementos): es una carga PUNTUAL, no una superficie. La presión "
-                    f"({presion_neta:.1f} MPa) y el resultado NO son de fiar. Revisa la región")
+            _msg = (f"the load '{datos['nombre']}' is spread over only {area_superficie:.2f} mm² "
+                    f"(fewer than 3 elements): it is a POINT load, not a surface. The pressure "
+                    f"({presion_neta:.1f} MPa) and the result are NOT reliable. Check the region")
             if datos.get("tipo") == "end" and datos.get("normal"):
                 _cara = str(datos.get("cara", "")).upper()
                 _nrm = str(datos["normal"]).upper()
                 _eje = _cara.split("_")[0] if "_" in _cara else ""
                 _esperada = ("-" if _cara.endswith("MIN") else "+") + _eje
                 if _eje and _nrm.replace(" ", "") != _esperada:
-                    _msg += (f": la normal '{datos['normal']}' CONTRADICE la cara '{datos.get('cara')}' "
-                             f"(en esa cara la normal saliente es '{_esperada}'). Pon '{_esperada}' "
-                             f"o quita 'normal' (con tipo 'end' la cara ya está definida)")
+                    _msg += (f": the normal '{datos['normal']}' CONTRADICTS the face '{datos.get('cara')}' "
+                             f"(on that face the outward normal is '{_esperada}'). Use '{_esperada}' "
+                             f"or remove 'normal' (an 'end' region already defines the face)")
             print(f"   ⚠️  {_msg}.")
             avisos_preproceso.append(_msg)
 
 # Construimos la Carga Térmica con Gradiente Z (Warping)
 if config.get("carga_termica", {}).get("activar", False):
-    print("🔥 3.5. Aplicando gradiente térmico en Z (Simulación de Warping)...")
+    print("3.5. Applying the thermal load...")
     alpha = material_properties["material_filamento"]["alpha_xyz"]
     dT_max = config["carga_termica"]["delta_T_Celsius"]
 
@@ -604,7 +604,7 @@ L_total = L_mecanico + L_termico
 # =============================================================================
 # 5. RESOLUCIÓN DEL SISTEMA (matriz ensamblada UNA vez + GAMG con near-nullspace)
 # =============================================================================
-print0("🚀 5. Resolviendo (CG+GAMG con espacio nulo de cuerpo rígido)...")
+print0("5. Solving (CG + GAMG with rigid-body modes)...")
 from dolfinx import la
 from dolfinx.fem.petsc import assemble_matrix, assemble_vector, apply_lifting, set_bc
 
@@ -642,13 +642,13 @@ termico_activo = config.get("carga_termica", {}).get("activar", False)
 # singular (movimiento de sólido rígido) y el solver iterativo giraría miles de veces (GAMG +
 # hypre) antes de rendirse. No tiene sentido intentarlo: fallar YA con un mensaje claro.
 if not bcs:
-    print0("\n❌ NO HAY ANCLAJES VÁLIDOS: ningún anclaje atrapó caras de la malla, así que la "
-           "pieza está SIN SUJETAR (quedaría 'volando'). El problema no tiene solución.")
+    print0("\n✗ NO VALID SUPPORTS: no support caught any mesh face, so the part is NOT HELD "
+           "(it would float freely). The problem has no solution.")
     if config.get("condiciones_contorno", {}).get("anclajes"):
-        print0("   -> Definiste anclajes, pero sus coordenadas/cara no coinciden con la malla. "
-               "Mira el bbox que imprime prepara_pieza y ajusta 'cara'/'coords' a esta pieza.")
+        print0("   -> Supports are defined, but their region does not match the mesh. "
+               "Check the regions against the part's bounding box.")
     else:
-        print0("   -> No has definido ningún anclaje en condiciones_contorno. Añade al menos uno.")
+        print0("   -> No support is defined. Add at least one.")
     sys.exit(1)
 
 try:
@@ -672,16 +672,15 @@ try:
     max_it = int(avanzado(config, "max_iteraciones"))       # tope: nunca girar sin fin
     lu_dof_limit = int(avanzado(config, "limite_gdl_lu"))
     directo = pc_tipo in ("lu", "cholesky", "mumps", "direct")
-    print0(f"   -> {ndofs:,} grados de libertad  |  precond: {pc_tipo}  |  máx. iter: {max_it}".replace(",", "."))
+    print0(f"   -> {ndofs:,} degrees of freedom  |  precond: {pc_tipo}  |  max iter: {max_it}")
 
     def _comprobar_limite_lu(motivo):
         if ndofs > lu_dof_limit:
             raise RuntimeError(
-                f"El sistema tiene {ndofs:,} DOF, por encima del límite seguro para el solver "
-                f"directo (LU) de {lu_dof_limit:,} (su memoria/tiempo NO escalan; podría agotar "
-                f"la RAM o colgarse sin avisar). {motivo} Soluciones: usa una malla más gruesa "
-                f"(mesh.level más grueso) o, si tienes RAM de sobra y sabes lo que haces, sube "
-                f"solver.direct_dof_limit.".replace(",", "."))
+                f"The system has {ndofs:,} DOF, above the safe limit of {lu_dof_limit:,} for the direct "
+                f"solver (LU) (its memory and time do NOT scale; it could run out of RAM or hang). "
+                f"{motivo} Use a coarser mesh (mesh.level) or, if you have RAM to spare, raise "
+                f"solver.direct_dof_limit.")
 
     def _ksp_directo():
         k = PETSc.KSP().create(domain.comm)
@@ -731,14 +730,14 @@ try:
         if directo:
             # LU YA era el método pedido y falló: no hay nada más que escalar (sistema
             # singular -> probable movimiento de sólido rígido). No tiene sentido reintentar.
-            raise RuntimeError(f"El solver directo (LU) no convergió en '{nombre}'. "
-                               f"Probable movimiento de sólido rígido (anclajes insuficientes).")
+            raise RuntimeError(f"The direct solver (LU) did not converge for '{nombre}'. "
+                               f"Probably a rigid-body motion (not enough supports).")
 
         # --- Escalón 2: GAMG con suavizador SOR (robusto con alto contraste de rigidez) ---
         razon = ksp.getConvergedReason()
         if pc_tipo == "gamg":
-            print0(f"   ⚠️  CG+GAMG no convergió en '{nombre}' (razón {razon}); probando GAMG con "
-                   f"suavizador SOR...")
+            print0(f"   ⚠ CG+GAMG did not converge for '{nombre}' (reason {razon}); trying GAMG with "
+                   f"an SOR smoother...")
             ksp_sor = _ksp_iterativo("gamg", suavizador_sor=True)
             ksp_sor.solve(b, uh.x.petsc_vec)
             uh.x.scatter_forward()
@@ -752,8 +751,8 @@ try:
         otro_pc = "hypre" if pc_tipo != "hypre" else "gamg"
         hypre_dof_limit = int(avanzado(config, "limite_gdl_hypre"))
         if otro_pc != "hypre" or ndofs <= hypre_dof_limit:
-            print0(f"   ⚠️  El iterativo no convergió en '{nombre}' (razón {razon}); "
-                   f"probando CG+{otro_pc.upper()}...")
+            print0(f"   ⚠ The iterative solver did not converge for '{nombre}' (reason {razon}); "
+                   f"trying CG+{otro_pc.upper()}...")
             ksp2 = _ksp_iterativo(otro_pc)
             ksp2.solve(b, uh.x.petsc_vec)
             uh.x.scatter_forward()
@@ -761,28 +760,28 @@ try:
                 return uh, ksp2.getIterationNumber(), otro_pc
 
         # --- Escalón 3: ambos multigrids agotados -> LU, acotado por nº de DOF ---
-        print0(f"   ⚠️  Ningún iterativo convergió en '{nombre}'; reintentando con solver directo (LU)...")
+        print0(f"   ⚠ No iterative solver converged for '{nombre}'; retrying with the direct solver (LU)...")
         _comprobar_limite_lu(f"(Los solvers iterativos divergieron en '{nombre}'.)")
         ksp_lu = _ksp_directo()
         ksp_lu.solve(b, uh.x.petsc_vec)
         uh.x.scatter_forward()
         if ksp_lu.getConvergedReason() < 0:
-            raise RuntimeError(f"Ni los multigrids ni LU convergieron en '{nombre}'. "
-                               f"Probable movimiento de sólido rígido (anclajes insuficientes).")
+            raise RuntimeError(f"Neither the multigrid solvers nor LU converged for '{nombre}'. "
+                               f"Probably a rigid-body motion (not enough supports).")
         return uh, -1, "lu"   # -1 marca que se usó el solver directo
 
     # 1. Desplazamiento por fuerzas mecánicas (siempre)
     uh_mec, it_mec, metodo_mec = resolver_rhs(L_mecanico, "Desplazamiento_Mecanico")
-    print0(f"   -> Solve mecánico: {it_mec} iteraciones CG+{metodo_mec.upper()}"
-           if it_mec != -1 else f"   -> Solve mecánico: solver directo (LU)")
+    print0(f"   -> Mechanical solve: {it_mec} CG+{metodo_mec.upper()} iterations"
+           if it_mec != -1 else f"   -> Mechanical solve: direct solver (LU)")
 
     # 2. Desplazamiento térmico (solo si hay carga térmica; reusa A y el KSP)
     uh_term = fem.Function(V, name="Desplazamiento_Termico")
     if termico_activo:
         uh_term_sol, it_term, metodo_term = resolver_rhs(L_termico, "Desplazamiento_Termico")
         uh_term.x.array[:] = uh_term_sol.x.array
-        print0(f"   -> Solve térmico: {it_term} iteraciones CG+{metodo_term.upper()}"
-               if it_term != -1 else "   -> Solve térmico: solver directo (LU)")
+        print0(f"   -> Thermal solve: {it_term} CG+{metodo_term.upper()} iterations"
+               if it_term != -1 else "   -> Thermal solve: direct solver (LU)")
 
     # 3. Desplazamiento total por SUPERPOSICIÓN EXACTA (operador lineal + BCs homogéneas)
     uh_tot = fem.Function(V, name="Desplazamiento_Total")
@@ -790,20 +789,20 @@ try:
     uh_tot.x.scatter_forward()
 
     flecha_maxima = float(np.linalg.norm(uh_tot.x.array.reshape(-1, 3), axis=1).max())  # MAGNITUD del vector
-    print0(f"📏 Desplazamiento total máximo: {flecha_maxima:.4f} mm "
-           f"(resolución en {time.perf_counter() - t_solve:.1f} s)")
+    print0(f"   -> Max total displacement: {flecha_maxima:.4f} mm "
+           f"(solved in {time.perf_counter() - t_solve:.1f} s)")
 
 except RuntimeError as e:
-    print0("\n❌ ERROR MATEMÁTICO CRÍTICO: El motor PETSc ha fallado al resolver el sistema.")
-    print0("   -> POSIBLES CAUSAS: anclajes insuficientes (la pieza queda libre), un trozo de pieza "
-           "desconectado, o un sistema demasiado grande o mal condicionado para el solver.")
-    print0(f"   -> DETALLE TÉCNICO: {e}")
+    print0("\n✗ The linear solver (PETSc) failed to solve the system.")
+    print0("   -> LIKELY CAUSES: not enough supports (the part is free to move), a disconnected piece "
+           "of the part, or a system too large or ill-conditioned for the solver.")
+    print0(f"   -> Technical detail: {e}")
     sys.exit(1)
 
 # =============================================================================
 # 6. POSTPROCESADO AVANZADO Y TELEMETRÍA
 # =============================================================================
-print("📊 5. Extrayendo telemetría avanzada (Tsai-Wu, Von Mises, Tensor, FoS)...")
+print("5. Computing result fields (Tsai-Wu, Von Mises, stress tensor, FoS)...")
 dim = domain.topology.dim # Nos aseguramos de que sabe que estamos en 3D
 
 # Espacio para escalares (Tsai-Wu, FoS, Von Mises)
@@ -944,7 +943,7 @@ expr_h_matriz = fem.Expression(hashin_matriz, W_escalar.element.interpolation_po
 func_h_matriz = fem.Function(W_escalar, name="Hashin_Despegue_Capas")
 func_h_matriz.interpolate(expr_h_matriz)
 
-print("💾 6. Guardando resultados Multi-Física...")
+print("6. Saving the results...")
 output_xdmf_path = config["archivos"]["output_xdmf"]
 
 # XDMF clásico exige funciones de grado = grado de la malla (1). Si usamos
@@ -1000,9 +999,9 @@ try:
     _grid.cell_data["Direccion_Cordon_deg"] = np.degrees(theta_func.x.array)
     _vtu_path = os.path.join(os.path.dirname(output_xdmf_path), "resultados.vtu")
     _grid.save(_vtu_path)
-    print0(f"   -> Exportado {_vtu_path} (para informe PDF y ParaView)")
+    print0(f"   -> Exported {_vtu_path} (for the PDF report and ParaView)")
 except Exception as _e:
-    print0(f"   ⚠️  No se pudo exportar .vtu para el informe ({_e}). El XDMF sigue disponible.")
+    print0(f"   ⚠ Could not export the .vtu for the report ({_e}). The XDMF is still available.")
 
 # -----------------------------------------------------------------------------
 # RESULTADOS PARA EL VISOR DE LA INTERFAZ, en el marco del STL (exportar_web.py).
@@ -1017,32 +1016,32 @@ try:
     _sig = sigma_tensor_func.x.array.reshape(-1, 3, 3)
     _sig = np.einsum("ji,njk,kl->nil", _marco.R, _sig, _marco.R)      # al marco del STL
     _prin = np.linalg.eigvalsh(0.5 * (_sig + _sig.transpose(0, 2, 1)))
-    _c = lambda i, n, d, u, g="Tensión media del elemento": {"id": i, "nombre": n, "grupo": g, "unidad": u,
+    _c = lambda i, n, d, u, g="Element mean stress": {"id": i, "nombre": n, "grupo": g, "unidad": u,
                                                                "donde": "celda", "datos": d}
     _escribir_web(
         os.path.join(os.path.dirname(output_xdmf_path), "resultados_web.bin"), _marco.puntos(_geom), _tets,
-        [_c("fos", "FoS (el peor)", fos_func.x.array, "", "Fallo"),
-         _c("fos_paredes", "FoS paredes y pieles", fos_solido_array, "", "Fallo"),
-         _c("fos_relleno", "FoS relleno", fos_relleno_array, "", "Fallo"),
-         _c("tsai_wu", "Índice de Tsai-Wu", sigma_tw.x.array, "", "Fallo"),
-         {"id": "u", "nombre": "Desplazamiento", "grupo": "Desplazamiento", "unidad": "mm", "donde": "punto",
+        [_c("fos", "FoS (worst)", fos_func.x.array, "", "Failure"),
+         _c("fos_paredes", "FoS walls and skins", fos_solido_array, "", "Failure"),
+         _c("fos_relleno", "FoS infill", fos_relleno_array, "", "Failure"),
+         _c("tsai_wu", "Tsai-Wu index", sigma_tw.x.array, "", "Failure"),
+         {"id": "u", "nombre": "Displacement", "grupo": "Displacement", "unidad": "mm", "donde": "punto",
           "datos": _marco.direcciones(_u)},
-         _c("vm", "Von Mises en el material", vm_func.x.array, "MPa", "Tensión"),
-         _c("s1", "Principal máxima σ1", _prin[:, 2], "MPa"), _c("s3", "Principal mínima σ3", _prin[:, 0], "MPa"),
+         _c("vm", "Von Mises in the material", vm_func.x.array, "MPa", "Stress"),
+         _c("s1", "Max principal σ1", _prin[:, 2], "MPa"), _c("s3", "Min principal σ3", _prin[:, 0], "MPa"),
          _c("sxx", "σxx", _sig[:, 0, 0], "MPa"), _c("syy", "σyy", _sig[:, 1, 1], "MPa"),
          _c("szz", "σzz", _sig[:, 2, 2], "MPa"), _c("sxy", "τxy", _sig[:, 0, 1], "MPa"),
          _c("sxz", "τxz", _sig[:, 0, 2], "MPa"), _c("syz", "τyz", _sig[:, 1, 2], "MPa")]
         + campos_material(vf_wall.x.array, vf_skin.x.array, vf_infill.x.array, theta_func.x.array)
-        + [_c("calidad", "Calidad del elemento", calidad_tets(_geom, _tets), "", "Malla")],
+        + [_c("calidad", "Element quality", calidad_tets(_geom, _tets), "", "Mesh")],
         meta={"fos_objetivo": float(config.get("informe", {}).get("fos_objetivo", 2.0))})
-    print0("   -> Exportados los resultados para el visor de la interfaz")
+    print0("   -> Exported the results for the interface viewer")
 except Exception as _e:
-    print0(f"   ⚠️  No se pudieron exportar los resultados para el visor ({_e}).")
+    print0(f"   ⚠ Could not export the results for the viewer ({_e}).")
 
 # =============================================================================
 # 7. EXTRACCIÓN DE DATOS, LOCALIZACIÓN CRÍTICA Y REPORTE (API OUT)
 # =============================================================================
-print("📊 7. Generando reporte numérico y espacial de resultados...")
+print("7. Writing the results report...")
 
 # 1. Descarga de arrays a memoria local de CPU para análisis con NumPy
 tw_array = sigma_tw.x.array
@@ -1143,7 +1142,7 @@ else:
 # =========================================================================
 # 6. NUEVO: AUDITORÍA DE CONECTORES (MÉTODO DEL RESIDUAL EXACTO)
 # =========================================================================
-print("🔧 Evaluando reacciones mediante Vector Residual (Acceso a Memoria)...")
+print("   Computing support reactions from the residual vector...")
 
 # 1. Sincronizamos la memoria fantasma de MPI para asegurar continuidad de esfuerzos
 uh_tot.x.scatter_forward()
@@ -1187,14 +1186,14 @@ for m_id, datos in anclajes_aplicados.items():
         F_magnitud = np.sqrt(Fx**2 + Fy**2 + Fz**2)
         
         estado_union = "OK"
-        info_extra = "Resistencia teórica infinita"
+        info_extra = "Ideal joint: no strength limit"
         
         if tipo_union == "adhesive":
             presion_media_MPa = F_magnitud / area
             limite_adhesivo = min(union.get("limite_traccion_MPa", 999), union.get("limite_cortante_MPa", 999))
             if presion_media_MPa > limite_adhesivo:
-                estado_union = "FALLO (Despegue)"
-            info_extra = f"Presión en adhesivo: {presion_media_MPa:.2f} MPa (Límite: {limite_adhesivo} MPa)"
+                estado_union = "FAILED (glue line separates)"
+            info_extra = f"Glue pressure: {presion_media_MPa:.2f} MPa (limit {limite_adhesivo} MPa)"
             
         elif tipo_union == "bolt":
             # Extraemos radio real desde la configuración original del contorno
@@ -1214,10 +1213,10 @@ for m_id, datos in anclajes_aplicados.items():
             limite_cizalla_N = union.get("limite_cortante_N", 999999)
             
             if aplastamiento_MPa > limite_aplastamiento:
-                estado_union = "FALLO (Plástico aplastado por el tornillo)"
+                estado_union = "FAILED (plastic crushed by the bolt)"
             elif F_magnitud > limite_cizalla_N:
-                estado_union = "FALLO (Tornillo cizallado)"
-            info_extra = f"Aplastamiento: {aplastamiento_MPa:.2f} MPa (Límite: {limite_aplastamiento} MPa)"
+                estado_union = "FAILED (bolt sheared)"
+            info_extra = f"Bearing: {aplastamiento_MPa:.2f} MPa (limit {limite_aplastamiento} MPa)"
             
         auditoria_uniones.append({
             "anclaje": nombre,
@@ -1227,7 +1226,7 @@ for m_id, datos in anclajes_aplicados.items():
             "estado": estado_union,
             "detalle": info_extra
         })
-        print(f"   -> {nombre} ({tipo_union}): Reacción Fz = {Fz:.2f} N | Total = {F_magnitud:.2f} N")
+        print(f"   -> {nombre} ({tipo_union}): reaction Fz = {Fz:.2f} N | total = {F_magnitud:.2f} N")
 
 # 6.b METADATOS ENRIQUECIDOS PARA EL INFORME PROFESIONAL (PASO 3)
 # Todo esto se imprimía por pantalla pero no se guardaba; el informe lo necesita.
@@ -1240,8 +1239,8 @@ def _mg(k, d=None):
 
 modelo_info = {
     "n_elementos": int(_mg("n_tetraedros", domain.topology.index_map(3).size_local)),
-    "tipo_elemento": f"Tetraedro Lagrange orden {orden_elemento}"
-                     + (" (cuadrático, anti-locking)" if orden_elemento >= 2 else " (lineal)"),
+    "tipo_elemento": f"Lagrange tetrahedron, order {orden_elemento}"
+                     + (" (quadratic, no locking)" if orden_elemento >= 2 else " (linear)"),
     "tamano_elemento_mm": round(float(_mg("voxel_size_usado", voxel_size)), 3),
     "escala_homogenizacion_mm": round(float(_mg("escala_homog_mm", 0.0)), 2),
     "densidad_referencia_macizo": round(rho_macizo, 3),
@@ -1271,14 +1270,14 @@ modelo_info = {
     },
 }
 
-_NOMBRE_PC = {"gamg": "Multigrid algebraico (GAMG)", "hypre": "Multigrid algebraico (BoomerAMG/hypre)"}
+_NOMBRE_PC = {"gamg": "Algebraic multigrid (GAMG)", "hypre": "Algebraic multigrid (BoomerAMG/hypre)"}
 solver_info = {
-    "metodo": "Directo (LU)" if it_mec == -1 else f"Iterativo (CG + {metodo_mec.upper()})",
+    "metodo": "Direct (LU)" if it_mec == -1 else f"Iterative (CG + {metodo_mec.upper()})",
     "iteraciones_cg": None if it_mec == -1 else int(it_mec),
     "tolerancia_rtol": 1e-8,
-    "formulacion": "Elementos finitos en desplazamientos (Galerkin)",
-    "precondicionador": "Factorización directa LU" if it_mec == -1 else
-                        f"{_NOMBRE_PC.get(metodo_mec, metodo_mec.upper())} con espacio nulo de cuerpo rígido",
+    "formulacion": "Displacement-based finite elements (Galerkin)",
+    "precondicionador": "Direct LU factorisation" if it_mec == -1 else
+                        f"{_NOMBRE_PC.get(metodo_mec, metodo_mec.upper())} with rigid-body near-null space",
     "convergido": True,
     "carga_termica_activa": bool(termico_activo),
     "patron_infill": patron_usuario,
@@ -1394,37 +1393,37 @@ y_c = reporte["analisis_punto_critico"]["coordenadas_xyz_mm"]["Y"]
 z_c = reporte["analisis_punto_critico"]["coordenadas_xyz_mm"]["Z"]
 
 if avisos_patron:
-    reporte["alertas"].append(f"AVISO (RELLENO): {avisos_patron}")
+    reporte["alertas"].append(f"WARNING (INFILL): {avisos_patron}")
 _fid = modelo_info["fidelidad_malla"]
 if _fid["desviacion_max_mm"] is not None and _fid["arista_objetivo_mm"]:
     _rel = _fid["desviacion_max_mm"] / _fid["arista_objetivo_mm"]
     _vol = _fid["volumen_malla_sobre_stl"]
-    _texto = (f"la malla se aparta hasta {_fid['desviacion_max_mm']:.2f} mm del STL "
-              f"({100 * _rel:.0f} % del tamaño de elemento"
-              + (f"; volumen {100 * (_vol - 1):+.1f} %" if _vol is not None else "") + ")")
+    _texto = (f"the mesh departs up to {_fid['desviacion_max_mm']:.2f} mm from the STL "
+              f"({100 * _rel:.0f} % of the element size"
+              + (f"; volume {100 * (_vol - 1):+.1f} %" if _vol is not None else "") + ")")
     if _rel > 1.0 or (_vol is not None and abs(_vol - 1.0) > 0.02):
-        reporte["alertas"].append(f"CRÍTICO (MALLA): {_texto}. La geometría calculada no es la del STL: "
-                                  f"hay detalles perdidos o material recortado. Usa una malla más fina "
-                                  f"o repara el STL; el resultado no es válido en esa zona.")
+        reporte["alertas"].append(f"CRITICAL (MESH): {_texto}. The analysed geometry is not the STL: "
+                                  f"details are lost or material is cut away. Use a finer mesh "
+                                  f"or repair the STL; the result is not valid in that zone.")
     elif _rel > 0.5:
-        reporte["alertas"].append(f"AVISO (MALLA): {_texto}. Hay detalles más finos que la malla; si el "
-                                  f"punto crítico cae en uno de ellos, repite con una malla más fina.")
+        reporte["alertas"].append(f"WARNING (MESH): {_texto}. Some details are finer than the mesh; if the "
+                                  f"critical point falls on one of them, repeat with a finer mesh.")
 if fos_paredes < 1.0:
     reporte["alertas"].append(
-        f"CRÍTICO (PIEZA): Rotura inminente en coordenadas ({x_c}, {y_c}, {z_c}) mm. "
-        f"El Factor de Seguridad de paredes y pieles ha caído a {round(fos_paredes, 2)}."
+        f"CRITICAL (PART): failure expected at ({x_c}, {y_c}, {z_c}) mm. "
+        f"The safety factor of walls and skins has dropped to {round(fos_paredes, 2)}."
     )
 elif fos_relleno < 1.0:
     reporte["alertas"].append(
-        f"ADVERTENCIA (RELLENO): con esta carga el relleno empieza a dañarse (FoS "
-        f"{round(fos_relleno, 2)}), en torno a ({x_c}, {y_c}, {z_c}) mm. Paredes y pieles aguantan "
-        f"(FoS {round(fos_paredes, 2)}), pero el daño interno no se recupera: sube el relleno o "
-        f"reduce la carga si la pieza debe aguantarla de forma repetida."
+        f"WARNING (INFILL): at this load the infill starts to be damaged (FoS "
+        f"{round(fos_relleno, 2)}), around ({x_c}, {y_c}, {z_c}) mm. Walls and skins hold "
+        f"(FoS {round(fos_paredes, 2)}), but internal damage does not recover: increase the infill or "
+        f"reduce the load if the part must carry it repeatedly."
     )
 elif fos_pieza < 1.25:
     reporte["alertas"].append(
-        f"ADVERTENCIA (PIEZA): Riesgo alto en coordenadas ({x_c}, {y_c}, {z_c}) mm. "
-        f"Factor de Seguridad {round(fos_pieza, 2)}: poco margen frente a la rotura."
+        f"WARNING (PART): high risk at ({x_c}, {y_c}, {z_c}) mm. "
+        f"Safety factor {round(fos_pieza, 2)}: little margin against failure."
     )
 
 # Concentrador más fino que el radio crítico: el promedio lo suaviza. Puede ser real (canto vivo).
@@ -1432,33 +1431,33 @@ if fos_pico < 0.5 * fos_pieza and fos_pico < 2.0:
     xp, yp, zp = (round(float(posicion_pico[0]), 1), round(float(posicion_pico[1]), 1),
                   round(float(posicion_pico[2]), 1))
     reporte["alertas"].append(
-        f"NOTA (CONCENTRADOR): en ({xp}, {yp}, {zp}) mm hay un valor puntual de FoS "
-        f"{round(fos_pico, 2)}, frente a {round(fos_pieza, 2)} promediado en {radio_critico:.1f} mm. "
-        f"Si ahí hay un canto vivo, conviene redondearlo."
+        f"NOTE (STRESS RAISER): at ({xp}, {yp}, {zp}) mm there is a local FoS of "
+        f"{round(fos_pico, 2)}, against {round(fos_pieza, 2)} averaged over {radio_critico:.1f} mm. "
+        f"If there is a sharp corner there, round it."
     )
 
 # El promedio solo es fiable si los elementos son menores que el radio crítico. Medido en el
 # gancho: con h = 1.4 radios el FoS sale un 30 % optimista respecto a la malla fina.
 if voxel_size > 0.7 * radio_critico:
     reporte["alertas"].append(
-        f"ADVERTENCIA (MALLA): elementos de {voxel_size:.2f} mm, gruesos para el radio crítico de "
-        f"{radio_critico:.2f} mm. El FoS puede salir hasta un 30 % optimista. Confírmalo con "
-        f"malla fina (objetivo_malla_mm ≈ {radio_critico:.1f}) o con el estudio de convergencia."
+        f"WARNING (MESH): elements of {voxel_size:.2f} mm are coarse for the critical radius of "
+        f"{radio_critico:.2f} mm. The FoS may be up to 30 % optimistic. Confirm it with a "
+        f"finer mesh (mesh.surface_edge_mm ≈ {radio_critico:.1f}) or with mesh.check_convergence."
     )
 
 # Zona de apoyos: aquí el modelo es un empotramiento ideal, no la sujeción real.
 if fos_apoyo is not None and fos_apoyo < fos_pieza and fos_apoyo < 2.0:
     reporte["alertas"].append(
-        f"NOTA (APOYOS): a menos de {radio_apoyo:.1f} mm de los apoyos el FoS baja a "
-        f"{round(fos_apoyo, 2)}. El apoyo se modela como perfectamente rígido, así que este valor "
-        f"no es fiable; revisa cómo se sujeta la pieza en la realidad."
+        f"NOTE (SUPPORTS): within {radio_apoyo:.1f} mm of the supports the FoS drops to "
+        f"{round(fos_apoyo, 2)}. The support is modelled as perfectly rigid, so this value is "
+        f"not reliable; check how the part is really held."
     )
 
 # Comprobamos si alguna unión ha fallado para añadirla a las alertas
 for union in auditoria_uniones:
-    if "FALLO" in union["estado"]:
+    if "FAILED" in union["estado"]:
         reporte["alertas"].append(
-            f"CRÍTICO (UNIÓN): El anclaje '{union['anclaje']}' ha fallado. Motivo: {union['estado']}. {union['detalle']}"
+            f"CRITICAL (JOINT): the support '{union['anclaje']}' fails: {union['estado']}. {union['detalle']}"
         )
 
 # 9. Escritura del archivo JSON final
@@ -1466,4 +1465,4 @@ output_report_path = config["archivos"]["output_report"]
 with open(output_report_path, "w", encoding="utf-8") as outfile:
     json.dump(reporte, outfile, indent=4, ensure_ascii=False)
 
-print(f"✅ Simulación completada. Reporte guardado en: {output_report_path}")
+print(f"✓ Solve finished. Report saved to: {output_report_path}")

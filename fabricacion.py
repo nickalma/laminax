@@ -32,7 +32,7 @@ def _parse_tiempo(texto):
 
 def _fmt_tiempo(seg):
     if not seg:
-        return "desconocido"
+        return "unknown"
     h, r = divmod(int(seg), 3600)
     m, s = divmod(r, 60)
     return (f"{h} h " if h else "") + f"{m} min {s} s"
@@ -96,7 +96,7 @@ def peso_coste_tiempo(gcode_file, material_props=None, config=None):
 
     masa_g, vol_cm3, tiempo_s = leer_metadatos_gcode(gcode_file)
 
-    fuente = "slicer (G-code)"
+    fuente = "slicer (G-code comments)"
     if masa_g is None:
         # Respaldo: estimar desde el volumen depositado por nuestro propio parser
         from gcode import read_gcode_path_dense
@@ -104,7 +104,7 @@ def peso_coste_tiempo(gcode_file, material_props=None, config=None):
         vol_mm3 = float(pts[:, 4].sum()) if (pts is not None and len(pts)) else 0.0
         vol_cm3 = vol_mm3 / 1000.0
         masa_g = vol_cm3 * densidad
-        fuente = "estimado (volumen depositado)"
+        fuente = "estimated (deposited volume)"
     if vol_cm3 is None:
         vol_cm3 = masa_g / densidad
 

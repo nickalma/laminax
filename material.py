@@ -86,7 +86,7 @@ def campo_material_gcode(gcode_file, res_fondo=1.0, scan_res=0.2, filament_diame
     # Diámetro de filamento: del G-code si no se da (1.75 estándar vs 2.85 Ultimaker/BCN3D).
     if filament_diameter_mm is None:
         filament_diameter_mm = detectar_diametro_filamento(gcode_file)
-        print(f"   Diámetro de filamento: {filament_diameter_mm:.2f} mm (leído del G-code)")
+        print(f"   Filament diameter: {filament_diameter_mm:.2f} mm (read from the G-code)")
     puntos = read_gcode_path_dense(gcode_file, resolution=scan_res, filament_diameter_mm=filament_diameter_mm,
                                    con_soportes=True)
     if puntos is None or len(puntos) == 0:
@@ -108,21 +108,21 @@ def campo_material_gcode(gcode_file, res_fondo=1.0, scan_res=0.2, filament_diame
     if vol_slicer:
         ratio = float(vol.sum()) / vol_slicer
         if abs(ratio - 1.0) > 0.05:
-            print(f"   ⚠️  CONSERVACIÓN DE MASA: el parser captura {100*ratio:.1f}% del material "
-                  f"que declara el slicer (debería ser ~100%). El mapa de material puede estar "
-                  f"mal: revisa el G-code (¿comandos no soportados?).")
+            print(f"   ⚠ MASS CONSERVATION: the reader captures {100*ratio:.1f}% of the material "
+                  f"the slicer declares (should be ~100%). The material map may be wrong: "
+                  f"check the G-code (unsupported commands?).")
         else:
-            print(f"   ✓ Conservación de masa: parser captura {100*ratio:.1f}% del material del slicer")
+            print(f"   ✓ Mass conservation: the reader captures {100*ratio:.1f}% of the slicer's material")
 
     # bbox de la PIEZA = solo material estructural (paredes/skin/infill), sin skirt (tipo 0)
     es_pieza = tipos > 0
     if not es_pieza.any():
-        raise ValueError("El G-code no tiene comentarios ;TYPE: reconocibles: no se puede saber "
-                         "qué es pared, piel o relleno. Lamínalo con ellos activados.")
+        raise ValueError("The G-code has no recognisable ;TYPE: comments, so walls, skins and infill "
+                         "cannot be told apart. Slice it with them turned on.")
     frac_sin_tipo = 1.0 - float(vol[es_pieza].sum()) / float(vol.sum())
     if frac_sin_tipo > 0.01:
-        print(f"   ⚠️  {100*frac_sin_tipo:.1f}% del material tiene un tipo de trayectoria "
-              f"desconocido y no se cuenta en el mapa de material.")
+        print(f"   ⚠ {100*frac_sin_tipo:.1f}% of the material has an unknown toolpath type "
+              f"and is left out of the material map.")
     part_min = coords_g[es_pieza].min(axis=0)
     part_max = coords_g[es_pieza].max(axis=0)
 
@@ -141,8 +141,8 @@ def campo_material_gcode(gcode_file, res_fondo=1.0, scan_res=0.2, filament_diame
     if _n > 1:
         _masa = np.bincount(_et[_ij[:, 0], _ij[:, 1]], weights=vol[es_pieza])[1:]
         if np.sort(_masa)[-2] > 0.02 * _masa.sum():
-            raise ValueError(f"El G-code tiene {_n} piezas separadas en la cama. LAMINAX analiza una "
-                             f"pieza por G-code: lamina solo la pieza del STL.")
+            raise ValueError(f"The G-code has {_n} separate parts on the bed. LAMINAX analyses one part "
+                             f"per G-code: slice only the part in the STL.")
 
     # Grid de fondo que cubre todo el toolpath (incluye skirt; no molesta al muestrear)
     min_c = coords_g.min(axis=0)

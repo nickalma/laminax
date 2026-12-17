@@ -116,7 +116,7 @@ def mallar_stl(stl_path, surface_mm, bbox_gcode=None, carpeta="CACHE"):
     calidad = {"min": None, "media": None, "pct_mala": None, "desv_max": None, "vol_rel": None, "objetivo": None}
     for linea in (r.stdout or "").splitlines():
         if linea.startswith("AVISO:"):
-            print(f"   ⚠️  {linea[len('AVISO:'):].strip()}")
+            print(f"   ⚠ {linea[len('AVISO:'):].strip()}")
         elif linea.startswith(("CALIDAD_MALLA", "FIDELIDAD")):
             for campo in linea.split()[1:]:
                 k, _, v = campo.partition("=")
@@ -134,18 +134,18 @@ def mallar_stl(stl_path, surface_mm, bbox_gcode=None, carpeta="CACHE"):
         else:
             detalle = ((r.stderr or "") + (r.stdout or ""))[-1000:].strip() or \
                       f"el mallador salió con código {r.returncode} sin dar detalle."
-        raise RuntimeError("No se pudo mallar el STL. " + detalle)
+        raise RuntimeError("The STL could not be meshed. " + detalle)
 
     if calidad["desv_max"] is not None:
-        print(f"   Fidelidad de la malla: se aparta como mucho {calidad['desv_max']:.3f} mm del STL"
-              + (f", volumen {100 * (calidad['vol_rel'] - 1):+.2f} %" if calidad["vol_rel"] == calidad["vol_rel"] else ""))
+        print(f"   Mesh fidelity: departs at most {calidad['desv_max']:.3f} mm from the STL"
+              + (f", volume {100 * (calidad['vol_rel'] - 1):+.2f} %" if calidad["vol_rel"] == calidad["vol_rel"] else ""))
     d = np.load(out)
     points = d["points"].astype(np.float64)          # (N, 3)
     cells = d["cells"].astype(np.int64)              # (M, 4)
     points, cells, n_astillas, n_interiores = quitar_astillas(points, cells)
     if n_astillas or n_interiores:
-        print(f"   Limpieza de malla: {n_astillas} tetraedros casi planos quitados de la superficie"
-              + (f"; ⚠️  quedan {n_interiores} en el interior (el solver puede tener problemas)"
+        print(f"   Mesh clean-up: {n_astillas} nearly flat tetrahedra removed from the surface"
+              + (f"; ⚠ {n_interiores} remain inside (the solver may struggle)"
                  if n_interiores else ""))
 
     # ESCALA al tamaño impreso si el STL viene a otra escala (uniforme)
@@ -155,8 +155,8 @@ def mallar_stl(stl_path, surface_mm, bbox_gcode=None, carpeta="CACHE"):
         escala = escala_a_impreso(points.max(0) - points.min(0), bbox_gcode)
         if escala != 1.0:
             points = ctr + escala * (points - ctr)
-            print(f"   ⚠️  Escala distinta STL↔impreso: el STL era {1/escala:.2f}× lo impreso. "
-                  f"Se ESCALA la geometría al tamaño REAL impreso (factor {escala:.3f}).")
+            print(f"   ⚠ STL and print differ in scale: the STL was {1/escala:.2f}× the print. "
+                  f"The geometry is SCALED to the real printed size (factor {escala:.3f}).")
 
     # Tamaño medio REAL de elemento: (volumen total / nº tets)^(1/3)
     p = points[cells]                                # (M, 4, 3)
@@ -209,7 +209,7 @@ def main():
     nivel = min(6, max(1, nivel))
     objetivo_override = par.get("objetivo_malla_mm", None)
 
-    print("🧊 LAMINAX — Caché STL (geometría conforme + material G-code)")
+    print("LAMINAX — preparing the part (mesh from the STL + material from the G-code)")
     cache = dir_cache(config, crear=True)
 
     # Mapa de material del G-code (PRIMERO: su tamaño nos dice la escala real impresa,
@@ -234,7 +234,7 @@ def main():
     # del nivel y la anchura de cordón del G-code. (El interior lo gradúa tetgen solo.)
     if objetivo_override is not None:
         surface_mm = float(objetivo_override)
-        print(f"   STL: {stl}  |  malla: superficie {surface_mm:.2f} mm (override manual)")
+        print(f"   STL: {stl}  |  mesh: surface edge {surface_mm:.2f} mm (set by hand)")
     else:
         w = campo.get("w_cordon") or W_CORDON_FALLBACK
         fuente_w = "G-code" if campo.get("w_cordon") else f"por defecto {W_CORDON_FALLBACK}"
@@ -246,8 +246,8 @@ def main():
             import pyvista as pv
             _vol = abs(pv.read(os.path.expanduser(stl)).triangulate().volume)
             surface_mm = max(surface_mm, (TETS_POR_VOLUMEN * _vol / _presup) ** (1.0 / 3.0))
-        print(f"   STL: {stl}  |  malla nivel {nivel}/6  (cordón w={w:.2f} mm [{fuente_w}]): "
-              f"superficie ~{surface_mm:.2f} mm (interior graduado por tetgen)")
+        print(f"   STL: {stl}  |  mesh level {nivel}/6  (bead w={w:.2f} mm [{fuente_w}]): "
+              f"surface edge ~{surface_mm:.2f} mm (interior graded by tetgen)")
     # REINTENTO CON MALLA MÁS FINA SI EL MALLADO FALLA.
     # Contraintuitivo pero medido: cuando tetgen se queja de auto-intersecciones
     # (`recoversubfaces`), muchas veces NO viene del STL sino del REMALLADO. Una arista grande
@@ -266,14 +266,14 @@ def main():
         except RuntimeError as e:
             if intento == 2:
                 raise RuntimeError(
-                    f"{e}\n   → Ya se intentó afinar la malla automáticamente hasta "
-                    f"{surface_mm:.2f} mm sin éxito. Repara el STL en el CAD (auto-intersecciones) "
-                    f"o prueba un 'objetivo_malla_mm' aún menor.")
+                    f"{e}\n   → The mesh was already refined automatically down to "
+                    f"{surface_mm:.2f} mm without success. Repair the STL in your CAD (self-intersections) "
+                    f"or try an even smaller mesh.surface_edge_mm.")
             surface_mm *= 0.6
             afinado = True
-            print(f"   ⚠️  el mallado falló con esa arista; reintentando MÁS FINO "
-                  f"({surface_mm:.2f} mm). Suele ser el remallado, no el STL: una arista grande "
-                  f"sobre detalles finos crea auto-intersecciones que tetgen rechaza.")
+            print(f"   ⚠ meshing failed with that edge size; retrying FINER "
+                  f"({surface_mm:.2f} mm). Usually it is the remeshing, not the STL: a large edge "
+                  f"over fine details creates self-intersections that tetgen rejects.")
     ncel = domain.topology.index_map(3).size_local
 
     # PRESUPUESTO DE TETRAEDROS (control de coste real).
@@ -290,16 +290,16 @@ def main():
     if objetivo_override is None and not afinado and presupuesto > 0 and ncel > 1.25 * presupuesto:
         factor = (ncel / float(presupuesto)) ** (1.0 / 3.0)
         surface_nuevo = surface_mm * factor
-        print(f"   ⚠️  la malla salió de {ncel:,} tetraedros (presupuesto {presupuesto:,}): "
-              f"re-mallando con arista {surface_mm:.2f} → {surface_nuevo:.2f} mm para no gastar "
-              f"memoria de más. Sube 'presupuesto_tets' si de verdad la quieres más fina.")
+        print(f"   ⚠ the mesh came out with {ncel:,} tetrahedra (limit {presupuesto:,}): "
+              f"remeshing with edge {surface_mm:.2f} → {surface_nuevo:.2f} mm to save memory. "
+              f"Raise mesh.max_elements if you really want it finer.")
         surface_mm = surface_nuevo
         domain, h_final, escala, calidad_malla, ctr_escala = mallar_stl(os.path.expanduser(stl), surface_mm, carpeta=cache,
                                              bbox_gcode=bbox_gcode)
         ncel = domain.topology.index_map(3).size_local
-    print(f"   -> malla tetraédrica: {ncel} tetraedros (tamaño elem ~{h_final:.2f} mm)")
+    print(f"   -> tetrahedral mesh: {ncel} tetrahedra (element size ~{h_final:.2f} mm)")
     _mn, _mx = domain.geometry.x.min(axis=0), domain.geometry.x.max(axis=0)
-    print(f"   -> bbox de la malla (define aquí las condiciones de contorno): "
+    print(f"   -> mesh bounding box (boundary conditions refer to it): "
           f"X[{_mn[0]:.1f}, {_mx[0]:.1f}]  Y[{_mn[1]:.1f}, {_mx[1]:.1f}]  Z[{_mn[2]:.1f}, {_mx[2]:.1f}] mm")
 
     # ALINEACIÓN ROBUSTA STL <-> G-code (centroide + ejes principales, CON ROTACIÓN).
@@ -318,7 +318,7 @@ def main():
         a = np.deg2rad(float(rot_z))
         ca_, sa_ = np.cos(a), np.sin(a)
         override_R = np.array([[ca_, -sa_, 0.0], [sa_, ca_, 0.0], [0.0, 0.0, 1.0]])
-        print(f"   (alineación: rotación Z fijada a mano = {rot_z}°)")
+        print(f"   (alignment: Z rotation set by hand = {rot_z}°)")
     R, t, err, ambiguo = alinear_stl_a_gcode(S_superficie, campo["part_points"], override_R=override_R)
     ang = np.rad2deg(np.arctan2(R[1, 0], R[0, 0]))
     desviacion = float(np.rad2deg(np.arccos(np.clip((np.trace(R) - 1.0) / 2.0, -1.0, 1.0))))
@@ -336,18 +336,17 @@ def main():
         centroides = W.tabulate_dof_coordinates()       # recomputar tras re-orientar
         al_gcode = lambda X: X + (R @ c + t - c)
         _mn, _mx = domain.geometry.x.min(axis=0), domain.geometry.x.max(axis=0)
-        print(f"   Malla RE-ORIENTADA a la posición de impresión (define las CC sobre este bbox): "
+        print(f"   Mesh REORIENTED to the print position (boundary conditions refer to this box): "
               f"X[{_mn[0]:.1f}, {_mx[0]:.1f}]  Y[{_mn[1]:.1f}, {_mx[1]:.1f}]  Z[{_mn[2]:.1f}, {_mx[2]:.1f}] mm")
     else:
         al_gcode = lambda X: (R @ X.T).T + t             # marco STL (la malla NO se mueve)
         if desviacion > 15.0:
-            print(f"   ℹ️  El STL está GIRADO {desviacion:.0f}° respecto a la impresión: las caras no "
-                  f"coinciden con los ejes del bbox de arriba. Si quieres definir las CC en la "
-                  f"orientación del slicer (caras limpias), pon \"orientar_como_impresion\": true en malla.")
-    print(f"   Alineación STL→G-code: giro {desviacion:.1f}° (Z {ang:.1f}°), error medio {err:.2f} mm")
+            print(f"   ℹ The STL is ROTATED {desviacion:.0f}° from the print: its faces are not aligned with "
+                  f"the box above. To work in the slicer orientation, set geometry.orient_as_printed.")
+    print(f"   STL→G-code alignment: rotation {desviacion:.1f}° (Z {ang:.1f}°), mean error {err:.2f} mm")
     if err > 2.0:
-        print(f"   ⚠️  Error de alineación alto ({err:.2f} mm): ¿son la misma pieza? "
-              f"¿escalado/espejo? El material puede estar mal mapeado; revisa el render del informe.")
+        print(f"   ⚠ High alignment error ({err:.2f} mm): are they the same part? "
+              f"Scaled or mirrored? The material may be mapped wrongly; check the report renders.")
     # AMBIGÜEDAD DE ORIENTACIÓN (fallo silencioso): si varias orientaciones ortogonales
     # encajan la FORMA igual de bien (típico en piezas casi simétricas: secciones cuadradas,
     # placas), la geometría NO basta para fijar el giro. Aunque el error sea bajo, el MATERIAL
@@ -357,11 +356,11 @@ def main():
     # caso de simetría auténtica; un bbox cuadrado con forma asimétrica NO la dispara (el ICP
     # lo resuelve), así que no genera ruido en piezas como el hanger.
     if ambiguo:
-        print(f"   ⚠️  ORIENTACIÓN AMBIGUA: varias orientaciones encajan la FORMA igual de bien "
-              f"(pieza casi simétrica). El ajuste es {'bueno' if err < 1.5 else 'flojo'} "
-              f"({err:.2f} mm), pero la geometría no fija el giro de forma única y la dirección "
-              f"del MATERIAL (infill/θ) podría quedar girada. VERIFICA el render del informe; si "
-              f"el material sale mal orientado, fija el giro con malla.rotacion_z_deg.")
+        print(f"   ⚠ AMBIGUOUS ORIENTATION: several orientations fit the SHAPE equally well "
+              f"(almost symmetric part). The fit is {'good' if err < 1.5 else 'poor'} "
+              f"({err:.2f} mm), but the geometry does not fix the rotation uniquely and the MATERIAL "
+              f"direction (infill/θ) could end up rotated. CHECK the material view; if it is wrong, "
+              f"set geometry.rotation_z_deg.")
 
     # Ángulo de la celda de relleno en el marco de la malla: R lleva malla -> G-code.
     _R_malla = np.eye(3) if bool(par.get("orientar_como_impresion", False)) else R
@@ -387,20 +386,20 @@ def main():
                                         max_celdas=int(par.get("max_celdas_campo", 16_000_000)))
     centros = verts[tets].mean(axis=1)
     if centros.shape[0] != centroides.shape[0] or not np.allclose(centros, centroides, atol=1e-8):
-        raise RuntimeError("El orden de los tetraedros no coincide con el de los datos DG0.")
+        raise RuntimeError("The tetrahedron order does not match the DG0 data.")
     muestras = [muestrear(al_gcode(centros))]
     for i in range(4):
         muestras.append(muestrear(al_gcode(0.5 * (centros + verts[tets[:, i]]))))
     a_wall, a_skin, a_infill, a_skin_util = [np.mean([m[k] for m in muestras], axis=0) for k in range(4)]
-    print(f"   Material: {100*info_mat['densidad_pieza']:.1f}% del volumen de la pieza depositado "
-          f"| densidad del relleno {100*info_mat['rho_relleno']:.1f}% "
-          f"(ventana {info_mat['ventana_relleno_mm']:.1f} mm, rejilla {info_mat['res_mm']:.2f} mm)")
+    print(f"   Material: {100*info_mat['densidad_pieza']:.1f}% of the part volume deposited "
+          f"| infill density {100*info_mat['rho_relleno']:.1f}% "
+          f"(window {info_mat['ventana_relleno_mm']:.1f} mm, grid {info_mat['res_mm']:.2f} mm)")
     if info_mat["piel_en_puente"] > 0.005:
-        print(f"   Puentes: el {100*info_mat['piel_en_puente']:.1f}% de la piel se imprimió sin apoyo debajo "
-              f"y se cuenta como piel que no trabaja")
+        print(f"   Bridging: {100*info_mat['piel_en_puente']:.1f}% of the skin was printed with nothing below "
+              f"and counts as skin that carries no load")
     if info_mat["densidad_pieza"] > 1.15:
-        print(f"   ⚠️  Se deposita más material que el volumen de la pieza: revisa el flujo, el "
-              f"diámetro de filamento o que STL y G-code sean la misma pieza.")
+        print(f"   ⚠ More material is deposited than the part volume: check the flow, the "
+              f"filament diameter, or that the STL and G-code are the same part.")
 
     def interp_lineal(field):
         # Fuera de los centros de celda (la franja exterior de ~media celda) se extrapola: rellenar
@@ -467,7 +466,7 @@ def main():
     calidad = calidad_tets(verts, tets)
     escribir(os.path.join(cache, "malla_web.bin"), marco.puntos(verts), tets,
              campos_material(vf_wall.x.array, vf_skin.x.array, vf_infill.x.array, theta.x.array)
-             + [{"id": "calidad", "nombre": "Calidad del elemento", "grupo": "Malla", "unidad": "",
+             + [{"id": "calidad", "nombre": "Element quality", "grupo": "Mesh", "unidad": "",
                  "donde": "celda", "datos": calidad}],
              meta={"n_tets": int(ncel), "h_mm": float(h_final), "arista_superficie_mm": float(surface_mm),
                    "nivel": None if objetivo_override is not None else nivel,
@@ -479,7 +478,7 @@ def main():
                    "rho_relleno": float(info_mat["rho_relleno"]), "w_cordon_mm": float(w_mat)})
 
     limpiar(conservar=cache)
-    print(f"✅ Pieza preparada: {ncel} tetraedros. Ahora corre:  python resuelve.py --config <config>")
+    print(f"✓ Part prepared: {ncel} tetrahedra.")
 
 
 if __name__ == "__main__":

@@ -1,11 +1,20 @@
 """
 servidor.py  —  Interfaz local de LAMINAX
 =========================================
-Sirve la aplicación en http://127.0.0.1:8765 y guarda cada caso en .trabajo/projects/gui/<nombre>/. Solo escucha en
-este ordenador: ni las piezas ni los resultados salen de él. El cálculo lo hace el mismo analizar.py
-de siempre, sobre un config.json normal.
+Sirve la aplicación en http://127.0.0.1:8765. Cada caso de la interfaz es un proyecto normal:
 
-Uso:  python interfaz/servidor.py
+    .trabajo/projects/gui/<nombre>/
+        project.laminax.json   el mismo formato que la línea de comandos (ajustes.py)
+        part.stl, part.gcode   lo que se subió (el STL siempre en binario: los índices de las caras)
+        gui.json               solo estado de la interfaz (ángulos de selección)
+        job.log                salida del último mallado o análisis
+        results/               salidas (results.output_dir = "results")
+
+Mallar y analizar lanzan `laminax.py mesh|run <proyecto>`: exactamente el mismo camino que la línea
+de comandos (validación, comprobaciones previas, analizar.py). Solo escucha en este ordenador: ni las
+piezas ni los resultados salen de él. Lo que ve el usuario va en inglés.
+
+Uso:  python laminax.py gui      (o python interfaz/servidor.py)
 """
 import json
 import os
@@ -16,6 +25,7 @@ import struct
 import subprocess
 import sys
 import threading
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -26,13 +36,19 @@ MOTOR = os.path.dirname(AQUI)
 sys.path.insert(0, MOTOR)
 os.environ.setdefault("MPLBACKEND", "Agg")
 import rutas  # noqa: E402  (fija la carpeta de trabajo y la caché JIT antes de lanzar nada)
+import ajustes  # noqa: E402
+import comprobaciones  # noqa: E402
 
 CASOS = os.path.join(rutas.PROYECTOS, "gui")
 ESTATICO = os.path.join(AQUI, "static")
 PUERTO = int(os.environ.get("LAMINAX_PUERTO", "8765"))
+PROYECTO = "project.laminax.json"
+ARCHIVO = {"stl": "part.stl", "gcode": "part.gcode"}
+MAX_SUBIDA = 512 * 1024 ** 2
 TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".png": "image/png", ".pdf": "application/pdf", ".json": "application/json", ".log": "text/plain; charset=utf-8",
-         ".bin": "application/octet-stream", ".vtu": "application/octet-stream", ".csv": "text/csv; charset=utf-8"}
+         ".bin": "application/octet-stream", ".vtu": "application/octet-stream", ".csv": "text/csv; charset=utf-8",
+         ".stl": "application/octet-stream"}
 
 # Solo se atiende a este ordenador. Comprobar Host corta el DNS rebinding (una web ajena que hace
 # que su dominio apunte a 127.0.0.1 para leer las respuestas). La cabecera propia en las escrituras
@@ -45,20 +61,111 @@ _trabajo = {"proceso": None, "caso": None, "tipo": None}
 _cerrojo = threading.Lock()
 
 
+class ErrorUsuario(ValueError):
+    """Error que se le enseña tal cual al usuario (en inglés)."""
+
+
+# ----------------------------------------------------------------------------- casos
 def _nombre_valido(nombre):
     n = re.sub(r"[^A-Za-z0-9_\-]", "_", (nombre or "").strip())[:60]
-    if not n:
-        raise ValueError("Pon un nombre al caso.")
+    if not n.strip("_"):
+        raise ErrorUsuario("Give the case a name (letters, numbers, - and _).")
     return n
 
 
-def _dir_caso(nombre, crear=True):
+def _dir_caso(nombre, crear=False):
     d = os.path.join(CASOS, _nombre_valido(nombre))
     if crear:
         os.makedirs(d, exist_ok=True)
+    elif not os.path.isdir(d):
+        raise ErrorUsuario(f"There is no case called '{nombre}'.")
     return d
 
 
+def _plantilla(nombre):
+    p = ajustes.plantilla(nombre, ARCHIVO["stl"], ARCHIVO["gcode"])
+    p["boundary_conditions"] = {"supports": [], "loads": []}
+    p["results"] = {"target_safety_factor": 2.0, "output_dir": "results"}
+    return p
+
+
+def _leer_proyecto(d):
+    with open(os.path.join(d, PROYECTO), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _escribir_proyecto(d, p):
+    tmp = os.path.join(d, PROYECTO + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(p, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, os.path.join(d, PROYECTO))
+
+
+def _salida(p, d):
+    from laminax import carpeta_salida
+    return carpeta_salida(p, os.path.join(d, PROYECTO))
+
+
+# ----------------------------------------------------------------------------- errores con ruta
+_RUTA = re.compile(r"^([a-z_]+(?:\.[A-Za-z_]+|\[\d+\])*|geometry/print|mesh)\s*:\s*(.*)$", re.S)
+
+
+def _con_ruta(textos):
+    """'mesh.surface_edge_mm: must be …' -> {"path": "mesh.surface_edge_mm", "message": "must be …"}."""
+    out = []
+    for t in textos:
+        m = _RUTA.match(t)
+        out.append({"path": m.group(1), "message": m.group(2)} if m else {"path": "", "message": t})
+    return out
+
+
+def _json_seguro(x):
+    if isinstance(x, dict):
+        return {k: _json_seguro(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_json_seguro(v) for v in x]
+    if isinstance(x, np.ndarray):
+        return x.tolist()
+    if isinstance(x, np.generic):
+        return x.item()
+    return x
+
+
+def _validar(d, p=None):
+    """(proyecto completo o None, errores con ruta)."""
+    p = _leer_proyecto(d) if p is None else p
+    try:
+        return ajustes.validar(p, d), []
+    except ajustes.ErrorProyecto as e:
+        return None, _con_ruta(e.errores)
+
+
+def _comprobar(d):
+    """Validación + comprobaciones previas + memoria: lo que la línea de comandos haría antes de mallar."""
+    completo, errores = _validar(d)
+    r = {"valid": False, "errors": errores, "warnings": [], "memory": None, "ram_total": comprobaciones.ram_total()}
+    if completo is None:
+        return r
+    meta = _estado_malla(d, completo)["meta"]
+    tets = meta["n_tets"] if meta else None
+    try:
+        err, av, info = comprobaciones.comprobar(completo, d, tets_previstos=tets)
+    except Exception as e:     # una comprobación que revienta no debe impedir ver el resto
+        _registrar(e)
+        err, av, info = [], [f"Some pre-checks could not run ({type(e).__name__}); details in {rutas.REGISTRO_ERROR}"], {}
+    r["errors"], r["warnings"] = _con_ruta(err), _con_ruta(av)
+    r["valid"] = not err
+    if "memoria_max" in info:
+        r["memory"] = {"bytes": info["memoria_max"], "dof": info["gdl_max"], "from_mesh": bool(tets),
+                       "elements": tets or completo["mesh"]["max_elements"]
+                       or ajustes.NIVELES_MALLA[completo["mesh"]["level"]][1],
+                       "order": completo["mesh"]["element_order"]}
+    r["info"] = _json_seguro({k: v for k, v in info.items() if k not in ("memoria_max", "gdl_max")})
+    return r
+
+
+# ----------------------------------------------------------------------------- archivos de la pieza
 def _stl_a_binario(ruta):
     """Deja el STL en binario: es el formato que leen la interfaz y regiones.py con índices estables."""
     with open(ruta, "rb") as f:
@@ -66,22 +173,31 @@ def _stl_a_binario(ruta):
     tam = os.path.getsize(ruta)
     if len(cab) == 84 and tam == 84 + 50 * struct.unpack("<I", cab[80:84])[0]:
         return
-    import pyvista as pv
-    m = pv.read(ruta).triangulate()
-    if m.n_cells == 0:
-        raise ValueError("El archivo no contiene triángulos: no parece un STL válido.")
-    m.save(ruta, binary=True)
+    try:
+        tri, _ = comprobaciones.leer_stl(ruta)
+    except ValueError as e:
+        raise ErrorUsuario(f"This is not a valid STL: {e}.")
+    if len(tri) == 0:
+        raise ErrorUsuario("The STL has no triangles.")
+    t = tri.astype("<f4")
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-30)
+    reg = np.zeros(len(t), dtype=np.dtype([("n", "<3f4"), ("v", "<9f4"), ("a", "<u2")]))
+    reg["n"], reg["v"] = n, t.reshape(-1, 9)
+    with open(ruta, "wb") as f:
+        f.write(b"LAMINAX binary STL".ljust(80, b" ") + struct.pack("<I", len(t)) + reg.tobytes())
 
 
 def _leer_stl(ruta):
     from regiones import area_triangulos, leer_stl_binario
     tri, _ = leer_stl_binario(ruta)
     if len(tri) == 0:
-        raise ValueError("El STL está vacío.")
+        raise ErrorUsuario("The STL is empty.")
     v = tri.reshape(-1, 3)
     vol = abs(float(np.einsum("ij,ij->i", tri[:, 0], np.cross(tri[:, 1], tri[:, 2])).sum()) / 6.0)
-    return {"triangulos": len(tri), "dimensiones_mm": np.round(np.ptp(v, axis=0), 2).tolist(),
-            "volumen_mm3": round(vol, 1), "area_mm2": round(float(area_triangulos(tri).sum()), 1)}
+    return {"triangles": len(tri), "size_mm": np.round(np.ptp(v, axis=0), 2).tolist(),
+            "min_mm": np.round(v.min(0), 3).tolist(), "max_mm": np.round(v.max(0), 3).tolist(),
+            "volume_mm3": round(vol, 1), "area_mm2": round(float(area_triangulos(tri).sum()), 1)}
 
 
 def _declarado(txt, *claves):
@@ -95,15 +211,15 @@ def _declarado(txt, *claves):
 def _leer_gcode(ruta):
     from gcode import read_gcode_path_dense
     from relleno import detectar_patron, normalizar_patron
+    from fabricacion import leer_metadatos_gcode
     p = read_gcode_path_dense(ruta, resolution=5.0)
     if p is None or len(p) == 0:
-        raise ValueError("El archivo no tiene movimientos de extrusión: no parece un G-code.")
+        raise ErrorUsuario("The file has no extrusion moves: it does not look like a G-code.")
     pieza = p[p[:, 3] > 0]
     if len(pieza) == 0:
-        raise ValueError("El G-code no tiene comentarios ;TYPE:, así que no se distingue pared, piel y relleno. "
-                         "Actívalos en el slicer.")
-    v = pieza[:, 4]
-    t = pieza[:, 3]
+        raise ErrorUsuario("The G-code has no ;TYPE: comments, so walls, skins and infill cannot be told apart. "
+                           "Slice with Cura or an OrcaSlicer-family slicer, keeping their default comments.")
+    v, t = pieza[:, 4], pieza[:, 3]
     with open(ruta, "r", errors="ignore") as f:
         ini = f.read(300_000)
         f.seek(0, 2)
@@ -113,234 +229,206 @@ def _leer_gcode(ruta):
     if capa is None:
         m = re.search(r"(?m)^;\s*Layer height:\s*([0-9.]+)", txt)
         capa = m.group(1) if m else None
-    from fabricacion import leer_metadatos_gcode
     masa_slicer, _, tiempo_s = leer_metadatos_gcode(ruta)
     patron = detectar_patron(ruta)
     celda, exacto = normalizar_patron(patron) if patron else (None, False)
     return {
-        "dimensiones_mm": np.round(np.ptp(pieza[:, :3], axis=0), 2).tolist(),
-        "volumen_mm3": round(float(v.sum()), 1),
-        "masa_g": round(float(v.sum()) * 1.24e-3, 2),
-        "masa_slicer_g": masa_slicer, "tiempo_s": tiempo_s,
-        "pared_pct": round(100 * float(v[t == 1].sum() / v.sum()), 1),
-        "piel_pct": round(100 * float(v[t == 2].sum() / v.sum()), 1),
-        "relleno_pct": round(100 * float(v[t == 3].sum() / v.sum()), 1),
-        "patron": patron, "celda": celda, "patron_exacto": exacto,
-        "relleno_pedido": _declarado(txt, "sparse_infill_density", "fill_density", "infill_sparse_density"),
-        "paredes": _declarado(txt, "wall_loops", "perimeters", "wall_line_count"),
-        "capas_sup": _declarado(txt, "top_shell_layers", "top_solid_layers", "top_layers"),
-        "capas_inf": _declarado(txt, "bottom_shell_layers", "bottom_solid_layers", "bottom_layers"),
-        "altura_capa": capa,
+        "size_mm": np.round(np.ptp(pieza[:, :3], axis=0), 2).tolist(),
+        "volume_mm3": round(float(v.sum()), 1),
+        "slicer_mass_g": masa_slicer, "time_s": tiempo_s,
+        "wall_pct": round(100 * float(v[t == 1].sum() / v.sum()), 1),
+        "skin_pct": round(100 * float(v[t == 2].sum() / v.sum()), 1),
+        "infill_pct": round(100 * float(v[t == 3].sum() / v.sum()), 1),
+        "pattern": patron, "cell": celda, "pattern_exact": exacto,
+        "infill_density": _declarado(txt, "sparse_infill_density", "fill_density", "infill_sparse_density"),
+        "walls": _declarado(txt, "wall_loops", "perimeters", "wall_line_count"),
+        "top_layers": _declarado(txt, "top_shell_layers", "top_solid_layers", "top_layers"),
+        "bottom_layers": _declarado(txt, "bottom_shell_layers", "bottom_solid_layers", "bottom_layers"),
+        "layer_height": capa,
     }
 
 
-def _comparar(stl, gc):
-    """¿Son la misma pieza? Compara dimensiones ordenadas (la pieza puede estar girada en la cama)."""
-    w = 0.4
-    a = np.sort(np.array(stl["dimensiones_mm"], float))
-    b = np.sort(np.array(gc["dimensiones_mm"], float) + w)
-    r = b / np.maximum(a, 1e-6)
-    uniforme = r.max() / r.min() < 1.06
-    if uniforme and abs(r.mean() - 1) <= 0.02:
-        return {"estado": "ok", "mensaje": "El STL y el G-code tienen las mismas dimensiones."}
-    if uniforme:
-        return {"estado": "aviso", "mensaje": f"El G-code está impreso a escala ×{r.mean():.2f} respecto al STL. "
-                                              "El análisis usará el tamaño impreso."}
-    return {"estado": "dudoso", "mensaje": "Las dimensiones no encajan: "
-            f"STL {stl['dimensiones_mm']} mm y G-code {gc['dimensiones_mm']} mm. ¿Son la misma pieza?"}
-
-
-def _estado_caso(nombre):
-    d = _dir_caso(nombre, crear=False)
-    r = {"nombre": _nombre_valido(nombre), "stl": None, "gcode": None, "comparacion": None, "interfaz": None}
-    stl, gc = os.path.join(d, "pieza.stl"), os.path.join(d, "pieza.gcode")
-    if os.path.exists(stl):
-        r["stl"] = _leer_stl(stl)
-    if os.path.exists(gc):
-        r["gcode"] = _leer_gcode(gc)
-    if r["stl"] and r["gcode"]:
-        r["comparacion"] = _comparar(r["stl"], r["gcode"])
-    ruta = os.path.join(d, "interfaz.json")
-    if os.path.exists(ruta):
-        with open(ruta) as f:
-            r["interfaz"] = json.load(f)
+def _resumen_archivos(d, p):
+    r = {"stl": None, "gcode": None, "file_errors": {}}
+    for clave, sec, lector in (("stl", "geometry", _leer_stl), ("gcode", "print", _leer_gcode)):
+        v = p.get(sec, {}).get(clave)
+        if not isinstance(v, str):
+            continue
+        ruta = ajustes.resolver(v, d)
+        if not os.path.isfile(ruta):
+            continue
+        try:
+            r[clave] = lector(ruta)
+        except (ErrorUsuario, ValueError) as e:
+            r["file_errors"][f"{sec}.{clave}"] = str(e)
     return r
 
 
-# Modos de malla de la interfaz -> parámetros del motor. El tope de elementos protege la memoria
-# en piezas grandes; en «Fina» se sube para que afinar sirva de algo.
-MODOS_MALLA = {"rapida": (2, 60_000), "auto": (3, 150_000), "fina": (5, 450_000)}
+def _estado_caso(nombre):
+    d = _dir_caso(nombre)
+    p = _leer_proyecto(d)
+    gui = {}
+    if os.path.exists(os.path.join(d, "gui.json")):
+        with open(os.path.join(d, "gui.json")) as f:
+            gui = json.load(f)
+    completo, errores = _validar(d, p)
+    return {"name": os.path.basename(d), "project": p, "gui": gui, "errors": errores,
+            **_resumen_archivos(d, p), "mesh": _estado_malla(d, completo), "job": _estado_trabajo(d, 0)}
 
 
-def _bloque_malla(m):
-    modo = m.get("modo", "auto")
-    orden = 1 if int(m.get("orden", 2)) == 1 else 2
-    if modo == "personalizada":
-        b = {"orden_elemento": orden, "nivel_malla": 3, "presupuesto_tets": int(m.get("tope", 150_000))}
-        if m.get("arista_mm"):
-            b["objetivo_malla_mm"] = max(0.2, float(m["arista_mm"]))
-    else:
-        nivel, tope = MODOS_MALLA.get(modo, MODOS_MALLA["auto"])
-        b = {"orden_elemento": orden, "nivel_malla": nivel, "presupuesto_tets": tope}
-    b["orientar_como_impresion"] = False
-    return b
+# ----------------------------------------------------------------------------- malla y trabajos
+def _config_motor(d, completo):
+    return ajustes.a_config_motor(completo, d, _salida(completo, d))
 
 
-def _escribir_config(nombre, estado):
-    """Traduce lo elegido en la interfaz a un config.json normal del motor."""
-    n = _nombre_valido(nombre)
-    base = f"CASOS/{n}"
-    anclajes, fuerzas = [], []
-    for c in estado.get("condiciones", []):
-        if not c.get("triangulos"):
-            continue
-        if c["tipo"] == "apoyo":
-            anclajes.append({"nombre": c["nombre"], "tipo": "region", "triangulos": c["triangulos"],
-                             "union": {"tipo": "ideal"}})
-        else:
-            fuerzas.append({"nombre": c["nombre"], "tipo": "region", "triangulos": c["triangulos"],
-                            "vector_N": c["vector_N"]})
-    r = estado.get("revision", {})
-    cfg = {
-        "archivos": {"input_gcode": f"{base}/pieza.gcode", "input_stl": f"{base}/pieza.stl",
-                     "output_report": f"{base}/reporte_resultados.json",
-                     "output_xdmf": f"{base}/resultados_mecanicos.xdmf", "output_pdf": f"{base}/informe.pdf"},
-        "fabricacion": {"densidad_g_cm3": 1.24, "precio_filamento_eur_kg": 20.0, "coste_maquina_eur_h": 0.5,
-                        "coste_fijo_eur": 0.0, "margen": 0.0},
-        "informe": {"empresa": "LAMINAX", "cliente": r.get("cliente", ""), "proyecto": n,
-                    "referencia": n, "revision": "A", "ingeniero": "", "logo_path": "",
-                    "fos_objetivo": float(r.get("fos_objetivo", 2.0))},
-        "malla": _bloque_malla(estado.get("malla", {})),
-        "condiciones_contorno": {"anclajes": anclajes, "fuerzas": fuerzas},
-        "carga_termica": {"activar": False, "delta_T_Celsius": -40.0},
-    }
-    d = _dir_caso(n)
-    with open(os.path.join(d, "config.json"), "w") as f:
-        json.dump(cfg, f, indent=2, ensure_ascii=False)
-    with open(os.path.join(d, "interfaz.json"), "w") as f:
-        json.dump(estado, f, ensure_ascii=False)
-
-
-def _lanzar(nombre, tipo, material=None, comprobar=False):
-    n = _nombre_valido(nombre)
-    with _cerrojo:
-        p = _trabajo["proceso"]
-        if p is not None and p.poll() is None:
-            que = "un mallado" if _trabajo["tipo"] == "malla" else "un análisis"
-            raise ValueError(f"Ya hay {que} en marcha ({_trabajo['caso']}).")
-        d = _dir_caso(n, crear=False)
-        if not os.path.exists(os.path.join(d, "config.json")):
-            raise ValueError("Falta la configuración del caso.")
-        cfg = f"CASOS/{n}/config.json"
-        if tipo == "malla":
-            cmd = ["prepara_pieza.py", "--config", cfg]
-            log = open(os.path.join(d, "malla.log"), "w")
-        else:
-            for f_ in ("reporte_resultados.json", "informe.pdf", "resultados_web.bin", "convergencia_malla.json"):
-                if os.path.exists(os.path.join(d, f_)):
-                    os.remove(os.path.join(d, f_))
-            cmd = ["analizar.py", "--config", cfg, "--mat", f"MATERIALES/{material}", "--reusar-malla"]
-            if comprobar:
-                cmd.append("--comprobar-malla")
-            log = open(os.path.join(d, "analisis.log"), "w")
-        _trabajo["proceso"] = subprocess.Popen([sys.executable, "-u"] + cmd, cwd=MOTOR, stdout=log,
-                                               stderr=subprocess.STDOUT, start_new_session=True)
-        _trabajo["caso"], _trabajo["tipo"] = n, tipo
-
-
-def _en_marcha(n, tipo):
-    p = _trabajo["proceso"]
-    return _trabajo["caso"] == n and _trabajo["tipo"] == tipo and p is not None and p.poll() is None
-
-
-def _config(n):
-    with open(os.path.join(_dir_caso(n, crear=False), "config.json")) as f:
-        return json.load(f)
-
-
-def _ruta_malla(n):
+def _ruta_malla(d, completo):
+    if completo is None:
+        return None
     from cache_caso import ruta
     try:
-        r = ruta(_config(n), "malla_web.bin")
+        r = ruta(_config_motor(d, completo), "malla_web.bin")
     except (OSError, ValueError, KeyError):
         return None
     return r if os.path.exists(r) else None
 
 
-def _estado_malla(nombre):
-    n = _nombre_valido(nombre)
-    d = _dir_caso(n, crear=False)
-    r = {"en_marcha": _en_marcha(n, "malla"), "lista": False, "meta": None, "error": None, "paso": ""}
-    ruta = _ruta_malla(n)
-    if ruta:
-        from exportar_web import leer_cabecera
-        r["lista"], r["meta"] = True, leer_cabecera(ruta)["meta"]
-    elif not r["en_marcha"] and os.path.exists(os.path.join(d, "malla.log")):
-        with open(os.path.join(d, "malla.log"), errors="ignore") as f:
-            texto = f.read()
-        if "Pieza preparada" not in texto and texto.strip():
-            lineas = [l for l in texto.splitlines() if l.strip() and not l.startswith("ld:")]
-            r["error"] = "\n".join(lineas[-10:])
-    if r["en_marcha"]:
-        with open(os.path.join(d, "malla.log"), errors="ignore") as f:
-            texto = f.read()
-        r["paso"] = "Mallando la pieza" if "Material:" not in texto else "Leyendo el material del G-code"
-    return r
+def _estado_malla(d, completo):
+    ruta = _ruta_malla(d, completo)
+    if not ruta:
+        return {"ready": False, "meta": None}
+    from exportar_web import leer_cabecera
+    return {"ready": True, "meta": leer_cabecera(ruta)["meta"]}
 
 
-def _progreso(nombre):
-    n = _nombre_valido(nombre)
-    d = _dir_caso(n, crear=False)
-    p = _trabajo["proceso"] if _trabajo["caso"] == n and _trabajo["tipo"] == "analisis" else None
-    en_marcha = _en_marcha(n, "analisis")
-    texto = ""
-    ruta = os.path.join(d, "analisis.log")
+def _lanzar(nombre, tipo):
+    d = _dir_caso(nombre)
+    completo, errores = _validar(d)
+    if completo is None:
+        raise ErrorUsuario("Fix the settings marked in red first.")
+    with _cerrojo:
+        p = _trabajo["proceso"]
+        if p is not None and p.poll() is None:
+            raise ErrorUsuario(f"A {'mesh' if _trabajo['tipo'] == 'mesh' else 'analysis'} is already running "
+                               f"({_trabajo['caso']}). Wait for it or cancel it.")
+        salida = _salida(completo, d)
+        if tipo == "run":
+            for f_ in ("reporte_resultados.json", "informe.pdf", "resultados_web.bin", "convergencia_malla.json"):
+                if os.path.exists(os.path.join(salida, f_)):
+                    os.remove(os.path.join(salida, f_))
+            with open(os.path.join(d, "last_run.json"), "w", encoding="utf-8") as f:
+                json.dump(completo, f)
+        log = open(os.path.join(d, "job.log"), "w", encoding="utf-8")
+        env = dict(os.environ, PYTHONUNBUFFERED="1")
+        env.pop("LAMINAX_DEBUG", None)       # nunca tracebacks en la interfaz
+        _trabajo["proceso"] = subprocess.Popen(
+            [sys.executable, "-u", os.path.join(MOTOR, "laminax.py"), tipo, os.path.join(d, PROYECTO)],
+            cwd=MOTOR, stdout=log, stderr=subprocess.STDOUT, start_new_session=True, env=env)
+        log.close()
+        _trabajo["caso"], _trabajo["tipo"] = os.path.basename(d), tipo
+
+
+PASOS = (("STEP 1/3", "Meshing the part and reading the material"), ("Reusing the mesh", "Reusing the mesh"),
+         ("STEP 2/3", "Solving"), ("MESH CHECK", "Repeating with a ×1.5 mesh"),
+         ("STEP 3/3", "Writing the report"), ("QUALITY CHECK", "Checking the result"))
+
+
+def _limpiar_log(texto):
+    """Sin tracebacks ni ruido del enlazador: el detalle de un error va a .trabajo/last_error.log."""
+    out, saltando = [], False
+    for l in texto.splitlines():
+        if l.startswith("Traceback (most recent call last)"):
+            saltando = True
+            continue
+        if saltando:
+            if l.startswith((" ", "\t")) or not l.strip():
+                continue
+            saltando = False
+            out.append(f"✗ Internal error: {l.strip()} (details in {rutas.REGISTRO_ERROR})")
+            continue
+        if l.startswith("ld: warning") or "duplicate LC_RPATH" in l:
+            continue
+        out.append(l)
+    return "\n".join(out)
+
+
+def _estado_trabajo(d, desde):
+    caso = os.path.basename(d)
+    p = _trabajo["proceso"] if _trabajo["caso"] == caso else None
+    en_marcha = p is not None and p.poll() is None
+    ruta = os.path.join(d, "job.log")
+    texto, fin = "", 0
     if os.path.exists(ruta):
-        with open(ruta, errors="ignore") as f:
-            texto = f.read()
-    paso = "Preparando"
-    for clave, etiqueta in (("PASO 1/3", "Mallando la pieza y leyendo el material"), ("PASO 2/3", "Resolviendo"),
-                            ("COMPROBANDO MALLA", "Repitiendo con una malla ×1,5"),
-                            ("PASO 3/3", "Generando el informe"), ("CONTROL DE CALIDAD", "Comprobando el resultado")):
-        if clave in texto:
+        with open(ruta, "rb") as f:
+            datos = f.read()
+        fin = len(datos)
+        corte = datos.rfind(b"\n") + 1 if en_marcha else fin     # solo líneas completas
+        fin = corte
+        texto = datos[min(desde, fin):fin].decode("utf-8", errors="replace")
+        completo = datos[:fin].decode("utf-8", errors="replace")
+    else:
+        completo = ""
+    paso = ""
+    for clave, etiqueta in PASOS:
+        if clave in completo:
             paso = etiqueta
-    r = {"en_marcha": en_marcha, "paso": paso, "resultado": None, "error": None}
-    rep = os.path.join(d, "reporte_resultados.json")
-    if not en_marcha:
-        if os.path.exists(rep):
-            with open(rep) as f:
-                rj = json.load(f)
-            x = rj["resultados"]
-            pngs = []
-            carpeta = os.path.join(d, "render")
-            for png, tit in (("render_setup.png", "Caso de carga"), ("render_vm_iso.png", "Tensión"),
-                             ("render_tw_iso.png", "Índice de fallo"), ("render_u_iso.png", "Desplazamiento")):
-                if os.path.exists(os.path.join(carpeta, png)):
-                    pngs.append({"titulo": tit, "url": f"/casos/{n}/render/{png}"})
-            r["resultado"] = _resumen_resultado(n, d, rj, pngs)
-        elif p is not None or texto:
-            lineas = [l for l in texto.splitlines() if l.strip() and not l.startswith("ld:")]
-            r["error"] = "\n".join(lineas[-12:]) or "El análisis terminó sin resultado."
-    return r
+    if _trabajo["tipo"] == "mesh" and p is not None:
+        paso = "Reading the material from the G-code" if "Material" in completo else "Meshing the part"
+    return {"running": en_marcha, "kind": _trabajo["tipo"] if p is not None else None,
+            "exit_code": None if p is None or en_marcha else p.returncode,
+            "step": paso, "log": _limpiar_log(texto), "offset": fin, "busy": _ocupado()}
 
 
+def _ocupado():
+    p = _trabajo["proceso"]
+    return _trabajo["caso"] if p is not None and p.poll() is None else None
+
+
+# ----------------------------------------------------------------------------- resultados
 def _veredicto(fos_p, fos_r, objetivo):
     """La misma regla que el informe PDF (informe.py)."""
     cumple = fos_p >= max(objetivo, 1.0)
     reservas = cumple and fos_r < max(objetivo, 1.0)
     if not cumple:
-        return "NO APTA", "mal"
+        return "FAILS", "mal"
     if reservas:
-        return "APTA CON RESERVAS", "aviso"
+        return "PASSES WITH RESERVATIONS", "aviso"
     if fos_p <= objetivo * 1.10:
-        return "APTA (AL LÍMITE)", "aviso"
-    return "APTA", "ok"
+        return "PASSES (MARGINAL)", "aviso"
+    return "PASSES", "ok"
 
 
-def _resumen_resultado(n, d, rj, pngs):
+def _resultado(nombre):
+    d = _dir_caso(nombre)
+    completo, _ = _validar(d)
+    p = completo or _leer_proyecto(d)
+    try:
+        salida = _salida(p, d) if completo else os.path.join(d, "results")
+    except (KeyError, TypeError):
+        salida = os.path.join(d, "results")
+    rep = os.path.join(salida, "reporte_resultados.json")
+    if not os.path.exists(rep) or _ocupado() == os.path.basename(d):
+        return None
+    with open(rep, encoding="utf-8") as f:
+        rj = json.load(f)
+    r = _resumen_resultado(os.path.basename(d), salida, rj)
+    anterior = os.path.join(d, "last_run.json")
+    if os.path.exists(anterior) and completo is not None:
+        with open(anterior, encoding="utf-8") as f:
+            r["stale"] = json.load(f) != json.loads(json.dumps(completo))
+    else:
+        r["stale"] = False
+    return r
+
+
+def _url(n, nombre_fichero):
+    return f"/api/file?name={n}&f={nombre_fichero}"
+
+
+def _resumen_resultado(n, salida, rj):
     from regiones import MarcoSTL
     x, m, cc = rj["resultados"], rj["modelo"], rj["caso_carga"]
-    cfg = _config(n)
+    with open(os.path.join(salida, "engine_config.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
     objetivo = float(cfg["informe"].get("fos_objetivo", 2.0))
     estado, clase = _veredicto(x["factor_seguridad_paredes_pieles"], x["factor_seguridad_relleno"], objetivo)
     crit = rj.get("analisis_punto_critico", {})
@@ -351,95 +439,125 @@ def _resumen_resultado(n, d, rj, pngs):
         punto = MarcoSTL.desde_dict(marco).puntos(np.array([[xyz["X"], xyz["Y"], xyz["Z"]]]))[0].round(2).tolist()
     h = crit.get("valores_hashin_en_este_punto", {})
     if x["factor_seguridad_relleno"] < x["factor_seguridad_paredes_pieles"]:
-        modo = "Daño en el relleno: rotura local de sus líneas"
+        modo = "Infill damage: its lines break locally"
     elif h.get("hashin_despegue_capas", 0) > h.get("hashin_rotura_hilo", 0):
-        modo = "Delaminación: despegue entre capas"
+        modo = "Delamination: layers separate"
     else:
-        modo = "Rotura del cordón de material"
+        modo = "Bead rupture: the deposited material breaks"
     carga = sum(float(np.linalg.norm(f.get("vector_N", [0, 0, 0]))) for f in cc.get("fuerzas", []))
     conv = None
-    ruta_conv = os.path.join(d, "convergencia_malla.json")
-    if os.path.exists(ruta_conv):
-        with open(ruta_conv) as f:
+    if os.path.exists(os.path.join(salida, "convergencia_malla.json")):
+        with open(os.path.join(salida, "convergencia_malla.json")) as f:
             conv = json.load(f)
-    eq = rj.get("verificacion_equilibrio", {})
-    sol = rj["solver"]
-    al = m.get("alineacion_stl_gcode", {})
-    web = os.path.join(d, "resultados_web.bin")
+    eq, sol, al = rj.get("verificacion_equilibrio", {}), rj["solver"], m.get("alineacion_stl_gcode", {})
+    existe = lambda f_: os.path.exists(os.path.join(salida, f_))
+    pngs = [{"title": t, "url": _url(n, f"render/{f_}")} for f_, t in
+            (("render_setup.png", "Load case"), ("render_vm_iso.png", "Stress"),
+             ("render_tw_iso.png", "Failure index"), ("render_u_iso.png", "Displacement")) if existe(f"render/{f_}")]
     return {
-        "veredicto": estado, "clase": clase, "fos_objetivo": objetivo,
-        "fos": x["factor_seguridad_minimo"], "saturado": x["factor_seguridad_saturado"],
-        "fos_paredes": x["factor_seguridad_paredes_pieles"], "fos_relleno": x["factor_seguridad_relleno"],
-        "fos_apoyos": x["factor_seguridad_zona_apoyos"], "fos_pico": x.get("factor_seguridad_pico_local"),
-        "radio_critico_mm": x.get("radio_critico_mm"), "flecha_mm": x["desplazamiento_total_max_mm"],
-        "rotura_N": x["carga_rotura_estimada_N"], "vm_max": x["tension_von_mises_max_MPa"],
-        "vm_p99": x.get("tension_von_mises_estructural_p99_MPa"), "carga_N": round(carga, 1),
-        "rigidez_N_mm": round(carga / x["desplazamiento_total_max_mm"], 1) if x["desplazamiento_total_max_mm"] > 0 else None,
-        "modo_fallo": modo, "punto_critico": punto, "alertas": rj["alertas"], "imagenes": pngs,
-        "patron": sol["patron_infill"], "patron_fuente": sol.get("patron_fuente"), "angulo_relleno": sol.get("angulo_relleno_deg"),
-        "tets": m["n_elementos"], "tipo_elemento": m.get("tipo_elemento"), "h_mm": m.get("tamano_elemento_mm"),
-        "calidad_malla": m.get("calidad_malla"), "alineacion_mm": al.get("error_medio_mm"), "alineacion_deg": al.get("rotacion_deg"),
-        "equilibrio": eq, "solver": {"metodo": sol.get("metodo"), "iteraciones": sol.get("iteraciones_cg"), "convergido": sol.get("convergido")},
-        "anclajes": [a["nombre"] for a in cc.get("anclajes", [])],
-        "fuerzas": [{"nombre": f_["nombre"], "vector_N": f_.get("vector_N")} for f_ in cc.get("fuerzas", [])],
-        "convergencia": conv, "version": rj["motor"]["version"],
-        "pdf": f"/casos/{n}/informe.pdf" if os.path.exists(os.path.join(d, "informe.pdf")) else None,
-        "web": f"/casos/{n}/resultados_web.bin" if os.path.exists(web) else None,
-        "vtu": f"/casos/{n}/resultados.vtu" if os.path.exists(os.path.join(d, "resultados.vtu")) else None,
-        "csv": f"/api/csv?nombre={n}",
+        "verdict": estado, "class": clase, "target": objetivo,
+        "fos": x["factor_seguridad_minimo"], "saturated": x["factor_seguridad_saturado"],
+        "fos_walls": x["factor_seguridad_paredes_pieles"], "fos_infill": x["factor_seguridad_relleno"],
+        "fos_supports": x["factor_seguridad_zona_apoyos"], "fos_peak": x.get("factor_seguridad_pico_local"),
+        "critical_radius_mm": x.get("radio_critico_mm"), "deflection_mm": x["desplazamiento_total_max_mm"],
+        "failure_load_N": x["carga_rotura_estimada_N"], "vm_max": x["tension_von_mises_max_MPa"],
+        "vm_p99": x.get("tension_von_mises_estructural_p99_MPa"), "load_N": round(carga, 1),
+        "stiffness_N_mm": round(carga / x["desplazamiento_total_max_mm"], 1) if x["desplazamiento_total_max_mm"] > 0 else None,
+        "failure_mode": modo, "critical_point": punto, "alerts": rj["alertas"], "images": pngs,
+        "pattern": sol["patron_infill"], "pattern_source": sol.get("patron_fuente"), "infill_angle": sol.get("angulo_relleno_deg"),
+        "elements": m["n_elementos"], "element_type": m.get("tipo_elemento"), "h_mm": m.get("tamano_elemento_mm"),
+        "mesh_quality": m.get("calidad_malla"), "alignment_mm": al.get("error_medio_mm"), "alignment_deg": al.get("rotacion_deg"),
+        "reaction_N": eq.get("reaccion_total_N"), "equilibrium_ok": eq.get("equilibrio_ok"),
+        "solver": {"method": sol.get("metodo"), "iterations": sol.get("iteraciones_cg"), "converged": sol.get("convergido")},
+        "convergence": conv, "version": rj["motor"]["version"],
+        "pdf": _url(n, "informe.pdf") if existe("informe.pdf") else None,
+        "web": _url(n, "resultados_web.bin") if existe("resultados_web.bin") else None,
+        "vtu": _url(n, "resultados.vtu") if existe("resultados.vtu") else None,
+        "csv": f"/api/csv?name={n}",
     }
 
 
 def _csv(nombre):
-    n = _nombre_valido(nombre)
-    d = _dir_caso(n, crear=False)
-    with open(os.path.join(d, "reporte_resultados.json")) as f:
-        r = _resumen_resultado(n, d, json.load(f), [])
-    filas = [("caso", n), ("veredicto", r["veredicto"]), ("fos_objetivo", r["fos_objetivo"]),
-             ("fos_paredes_pieles", r["fos_paredes"]), ("fos_relleno", r["fos_relleno"]),
-             ("fos_pico_local", r["fos_pico"]), ("fos_junto_apoyos", r["fos_apoyos"]),
-             ("flecha_max_mm", r["flecha_mm"]), ("carga_aplicada_N", r["carga_N"]),
-             ("primer_fallo_local_N", r["rotura_N"]), ("rigidez_aparente_N_mm", r["rigidez_N_mm"]),
-             ("von_mises_max_MPa", r["vm_max"]), ("modo_de_fallo", r["modo_fallo"]),
-             ("punto_critico_mm", " ".join(map(str, r["punto_critico"] or []))),
-             ("patron_relleno", r["patron"]), ("elementos", r["tets"]), ("tamano_elemento_mm", r["h_mm"]),
-             ("reaccion_N", r["equilibrio"].get("reaccion_total_N")), ("version_motor", r["version"])]
-    if r["convergencia"] and r["convergencia"].get("ok"):
-        filas += [("variacion_malla_despl_pct", r["convergencia"]["variacion_despl_pct"]),
-                  ("variacion_malla_fos_pct", r["convergencia"]["variacion_fos_pct"])]
+    r = _resultado(nombre)
+    if r is None:
+        raise ErrorUsuario("This case has no results yet.")
+    filas = [("case", _nombre_valido(nombre)), ("verdict", r["verdict"]), ("target_safety_factor", r["target"]),
+             ("fos_walls_skins", r["fos_walls"]), ("fos_infill", r["fos_infill"]),
+             ("fos_local_peak", r["fos_peak"]), ("fos_near_supports", r["fos_supports"]),
+             ("max_deflection_mm", r["deflection_mm"]), ("applied_load_N", r["load_N"]),
+             ("first_local_failure_N", r["failure_load_N"]), ("apparent_stiffness_N_mm", r["stiffness_N_mm"]),
+             ("von_mises_max_MPa", r["vm_max"]), ("failure_mode", r["failure_mode"]),
+             ("critical_point_mm", " ".join(map(str, r["critical_point"] or []))),
+             ("infill_pattern", r["pattern"]), ("elements", r["elements"]), ("element_size_mm", r["h_mm"]),
+             ("support_reaction_N", r["reaction_N"]), ("engine_version", r["version"])]
+    if r["convergence"] and r["convergence"].get("ok"):
+        filas += [("mesh_x1.5_deflection_change_pct", r["convergence"]["variacion_despl_pct"]),
+                  ("mesh_x1.5_fos_change_pct", r["convergence"]["variacion_fos_pct"])]
     esc = lambda v: '"' + str(v).replace('"', '""') + '"' if any(c in str(v) for c in ',"\n') else str(v)
-    return ("magnitud,valor\n" + "".join(f"{k},{esc(v)}\n" for k, v in filas)).encode()
+    return ("quantity,value\n" + "".join(f"{k},{esc(v)}\n" for k, v in filas)).encode()
 
 
+# ----------------------------------------------------------------------------- esquema de ajustes
+def _esquema():
+    mats = []
+    for m in ajustes.materiales_disponibles():
+        try:
+            with open(os.path.join(MOTOR, "MATERIALES", m + ".json"), encoding="utf-8") as f:
+                mats.append({"id": m, "name": json.load(f).get("nombre", m)})
+        except (OSError, ValueError):
+            mats.append({"id": m, "name": m})
+    return {
+        "sections": list(ajustes.SECCIONES),
+        "settings": [{"section": a.seccion, "key": a.clave, "path": a.ruta, "type": a.tipo, "unit": a.unidad,
+                      "default": a.defecto, "options": list(a.opciones), "min": a.minimo, "max": a.maximo,
+                      "level": a.nivel, "help": a.ayuda, "required": a.obligatorio, "nullable": a.nulo}
+                     for a in ajustes.AJUSTES],
+        "joints": {k: list(v) for k, v in ajustes.CAMPOS_UNION.items()},
+        "faces": list(ajustes.CARAS), "normals": list(ajustes.NORMALES),
+        "materials": mats, "ram_total": comprobaciones.ram_total(),
+        "mesh_levels": {k: v[1] for k, v in ajustes.NIVELES_MALLA.items()},
+    }
+
+
+def _registrar(e):
+    try:
+        with open(rutas.REGISTRO_ERROR, "w", encoding="utf-8") as f:
+            f.write("interfaz/servidor.py\n\n" + "".join(traceback.format_exception(type(e), e, e.__traceback__)))
+    except OSError:
+        pass
+
+
+# ----------------------------------------------------------------------------- HTTP
 class Manejador(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def _json(self, datos, codigo=200):
-        cuerpo = json.dumps(datos, ensure_ascii=False).encode()
+    def _enviar(self, cuerpo, tipo, codigo=200, extra=()):
         self.send_response(codigo)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(cuerpo)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        for k, v in extra:
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(cuerpo)
+
+    def _json(self, datos, codigo=200):
+        self._enviar(json.dumps(_json_seguro(datos), ensure_ascii=False).encode(), "application/json; charset=utf-8", codigo)
 
     def _fichero(self, ruta, raiz):
         real = os.path.realpath(ruta)
         if not real.startswith(os.path.realpath(raiz) + os.sep) or not os.path.isfile(real):
-            self.send_error(404)
-            return
+            return self._json({"error": "File not found."}, 404)
         with open(real, "rb") as f:
-            cuerpo = f.read()
-        self.send_response(200)
-        self.send_header("Content-Type", TIPOS.get(os.path.splitext(real)[1], "application/octet-stream"))
-        self.send_header("Content-Length", str(len(cuerpo)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(cuerpo)
+            self._enviar(f.read(), TIPOS.get(os.path.splitext(real)[1].lower(), "application/octet-stream"))
 
     def _cuerpo(self):
-        return self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        n = int(self.headers.get("Content-Length", 0))
+        if n > MAX_SUBIDA:
+            raise ErrorUsuario(f"The file is larger than {MAX_SUBIDA // 1024 ** 2} MB.")
+        return self.rfile.read(n)
 
     def _permitido(self, escritura):
         if self.headers.get("Host", "") not in HOSTS_LOCALES:
@@ -449,105 +567,153 @@ class Manejador(BaseHTTPRequestHandler):
             return False
         return not escritura or self.headers.get(CABECERA) == "1"
 
-    def do_GET(self):
-        if not self._permitido(escritura=False):
-            return self.send_error(403)
+    def _atender(self, metodo):
+        if not self._permitido(escritura=metodo == "POST"):
+            return self._json({"error": "Forbidden."}, 403)
         u = urlparse(self.path)
-        q = parse_qs(u.query)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
-            if u.path == "/":
-                return self._fichero(os.path.join(ESTATICO, "index.html"), ESTATICO)
-            if u.path.startswith("/static/"):
-                return self._fichero(os.path.join(ESTATICO, unquote(u.path[8:])), ESTATICO)
-            if u.path.startswith("/casos/"):
-                return self._fichero(os.path.join(CASOS, unquote(u.path[7:])), CASOS)
-            if u.path == "/api/casos":
-                os.makedirs(CASOS, exist_ok=True)
-                return self._json(sorted(n for n in os.listdir(CASOS) if os.path.isdir(os.path.join(CASOS, n))))
-            if u.path == "/api/caso":
-                return self._json(_estado_caso(q["nombre"][0]))
-            if u.path == "/api/materiales":
-                # Solo materiales de trabajo: ni el heredado ni el de la comparativa
-                omitir = {"pla_generico.json", "pla_filasim_iso.json", "celdas_relleno.json"}
-                return self._json(sorted(f for f in os.listdir(os.path.join(MOTOR, "MATERIALES"))
-                                         if f.endswith(".json") and f not in omitir))
-            if u.path == "/api/progreso":
-                return self._json(_progreso(q["nombre"][0]))
-            if u.path == "/api/malla":
-                return self._json(_estado_malla(q["nombre"][0]))
-            if u.path == "/api/malla_bin":
-                ruta = _ruta_malla(_nombre_valido(q["nombre"][0]))
-                if not ruta:
-                    return self.send_error(404)
-                return self._fichero(ruta, rutas.CASOS)
-            if u.path == "/api/csv":
-                cuerpo = _csv(q["nombre"][0])
-                self.send_response(200)
-                self.send_header("Content-Type", "text/csv; charset=utf-8")
-                self.send_header("Content-Disposition", f'attachment; filename="{_nombre_valido(q["nombre"][0])}.csv"')
-                self.send_header("Content-Length", str(len(cuerpo)))
-                self.end_headers()
-                return self.wfile.write(cuerpo)
-            self.send_error(404)
-        except (ValueError, OSError, KeyError) as e:
+            return (self._get if metodo == "GET" else self._post)(u.path, q)
+        except (ErrorUsuario, ajustes.ErrorProyecto) as e:
             self._json({"error": str(e)}, 400)
+        except (KeyError, json.JSONDecodeError) as e:
+            self._json({"error": f"Bad request ({type(e).__name__}: {e})."}, 400)
+        except Exception as e:     # nunca un traceback en el navegador
+            _registrar(e)
+            self._json({"error": f"Internal error: {type(e).__name__}: {e}. Details saved to {rutas.REGISTRO_ERROR}."}, 500)
+
+    def do_GET(self):
+        self._atender("GET")
 
     def do_POST(self):
-        if not self._permitido(escritura=True):
-            return self.send_error(403)
-        u = urlparse(self.path)
-        q = parse_qs(u.query)
-        try:
-            if u.path == "/api/subir":
-                tipo = q["tipo"][0]
-                if tipo not in ("stl", "gcode"):
-                    raise ValueError("Tipo de archivo desconocido.")
-                d = _dir_caso(q["nombre"][0])
-                destino = os.path.join(d, f"pieza.{tipo}")
-                previo = destino + ".previo"
-                if os.path.exists(destino):
-                    shutil.copy2(destino, previo)
-                with open(destino, "wb") as f:
-                    f.write(self._cuerpo())
-                try:
-                    if tipo == "stl":
-                        _stl_a_binario(destino)
-                        _leer_stl(destino)
-                    else:
-                        _leer_gcode(destino)
-                except Exception as e:
-                    # Un archivo malo no debe pisar el bueno que ya había
-                    if os.path.exists(previo):
-                        os.replace(previo, destino)
-                    else:
-                        os.remove(destino)
-                    raise ValueError(str(e))
+        self._atender("POST")
+
+    def _get(self, ruta, q):
+        if ruta == "/":
+            return self._fichero(os.path.join(ESTATICO, "index.html"), ESTATICO)
+        if ruta.startswith("/static/"):
+            return self._fichero(os.path.join(ESTATICO, unquote(ruta[8:])), ESTATICO)
+        if ruta == "/api/schema":
+            return self._json(_esquema())
+        if ruta == "/api/cases":
+            os.makedirs(CASOS, exist_ok=True)
+            return self._json(sorted(n for n in os.listdir(CASOS)
+                                     if os.path.isfile(os.path.join(CASOS, n, PROYECTO))))
+        if ruta == "/api/case":
+            return self._json(_estado_caso(q["name"]))
+        if ruta == "/api/check":
+            return self._json(_comprobar(_dir_caso(q["name"])))
+        if ruta == "/api/job":
+            d = _dir_caso(q["name"])
+            r = _estado_trabajo(d, int(q.get("from", 0)))
+            if not r["running"]:
+                completo, _ = _validar(d)
+                r["mesh"] = _estado_malla(d, completo)
+            return self._json(r)
+        if ruta == "/api/result":
+            return self._json({"result": _resultado(q["name"])})
+        if ruta == "/api/part.stl":
+            d = _dir_caso(q["name"])
+            return self._fichero(ajustes.resolver(_leer_proyecto(d)["geometry"]["stl"], d), d)
+        if ruta == "/api/mesh.bin":
+            d = _dir_caso(q["name"])
+            completo, _ = _validar(d)
+            r = _ruta_malla(d, completo)
+            if not r:
+                return self._json({"error": "There is no mesh for the current settings."}, 404)
+            return self._fichero(r, rutas.CASOS)
+        if ruta == "/api/file":
+            d = _dir_caso(q["name"])
+            completo, _ = _validar(d)
+            salida = _salida(completo, d) if completo else os.path.join(d, "results")
+            return self._fichero(os.path.join(salida, q["f"]), salida)
+        if ruta == "/api/csv":
+            cuerpo = _csv(q["name"])
+            return self._enviar(cuerpo, "text/csv; charset=utf-8",
+                                extra=[("Content-Disposition", f'attachment; filename="{_nombre_valido(q["name"])}.csv"')])
+        self._json({"error": "Not found."}, 404)
+
+    def _post(self, ruta, q):
+        if ruta == "/api/new":
+            n = _nombre_valido(q["name"])
+            d = os.path.join(CASOS, n)
+            if os.path.exists(os.path.join(d, PROYECTO)):
+                raise ErrorUsuario(f"A case called '{n}' already exists.")
+            os.makedirs(d, exist_ok=True)
+            _escribir_proyecto(d, _plantilla(n))
+            return self._json(_estado_caso(n))
+        if ruta == "/api/upload":
+            tipo = q["kind"]
+            if tipo not in ARCHIVO:
+                raise ErrorUsuario("Unknown file kind.")
+            d = _dir_caso(q["name"])
+            destino = os.path.join(d, ARCHIVO[tipo])
+            previo = destino + ".previous"
+            if os.path.exists(destino):
+                shutil.copy2(destino, previo)
+            with open(destino, "wb") as f:
+                f.write(self._cuerpo())
+            try:
+                if tipo == "stl":
+                    _stl_a_binario(destino)
+                    _leer_stl(destino)
+                else:
+                    _leer_gcode(destino)
+            except Exception as e:
+                # Un archivo malo no debe pisar el bueno que ya había
                 if os.path.exists(previo):
-                    os.remove(previo)
-                return self._json(_estado_caso(q["nombre"][0]))
-            if u.path == "/api/guardar":
-                d = json.loads(self._cuerpo())
-                _escribir_config(q["nombre"][0], d)
-                return self._json({"ok": True})
-            if u.path == "/api/analizar":
-                d = json.loads(self._cuerpo())
-                _lanzar(q["nombre"][0], "analisis", os.path.basename(d.get("material", "pla.json")),
-                        bool(d.get("comprobar_malla")))
-                return self._json({"ok": True})
-            if u.path == "/api/mallar":
-                _lanzar(q["nombre"][0], "malla")
-                return self._json({"ok": True})
-            if u.path == "/api/cancelar":
-                p = _trabajo["proceso"]
-                if p is not None and p.poll() is None:
-                    os.killpg(p.pid, signal.SIGTERM)
-                return self._json({"ok": True})
-            self.send_error(404)
-        except (ValueError, OSError, KeyError, json.JSONDecodeError) as e:
-            self._json({"error": str(e)}, 400)
+                    os.replace(previo, destino)
+                else:
+                    os.remove(destino)
+                if isinstance(e, ErrorUsuario):
+                    raise
+                raise ErrorUsuario(f"The file could not be read: {e}")
+            if os.path.exists(previo):
+                os.remove(previo)
+            p = _leer_proyecto(d)
+            sec = "geometry" if tipo == "stl" else "print"
+            p.setdefault(sec, {})[tipo] = ARCHIVO[tipo]
+            if tipo == "stl":    # los índices de las caras ya no corresponden a la pieza nueva
+                for k in ("supports", "loads"):
+                    for c in p.get("boundary_conditions", {}).get(k, []):
+                        if isinstance(c.get("region"), dict) and c["region"].get("type") == "faces":
+                            c["region"]["triangles"] = []
+            _escribir_proyecto(d, p)
+            return self._json(_estado_caso(q["name"]))
+        if ruta == "/api/save":
+            d = _dir_caso(q["name"])
+            datos = json.loads(self._cuerpo() or b"{}")
+            p, gui = datos.get("project"), datos.get("gui")
+            if p is not None:
+                if not isinstance(p, dict):
+                    raise ErrorUsuario("The project must be a JSON object.")
+                p["name"] = os.path.basename(d)
+                _escribir_proyecto(d, p)
+            if isinstance(gui, dict):
+                with open(os.path.join(d, "gui.json"), "w") as f:
+                    json.dump(gui, f)
+            completo, errores = _validar(d)
+            return self._json({"valid": completo is not None, "errors": errores, "mesh": _estado_malla(d, completo)})
+        if ruta in ("/api/mesh", "/api/run"):
+            _lanzar(q["name"], ruta[5:])
+            return self._json({"ok": True})
+        if ruta == "/api/cancel":
+            p = _trabajo["proceso"]
+            if p is not None and p.poll() is None:
+                os.killpg(p.pid, signal.SIGTERM)
+            return self._json({"ok": True})
+        self._json({"error": "Not found."}, 404)
+
+
+def servidor(puerto=PUERTO):
+    os.makedirs(CASOS, exist_ok=True)
+    return ThreadingHTTPServer(("127.0.0.1", puerto), Manejador)
 
 
 if __name__ == "__main__":
-    os.makedirs(CASOS, exist_ok=True)
-    print(f"LAMINAX: abre http://127.0.0.1:{PUERTO} en el navegador (Ctrl+C para cerrar)", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", PUERTO), Manejador).serve_forever()
+    s = servidor()
+    print(f"LAMINAX: open http://127.0.0.1:{PUERTO} in your browser (Ctrl+C to stop)", flush=True)
+    try:
+        s.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")

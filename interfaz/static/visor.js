@@ -15,6 +15,22 @@ const CATEGORIAS = ["#888780", "#378add", "#ef9f27", "#d3d1c7", "#d4537e", "#1d9
 const CARAS_TET = [[1, 2, 3], [0, 3, 2], [0, 1, 3], [0, 2, 1]];
 const ARISTAS_TET = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
 
+// Nombres visibles por id: los ficheros viejos de la caché los traen en castellano.
+const NOMBRES = {
+  fos: ["FoS (worst)", "Failure"], fos_paredes: ["FoS walls and skins", "Failure"], fos_relleno: ["FoS infill", "Failure"],
+  tsai_wu: ["Tsai-Wu index", "Failure"], u: ["Displacement", "Displacement"], vm: ["Von Mises in the material", "Stress"],
+  s1: ["Max principal σ1", "Element mean stress"], s3: ["Min principal σ3", "Element mean stress"],
+  sxx: ["σxx", "Element mean stress"], syy: ["σyy", "Element mean stress"], szz: ["σzz", "Element mean stress"],
+  sxy: ["τxy", "Element mean stress"], sxz: ["τxz", "Element mean stress"], syz: ["τyz", "Element mean stress"],
+  fase: ["Dominant phase", "Material read"], vf_pared: ["Wall fraction", "Material read"], vf_piel: ["Skin fraction", "Material read"],
+  vf_relleno: ["Infill fraction", "Material read"], material_total: ["Deposited material", "Material read"],
+  theta: ["Bead direction", "Material read"], calidad: ["Element quality", "Mesh"],
+};
+function traducir(c) {
+  const t = NOMBRES[c.id];
+  if (t) [c.nombre, c.grupo] = t;
+  if (c.id === "fase") c.categorias = ["Wall", "Skin", "Infill", "Void"];
+}
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function paleta(nombre, t) {
   const p = PALETAS[nombre] || PALETAS.laminax, x = Math.min(Math.max(t, 0), 1) * (p.length - 1);
@@ -73,11 +89,12 @@ export class Visor {
   async cargar(url) {
     const buf = await (await fetch(url, { cache: "no-store" })).arrayBuffer();
     const dv = new DataView(buf);
-    if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== "LMXW") throw new Error("Archivo de resultados no válido.");
+    if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== "LMXW") throw new Error("Not a LAMINAX viewer file.");
     const n = dv.getUint32(4, true);
     const cab = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n)));
     const b = {};
     for (const x of cab.bloques) b[x.nombre] = x.tipo === "f32" ? new Float32Array(buf, x.offset, x.n) : new Uint32Array(buf, x.offset, x.n);
+    for (const c of cab.campos) traducir(c);   // ficheros de antes de traducir la interfaz
     this.cab = cab;
     this.P = b.puntos; this.T = b.tets; this.caraTet = b.cara_tet; this.datos = {};
     for (const c of cab.campos) this.datos[c.id] = b[`campo:${c.id}`];
@@ -164,12 +181,12 @@ export class Visor {
   leyenda() {
     if (!this.cab) return null;
     const o = this.opc, c = this.info(o.campo), modo = this.modoEscala(), [a, b] = this.rango();
-    const nombre = c.comp === 3 ? `${c.nombre} ${o.comp === "mag" ? "(magnitud)" : "XYZ"[o.comp]}` : c.nombre;
+    const nombre = c.comp === 3 ? `${c.nombre} ${o.comp === "mag" ? "(magnitude)" : "XYZ"[o.comp]}` : c.nombre;
     const titulo = c.unidad ? `${nombre} (${c.unidad})` : nombre;
     if (modo === "categorias") return { titulo, items: c.categorias.map((t, i) => [CATEGORIAS[i], t]) };
     if (modo === "objetivo") {
-      const f = (x) => x.toLocaleString("es-ES", { maximumFractionDigits: 2 });
-      return { titulo, items: [[BANDAS_OBJ.mal, "< 1: rompe"], [BANDAS_OBJ.aviso, `1 – ${f(o.objetivo)}: bajo el objetivo`], [BANDAS_OBJ.ok, `≥ ${f(o.objetivo)}: cumple`]] };
+      const f = (x) => x.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      return { titulo, items: [[BANDAS_OBJ.mal, "< 1: breaks"], [BANDAS_OBJ.aviso, `1 – ${f(o.objetivo)}: below target`], [BANDAS_OBJ.ok, `≥ ${f(o.objetivo)}: meets target`]] };
     }
     const log = o.log && a > 0;
     const stops = [];

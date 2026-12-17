@@ -27,7 +27,7 @@ import json
 import os
 import sys
 
-OK, AVISO, FALLA = "✅ PASA ", "⚠️  AVISO", "❌ FALLA"
+OK, AVISO, FALLA = "✓ PASS", "⚠ WARN", "✗ FAIL"
 
 
 class Resultado:
@@ -60,7 +60,7 @@ def main():
 
     reporte = _cargar(report_path)
     if reporte is None:
-        print(f"❌ No existe '{report_path}'. Corre prepara_pieza.py + resuelve.py primero.")
+        print(f"✗ '{report_path}' does not exist. Run prepara_pieza.py + resuelve.py first.")
         sys.exit(1)
 
     # GUARDIA DE IDENTIDAD: varios config*.json comparten la misma ruta de salida
@@ -70,14 +70,13 @@ def main():
     # caso equivocado sin saberlo. Cortar aquí con un mensaje claro.
     pieza_reporte = reporte.get("pieza")
     if pieza_reporte and pieza_reporte != stl_nombre:
-        print(f"❌ '{report_path}' es del caso '{pieza_reporte}', NO de '{stl_nombre}' "
-              f"(el de este config). Re-corre prepara_pieza.py + resuelve.py para "
-              f"--config {args.config} antes de comprobar/entregar.")
+        print(f"✗ '{report_path}' belongs to the case '{pieza_reporte}', NOT to '{stl_nombre}' "
+              f"(this config's). Run prepara_pieza.py + resuelve.py for "
+              f"--config {args.config} again.")
         sys.exit(1)
     if not pieza_reporte:
-        print(f"⚠️  El reporte no indica de qué pieza es (caché de una versión antigua); "
-              f"no puedo verificar que corresponda a '{stl_nombre}'. Re-corre resuelve.py "
-              f"para registrar la identidad del caso.")
+        print(f"⚠ The report does not say which part it is for (cache from an older version); "
+              f"cannot check it matches '{stl_nombre}'. Run resuelve.py again.")
 
     R = Resultado()
     modelo = reporte.get("modelo", {})
@@ -90,51 +89,50 @@ def main():
     align = modelo.get("alineacion_stl_gcode", {})
     err = align.get("error_medio_mm", None)
     if err is None:
-        R.add(AVISO, "Alineación: sin datos (caché de una versión antigua; re-corre prepara_pieza.py).")
+        R.add(AVISO, "Alignment: no data (cache from an older version; run prepara_pieza.py again).")
     elif err > 2.0:
-        R.add(FALLA, f"Alineación STL<->G-code floja ({err:.2f} mm > 2 mm): ¿es la misma pieza? "
-                      f"¿escalado o espejo? El material puede estar mal mapeado sobre la geometría.")
+        R.add(FALLA, f"Poor STL<->G-code alignment ({err:.2f} mm > 2 mm): is it the same part? "
+                      f"Scaled or mirrored? The material may be mapped wrongly onto the geometry.")
     elif err > 1.0:
-        R.add(AVISO, f"Alineación STL<->G-code aceptable pero no perfecta ({err:.2f} mm). Revisa "
-                      f"el render del caso de carga antes de entregar.")
+        R.add(AVISO, f"STL<->G-code alignment acceptable but not perfect ({err:.2f} mm). Check "
+                      f"the load case view.")
     else:
-        R.add(OK, f"Alineación STL<->G-code buena ({err:.2f} mm).")
+        R.add(OK, f"Good STL<->G-code alignment ({err:.2f} mm).")
 
     # 2. Ambigüedad de orientación ------------------------------------------------
     if align.get("ambiguedad_simetria"):
-        R.add(AVISO, "Orientación AMBIGUA (pieza casi simétrica): varias orientaciones encajan la "
-                      "forma igual de bien. VERIFICA en el render que el material (infill/paredes) "
-                      "está orientado como en la realidad; si no, fija malla.rotacion_z_deg.")
+        R.add(AVISO, "AMBIGUOUS orientation (almost symmetric part): several orientations fit the "
+                      "shape equally well. CHECK that the material (infill/walls) is oriented as in "
+                      "reality; if not, set geometry.rotation_z_deg.")
     else:
-        R.add(OK, "Orientación de alineación sin ambigüedad.")
+        R.add(OK, "Alignment orientation is unambiguous.")
 
     # 3. Calidad de malla ----------------------------------------------------------
     cal = modelo.get("calidad_malla", {})
     jmin, pct_mala = cal.get("jacobiano_escalado_min"), cal.get("pct_tets_pobres")
     if jmin is None:
-        R.add(AVISO, "Calidad de malla: sin datos (caché de una versión antigua; re-corre "
-                      "prepara_pieza.py para registrarla).")
+        R.add(AVISO, "Mesh quality: no data (cache from an older version; run prepara_pieza.py again).")
     elif jmin < 0:
-        R.add(FALLA, f"Calidad de malla: hay tetraedros INVERTIDOS (jacobiano mín {jmin:.2f} < 0). "
-                      f"La geometría/material en esa zona no es de fiar.")
+        R.add(FALLA, f"Mesh quality: there are INVERTED tetrahedra (min Jacobian {jmin:.2f} < 0). "
+                      f"Geometry and material in that zone are not reliable.")
     elif pct_mala is not None and pct_mala > 2.0:
-        R.add(FALLA, f"Calidad de malla floja: {pct_mala:.1f}% de tets pobres (>2%). Revisa el STL "
-                      f"(zonas finas/afiladas) o ajusta objetivo_malla_mm.")
+        R.add(FALLA, f"Poor mesh quality: {pct_mala:.1f}% poor tetrahedra (>2%). Check the STL "
+                      f"(thin or sharp zones) or adjust mesh.surface_edge_mm.")
     elif pct_mala is not None and pct_mala > 0.0:
-        R.add(AVISO, f"Calidad de malla: {pct_mala:.1f}% de tets pobres (admisible, pero vigila si "
-                      f"coinciden con el punto crítico).")
+        R.add(AVISO, f"Mesh quality: {pct_mala:.1f}% poor tetrahedra (acceptable, but check whether "
+                      f"they sit at the critical point).")
     else:
-        R.add(OK, f"Calidad de malla buena (jacobiano mín {jmin:.2f}, sin tets pobres).")
+        R.add(OK, f"Good mesh quality (min Jacobian {jmin:.2f}, no poor tetrahedra).")
 
     # 4. Equilibrio (3ª ley de Newton) --------------------------------------------
     err_eq = eq.get("error_relativo_pct")
     if err_eq is None:
-        R.add(AVISO, "Equilibrio: sin datos en el reporte.")
+        R.add(AVISO, "Equilibrium: no data in the report.")
     elif err_eq > 1.0 or not eq.get("equilibrio_ok", True):
-        R.add(FALLA, f"Equilibrio NO se cumple (reacción difiere {err_eq:.2f}% de la carga aplicada, "
-                      f">1%). Indica un problema numérico o de condiciones de contorno: no entregar.")
+        R.add(FALLA, f"Equilibrium NOT met (reaction differs {err_eq:.2f}% from the applied load, "
+                      f">1%). A numerical or boundary-condition problem: do not rely on the result.")
     else:
-        R.add(OK, f"Equilibrio correcto (reacción = carga aplicada, error {err_eq:.2f}%).")
+        R.add(OK, f"Equilibrium correct (reaction = applied load, error {err_eq:.2f}%).")
 
     # 5. Resultados finitos ---------------------------------------------------------
     import math
@@ -142,24 +140,24 @@ def main():
                   "tension_von_mises_max_MPa", "indice_tsai_wu_maximo"]
     no_finitos = [k for k in claves_num if k in res and not math.isfinite(res[k])]
     if no_finitos:
-        R.add(FALLA, f"Resultados con NaN/inf: {', '.join(no_finitos)}. El cálculo no es válido.")
+        R.add(FALLA, f"Results with NaN/inf: {', '.join(no_finitos)}. The analysis is not valid.")
     else:
-        R.add(OK, "Resultados (desplazamiento, FoS, tensión) son finitos y con sentido.")
+        R.add(OK, "Results (displacement, FoS, stress) are finite and sensible.")
 
     # 6. Método del solver -----------------------------------------------------------
     metodo = solver.get("metodo", "")
     n_elem = modelo.get("n_elementos", 0)
     if "Directo" in metodo or "LU" in metodo:
         if n_elem > 50000:
-            R.add(AVISO, f"El solver iterativo no convergió y se usó LU (directo) en una malla "
-                          f"grande ({n_elem:,} elem). Vigila tiempo/memoria si la pieza crece más; "
-                          f"considera engrosar la malla o revisar la causa de la divergencia.".replace(",", "."))
+            R.add(AVISO, f"The iterative solver did not converge and LU (direct) was used on a large "
+                          f"mesh ({n_elem:,} elements). Watch time and memory if the part grows; "
+                          f"consider a coarser mesh or check why it diverged.")
         else:
-            R.add(AVISO, f"Se usó el solver directo (LU) en vez del iterativo. No es un problema "
-                          f"en piezas de este tamaño ({n_elem:,} elem), pero indica que el iterativo "
-                          f"divergió: si pasa en piezas más grandes, investígalo.".replace(",", "."))
+            R.add(AVISO, f"The direct solver (LU) was used instead of the iterative one. Not a problem "
+                          f"at this size ({n_elem:,} elements), but the iterative solver diverged: "
+                          f"if it happens on larger parts, look into it.")
     else:
-        R.add(OK, f"Solver: {metodo or 'iterativo'} convergió sin necesitar el solver directo.")
+        R.add(OK, f"Solver: {metodo or 'iterative'} converged without needing the direct solver.")
 
     # 7. Cargas/anclajes bien definidos (avisos del propio resuelve.py) --------------
     avisos_carga = [a for a in alertas if "CARGA MAL DEFINIDA" in a]
@@ -167,56 +165,56 @@ def main():
         for a in avisos_carga:
             R.add(FALLA, a)
     else:
-        R.add(OK, "Ninguna carga/anclaje marcado como mal definido.")
+        R.add(OK, "No load or support flagged as poorly defined.")
 
     otras_alertas = [a for a in alertas if "CARGA MAL DEFINIDA" not in a]
     for a in otras_alertas:
-        R.add(FALLA if a.startswith("CRÍTICO") else AVISO, a)
+        R.add(FALLA if a.startswith(("CRITICAL", "CRÍTICO")) else AVISO, a)
 
     # 8. Convergencia de malla --------------------------------------------------------
     conv_path = os.path.join(os.path.dirname(report_path) or ".", "convergencia.json")
     conv = _cargar(conv_path)
     if conv is None:
-        R.add(AVISO, "No hay estudio de convergencia para esta pieza. Antes de entregar, corre "
-                      "convergencia.py --config " + args.config + " para demostrar que el resultado "
-                      "no depende de la malla.")
+        R.add(AVISO, "No mesh convergence study for this part. Turn on mesh.check_convergence (or run "
+                      "convergencia.py --config " + args.config + ") to show the result does not "
+                      "depend on the mesh.")
     elif conv.get("pieza") != stl_nombre:
-        R.add(AVISO, f"Hay convergencia.json pero es de OTRA pieza ('{conv.get('pieza')}'). "
-                      f"Re-corre convergencia.py para '{stl_nombre}'.")
+        R.add(AVISO, f"There is a convergencia.json but for ANOTHER part ('{conv.get('pieza')}'). "
+                      f"Run convergencia.py again for '{stl_nombre}'.")
     else:
         ref = conv.get("referencia_desplazamiento_mm", 0.0)
         despl_actual = res.get("desplazamiento_total_max_mm", 0.0)
         if ref <= 0 or abs(ref - despl_actual) > 0.5 * max(despl_actual, 1e-9):
-            R.add(AVISO, f"convergencia.json está DESFASADO respecto al reporte actual "
-                          f"(ref {ref:.3f} mm vs reporte {despl_actual:.3f} mm). Re-corre "
-                          f"convergencia.py para refrescarlo.")
+            R.add(AVISO, f"convergencia.json is OUT OF DATE with the current report "
+                          f"(ref {ref:.3f} mm vs report {despl_actual:.3f} mm). Run "
+                          f"convergencia.py again.")
         else:
             serie = conv.get("serie", [])
             trabajo = serie[len(serie) // 2] if len(serie) >= 2 else (serie[-1] if serie else {})
             err_trab = trabajo.get("error_vs_fina_pct", 999)
             if err_trab > 12.0:
-                R.add(FALLA, f"El desplazamiento NO converge con la malla (la de trabajo difiere "
-                              f"{err_trab:.1f}% de una mucho más fina, >12%). El resultado no es de "
-                              f"fiar: revisa la definición de las cargas/anclajes (puede ser una "
-                              f"carga mal definida, ver punto 7) antes de entregar.")
+                R.add(FALLA, f"The displacement does NOT converge with the mesh (the working mesh differs "
+                              f"{err_trab:.1f}% from a much finer one, >12%). The result is not "
+                              f"reliable: check the load and support definitions (it may be a "
+                              f"poorly defined load).")
             else:
-                R.add(OK, f"Convergencia de malla demostrada (la malla de trabajo difiere solo "
-                          f"{err_trab:.1f}% de una mucho más fina).")
+                R.add(OK, f"Mesh convergence shown (the working mesh differs only "
+                          f"{err_trab:.1f}% from a much finer one).")
 
     # --- Salida -----------------------------------------------------------------
     print("=" * 78)
-    print(f"LAMINAX — Checklist de entrega: {stl_nombre}")
+    print(f"LAMINAX — quality checklist: {stl_nombre}")
     print("=" * 78)
     for estado, texto in R.items:
         print(f"  {estado}  {texto}")
     print("=" * 78)
     if R.hay_fallo():
-        print("VEREDICTO: ❌ NO ENTREGAR todavía — hay puntos en FALLA que hay que resolver.")
+        print("VERDICT: ✗ not ready — some checks FAIL and must be fixed.")
         sys.exit(1)
     elif any(e == AVISO for e, _ in R.items):
-        print("VEREDICTO: ⚠️  Usable, pero LEE los avisos antes de fiarte del informe.")
+        print("VERDICT: ⚠ usable, but READ the warnings before relying on the report.")
     else:
-        print("VEREDICTO: ✅ Listo para entregar.")
+        print("VERDICT: ✓ all checks pass. A competent engineer should still review it.")
 
 
 if __name__ == "__main__":
