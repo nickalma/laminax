@@ -6,8 +6,11 @@ import * as THREE from "three";
 
 const PALETAS = {
   laminax: ["#3b4cc0", "#6f92f3", "#aac7fd", "#dddcdc", "#f7b89c", "#e7745b", "#b40426"],
+  turbo: ["#30123b", "#4145ab", "#4675ed", "#39a2fc", "#1bcfd4", "#24eca6", "#61fc6c", "#a4fc3b", "#d1e834", "#f3c63a", "#fe9b2d", "#f36315", "#d93806", "#b11901", "#7a0403"],
+  jet: ["#00007f", "#0000ff", "#007fff", "#00ffff", "#7fff7f", "#ffff00", "#ff7f00", "#ff0000", "#7f0000"],
   arcoiris: ["#0000ff", "#00ffff", "#00ff00", "#ffff00", "#ff0000"],
   viridis: ["#440154", "#3b528b", "#21918c", "#5ec962", "#fde725"],
+  inferno: ["#000004", "#1b0c41", "#4a0c6b", "#781c6d", "#a52c60", "#cf4446", "#ed6925", "#fb9b06", "#f7d13d", "#fcffa4"],
   grises: ["#111111", "#f2f2f2"],
 };
 const BANDAS_OBJ = { mal: "#e24b4a", aviso: "#ef9f27", ok: "#97c459" };
@@ -44,7 +47,11 @@ const FRAG = `uniform sampler2D mapa; uniform float vmin; uniform float vmax; un
 uniform float opacidad; uniform vec3 colorFijo; uniform int fijo; varying float vValor; varying vec3 vPos;
 void main(){
   vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
-  float luz = 0.42 + 0.58 * abs(n.z);
+  // Luz de cámara más una luz de relleno arriba a la izquierda, con un brillo especular suave.
+  vec3 l2 = normalize(vec3(-0.45, 0.55, 0.7));
+  float dif = abs(n.z), rel = max(dot(n, l2), 0.0) * 0.5 + max(dot(-n, l2), 0.0) * 0.15;
+  float esp = pow(dif, 40.0) * 0.12;
+  float luz = 0.30 + 0.58 * dif + 0.22 * rel;
   vec3 c;
   if (fijo == 1) c = colorFijo;
   else {
@@ -54,7 +61,7 @@ void main(){
     if ((t < -1e-4 || t > 1.0001) && fueraGris == 1) c = vec3(0.6);
     else c = texture2D(mapa, vec2(clamp(t, 0.0, 1.0), 0.5)).rgb;
   }
-  gl_FragColor = vec4(c * luz, opacidad);
+  gl_FragColor = vec4(c * luz + esp, opacidad);
 }`;
 
 export class Visor {
@@ -192,7 +199,7 @@ export class Visor {
     const stops = [];
     for (let i = 0; i <= 32; i++) { const t = i / 32; const tt = modo === "bandas" ? (Math.min(Math.floor(t * o.bandas), o.bandas - 1) + 0.5) / o.bandas : t; stops.push(`rgb(${paleta(o.paleta, tt).map(Math.round).join(",")}) ${(t * 100).toFixed(1)}%`); }
     const marcas = [0, 0.25, 0.5, 0.75, 1].map((t) => (log ? Math.exp(Math.log(a) + t * (Math.log(b) - Math.log(a))) : a + t * (b - a)));
-    return { titulo, gradiente: `linear-gradient(to right, ${stops.join(",")})`, marcas };
+    return { titulo, gradiente: `linear-gradient(to top, ${stops.join(",")})`, marcas };
   }
 
   /* Valor del campo en un elemento (en los campos por punto, la media de sus vértices). */

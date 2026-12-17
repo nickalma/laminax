@@ -60,7 +60,14 @@ const lienzo = $("#lienzo");
 const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, preserveDrawingBuffer: true });
 render.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 const escena = new THREE.Scene();
-escena.background = new THREE.Color(0xe9ecea);
+// Fondo de la vista: un solo neutro pizarra, más claro arriba, como la vista de render de ParaView.
+escena.background = (() => {
+  const c = document.createElement("canvas"); c.width = 2; c.height = 512;
+  const g = c.getContext("2d"), d = g.createLinearGradient(0, 0, 0, 512);
+  d.addColorStop(0, "#525867"); d.addColorStop(1, "#1e2128");
+  g.fillStyle = d; g.fillRect(0, 0, 2, 512);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
 const camara = new THREE.PerspectiveCamera(35, 1, 0.1, 1e6);
 camara.up.set(0, 0, 1);
 const control = new OrbitControls(camara, lienzo);
@@ -72,9 +79,41 @@ const flechas = new THREE.Group(), guias = new THREE.Group();
 escena.add(flechas, guias);
 let bordes = null, ejes = null, marcas = null;
 
+/* Triedro de orientación abajo a la izquierda (X rojo, Y amarillo, Z verde), que gira con la cámara. */
+const TRIEDRO = 120;
+const EJ = (() => {
+  const esc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1.45, 1.45, 1.45, -1.45, 0.1, 10);
+  const y = new THREE.Vector3(0, 1, 0);
+  for (const [d, col, t] of [[[1, 0, 0], "#e5484d", "X"], [[0, 1, 0], "#e8c547", "Y"], [[0, 0, 1], "#4cc38a", "Z"]]) {
+    const v = new THREE.Vector3(...d), q = new THREE.Quaternion().setFromUnitVectors(y, v), m = new THREE.MeshBasicMaterial({ color: col });
+    const tubo = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.8, 12), m);
+    tubo.quaternion.copy(q); tubo.position.copy(v.clone().multiplyScalar(0.4));
+    const punta = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.3, 16), m);
+    punta.quaternion.copy(q); punta.position.copy(v.clone().multiplyScalar(0.92));
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d"); g.font = '500 40px "IBM Plex Sans", sans-serif'; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = col; g.fillText(t, 32, 34);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const et = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+    et.scale.setScalar(0.5); et.position.copy(v.clone().multiplyScalar(1.22));
+    esc.add(tubo, punta, et);
+  }
+  return { esc, cam };
+})();
+const tam = new THREE.Vector2();
+
 function dibuja() {
   luz.position.copy(camara.position);
   render.render(escena, camara);
+  if (!G.malla) return;
+  // Triedro en su propia esquina, sin borrar la imagen principal.
+  const dir = camara.position.clone().sub(control.target).normalize();
+  EJ.cam.position.copy(dir.multiplyScalar(4)); EJ.cam.quaternion.copy(camara.quaternion); EJ.cam.updateMatrixWorld();
+  render.getSize(tam);
+  render.autoClear = false; render.clearDepth();
+  render.setScissorTest(true); render.setScissor(8, 8, TRIEDRO, TRIEDRO); render.setViewport(8, 8, TRIEDRO, TRIEDRO);
+  render.render(EJ.esc, EJ.cam);
+  render.setScissorTest(false); render.setViewport(0, 0, tam.x, tam.y); render.autoClear = true;
 }
 function ajusta() {
   const r = $("#vista").getBoundingClientRect();
@@ -175,7 +214,7 @@ function ponVista(v) {
   const r = $("#vista").getBoundingClientRect(), c = $("#controles");
   const libre = r.width - (c && !c.hidden ? c.getBoundingClientRect().width + 10 : 0);
   const d = 1.15 * s.radius / Math.sin((camara.fov * Math.PI) / 360) / Math.min(1, libre / Math.max(r.height, 1));
-  const dir = { iso: [1, -1, 0.8], x: [1, 0, 0], y: [0, -1, 0], z: [0, 0.0001, 1] }[v];
+  const dir = { iso: [1, -1, 0.8], x: [1, 0, 0], "-x": [-1, 0, 0], y: [0, 1, 0], "-y": [0, -1, 0], z: [0, -0.0001, 1], "-z": [0, -0.0001, -1] }[v];
   control.target.copy(s.center);
   camara.position.copy(s.center).add(new THREE.Vector3(...dir).normalize().multiplyScalar(d));
   camara.near = s.radius / 50; camara.far = s.radius * 20;
@@ -889,33 +928,71 @@ function pintaControles() {
   const [a, b] = V.rango();
   const umax = V.U ? V.rangoDatos("u", "mag")[1] : 0;
   const kmax = umax > 0 ? Math.max(1, Math.round(0.4 * V.radio / umax)) : 1;
-  caja.innerHTML = `<details open><summary>View</summary>
-    <label class="et">Field<select id="v-campo">${opciones}</select></label>
-    ${c.comp === 3 ? `<label class="et">Component<select id="v-comp">${[["mag", "Magnitude"], [0, "X"], [1, "Y"], [2, "Z"]].map(([v, t]) => `<option value="${v}" ${String(o.comp) === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
-    ${cat ? "" : `<div class="et">Colour</div>
+  const sel = (id, ops, actual) => `<select id="${id}">${ops.map(([v, t]) => `<option value="${v}" ${String(actual) === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+  caja.innerHTML = `<details open><summary>Display</summary>
+    <div class="grupo"><h4>Colouring</h4>
+    <label class="et" for="v-campo">Field</label><select id="v-campo">${opciones}</select>
+    ${c.comp === 3 ? `<label class="et" for="v-comp">Component</label>${sel("v-comp", [["mag", "Magnitude"], [0, "X"], [1, "Y"], [2, "Z"]], o.comp)}` : ""}
+    ${cat ? "" : `<label class="et" for="v-escala">Mode</label>
     <select id="v-escala">${esFoS ? `<option value="objetivo" ${o.escala === "objetivo" ? "selected" : ""}>Target bands</option>` : ""}<option value="continua" ${V.modoEscala() === "continua" ? "selected" : ""}>Continuous</option><option value="bandas" ${o.escala === "bandas" ? "selected" : ""}>Banded</option></select>`}
-    ${cat || V.modoEscala() === "objetivo" ? "" : `<div class="et">Colour range</div>
-    <select id="v-rango"><option value="auto" ${o.rango === "auto" ? "selected" : ""}>Auto (whole part)</option><option value="visible" ${o.rango === "visible" ? "selected" : ""}>Auto (visible)</option><option value="manual" ${o.rango === "manual" ? "selected" : ""}>Manual</option></select>
-    <div class="dos"><input id="v-min" type="number" step="any" value="${+nEje(a, a, b)}" ${o.rango === "manual" ? "" : "disabled"} aria-label="Minimum"><span>to</span><input id="v-max" type="number" step="any" value="${+nEje(b, a, b)}" ${o.rango === "manual" ? "" : "disabled"} aria-label="Maximum"></div>
+    ${cat || V.modoEscala() === "objetivo" ? "" : `<label class="et" for="v-paleta">Colour map</label>
+    ${sel("v-paleta", [["laminax", "Cool to Warm"], ["turbo", "Turbo"], ["jet", "Jet"], ["arcoiris", "Rainbow"], ["viridis", "Viridis"], ["inferno", "Inferno"], ["grises", "Grayscale"]], o.paleta)}
     ${o.escala === "bandas" ? `<label class="et fila-et">Bands<input id="v-bandas" type="number" min="2" max="32" value="${o.bandas}"></label>` : ""}
-    <select id="v-paleta">${[["laminax", "Cool to warm"], ["arcoiris", "Rainbow (ParaView)"], ["viridis", "Viridis"], ["grises", "Greys (print)"]].map(([v, t]) => `<option value="${v}" ${o.paleta === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+    <label class="et" for="v-rango">Range</label>
+    ${sel("v-rango", [["auto", "Rescale to data"], ["visible", "Rescale to visible"], ["manual", "Custom range"]], o.rango)}
+    <div class="dos"><input id="v-min" type="number" step="any" value="${+nEje(a, a, b)}" ${o.rango === "manual" ? "" : "disabled"} aria-label="Minimum"><span>to</span><input id="v-max" type="number" step="any" value="${+nEje(b, a, b)}" ${o.rango === "manual" ? "" : "disabled"} aria-label="Maximum"></div>
     <label class="chk"><input type="checkbox" id="v-log" ${o.log ? "checked" : ""} ${a > 0 ? "" : "disabled"}> Log scale</label>
     <label class="chk"><input type="checkbox" id="v-fuera" ${o.fueraGris ? "checked" : ""}> Out of range in grey</label>`}
-    ${V.U ? `<div class="et">Deformed <span id="v-def-t">×${o.deformada}</span></div><input id="v-def" type="range" min="0" max="${kmax}" step="${Math.max(1, Math.round(kmax / 40))}" value="${o.deformada}">` : ""}
-    <div class="et">Section <button class="mini" id="v-sin-cortes">Reset</button></div>
+    </div>
+    ${V.U ? `<div class="grupo"><h4>Warp by displacement</h4><div class="et">Scale factor <b id="v-def-t">×${o.deformada}</b></div><input id="v-def" type="range" min="0" max="${kmax}" step="${Math.max(1, Math.round(kmax / 40))}" value="${o.deformada}" aria-label="Deformation scale"></div>` : ""}
+    <div class="grupo"><div class="et"><h4>Slice</h4><button class="mini" id="v-sin-cortes">Reset</button></div>
     ${["x", "y", "z"].map((e) => `<div class="corte"><span>${e.toUpperCase()}</span><input id="v-c${e}" type="range" min="0" max="1" step="0.005" value="${o.cortes[e].pos}" aria-label="Section along ${e.toUpperCase()}"><button class="mini ${o.cortes[e].inv ? "activo" : ""}" id="v-i${e}" title="Keep the other side" aria-label="Flip the ${e.toUpperCase()} section">${IC.girar}</button></div>`).join("")}
-    ${cat ? "" : `<label class="chk"><input type="checkbox" id="v-umb" ${o.umbral.activo ? "checked" : ""}> Show only where</label>
-    ${o.umbral.activo ? `<div class="dos"><select id="v-umbm"><option value="bajo" ${o.umbral.modo === "bajo" ? "selected" : ""}>is below</option><option value="sobre" ${o.umbral.modo === "sobre" ? "selected" : ""}>is above</option></select><input id="v-umbv" type="number" step="any" value="${o.umbral.valor}"></div>` : ""}`}
+    </div>
+    ${cat ? "" : `<div class="grupo"><h4>Threshold</h4><label class="chk"><input type="checkbox" id="v-umb" ${o.umbral.activo ? "checked" : ""}> Show only where the field</label>
+    ${o.umbral.activo ? `<div class="dos"><select id="v-umbm"><option value="bajo" ${o.umbral.modo === "bajo" ? "selected" : ""}>is below</option><option value="sobre" ${o.umbral.modo === "sobre" ? "selected" : ""}>is above</option></select><input id="v-umbv" type="number" step="any" value="${o.umbral.valor}"></div>` : ""}</div>`}
+    <div class="grupo"><h4>Show</h4>
     <label class="chk"><input type="checkbox" id="v-aris" ${o.verAristas ? "checked" : ""}> Mesh edges</label>
     ${V === VR ? `<label class="chk"><input type="checkbox" id="v-cond" ${E.verCondiciones ? "checked" : ""}> Supports and loads</label>` : ""}
+    </div>
     </details>`;
   pintaLeyenda();
 }
 function pintaLeyenda() {
   const V = visorActivo(), l = V && V.leyenda(), caja = $("#leyenda");
   if (!l) { caja.innerHTML = ""; return; }
-  if (l.items) caja.innerHTML = `<b>${esc(l.titulo)}</b><div class="items">${l.items.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join("")}</div>`;
-  else caja.innerHTML = `<b>${esc(l.titulo)}</b><div class="barra-color" style="background:${l.gradiente}"></div><div class="marcas">${l.marcas.map((x) => `<span>${nEje(x, l.marcas[0], l.marcas[4])}</span>`).join("")}</div>`;
+  if (l.items) { caja.innerHTML = `<span class="tit">${esc(l.titulo)}</span><div class="items">${[...l.items].reverse().map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join("")}</div>`; return; }
+  const [d0, d1] = V.rangoDatos(), f = (x) => nEje(x, l.marcas[0], l.marcas[4]);
+  caja.innerHTML = `<span class="tit">${esc(l.titulo)}</span>
+    <div class="escala"><div class="marcas">${l.marcas.map((x, i) => `<span style="bottom:${25 * i}%">${f(x)}</span>`).join("")}</div><div class="barra-color" style="background:${l.gradiente}"></div></div>
+    <span class="rango">data ${nEje(d0, d0, d1)} … ${nEje(d1, d0, d1)}</span>`;
+}
+/* La imagen de la vista con su barra de escala, como una captura de ParaView. */
+function captura() {
+  const src = render.domElement, k = src.width / Math.max(src.clientWidth, 1);
+  const c = document.createElement("canvas"); c.width = src.width; c.height = src.height;
+  const g = c.getContext("2d"); g.drawImage(src, 0, 0);
+  const V = visorActivo(), l = V && V.leyenda();
+  if (!l) return c;
+  const px = (x) => Math.round(x * k), d = V.texData;
+  g.textBaseline = "middle"; g.textAlign = "right"; g.fillStyle = "#e6e8ec";
+  const x0 = c.width - px(36), alto = px(200), y0 = c.height - px(40) - alto;
+  g.font = `500 ${px(12)}px "IBM Plex Sans", sans-serif`;
+  g.fillText(l.titulo, c.width - px(20), y0 - px(16));
+  if (l.items) {
+    [...l.items].reverse().forEach(([col, t], i) => {
+      const y = y0 + i * px(22);
+      g.fillStyle = col; g.fillRect(x0, y, px(16), px(12)); g.fillStyle = "#e6e8ec"; g.fillText(t, x0 - px(8), y + px(6));
+    });
+    return c;
+  }
+  for (let y = 0; y < alto; y++) {
+    const i = Math.min(1023, Math.floor((1 - y / alto) * 1024));
+    g.fillStyle = `rgb(${d[4 * i]},${d[4 * i + 1]},${d[4 * i + 2]})`; g.fillRect(x0, y0 + y, px(16), 1);
+  }
+  g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = Math.max(1, px(1)); g.strokeRect(x0, y0, px(16), alto);
+  g.font = `${px(11)}px "IBM Plex Mono", monospace`; g.fillStyle = "#b3b8c2";
+  l.marcas.forEach((x, i) => { const y = y0 + alto * (1 - i / 4); g.fillRect(x0 - px(6), y, px(4), Math.max(1, px(1))); g.fillText(nEje(x, l.marcas[0], l.marcas[4]), x0 - px(10), y); });
+  return c;
 }
 function pintaSonda() {
   const s = E.sonda, caja = $("#sonda");
@@ -1061,7 +1138,7 @@ document.addEventListener("click", async (ev) => {
   if (t.id === "captura") {
     dibuja();
     const a = document.createElement("a");
-    a.href = render.domElement.toDataURL("image/png"); a.download = `${E.caso}_${VR.opc.campo}.png`; a.click();
+    a.href = captura().toDataURL("image/png"); a.download = `${E.caso}_${VR.opc.campo}.png`; a.click();
   }
 });
 /* Controles de la vista: los que cambian la geometría reconstruyen; los de color solo el mapa. */

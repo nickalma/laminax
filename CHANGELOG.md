@@ -26,6 +26,11 @@ All notable changes are listed here. The project follows [semantic versioning](h
   joints can be ideal, adhesive or bolted, thermal ΔT can be set, the memory estimate is shown against
   the RAM, and the engine log streams into the page without tracebacks.
 - Tests for the interface server (T22).
+- Results viewer in the style of a post-processor: dark render view, orientation axes, vertical scalar
+  bar with the data range, view buttons along ±X, ±Y and ±Z, grouped display properties (colouring, warp
+  by displacement, slice, threshold), Turbo, Jet and Inferno colour maps, and a PNG export that includes
+  the axes and the scalar bar.
+- The interface uses IBM Plex Sans and Plex Mono, the typefaces of the PDF report.
 
 ### Changed
 - Everything the user sees is in English: interface, engine output, quality checklist and PDF reports.

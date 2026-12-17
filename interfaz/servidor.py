@@ -41,6 +41,7 @@ import comprobaciones  # noqa: E402
 
 CASOS = os.path.join(rutas.PROYECTOS, "gui")
 ESTATICO = os.path.join(AQUI, "static")
+FUENTES = os.path.join(os.path.dirname(AQUI), "recursos", "fuentes")   # IBM Plex (OFL), las del informe PDF
 PUERTO = int(os.environ.get("LAMINAX_PUERTO", "8765"))
 PROYECTO = "project.laminax.json"
 ARCHIVO = {"stl": "part.stl", "gcode": "part.gcode"}
@@ -48,7 +49,7 @@ MAX_SUBIDA = 512 * 1024 ** 2
 TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".png": "image/png", ".pdf": "application/pdf", ".json": "application/json", ".log": "text/plain; charset=utf-8",
          ".bin": "application/octet-stream", ".vtu": "application/octet-stream", ".csv": "text/csv; charset=utf-8",
-         ".stl": "application/octet-stream"}
+         ".stl": "application/octet-stream", ".ttf": "font/ttf"}
 
 # Solo se atiende a este ordenador. Comprobar Host corta el DNS rebinding (una web ajena que hace
 # que su dominio apunte a 127.0.0.1 para leer las respuestas). La cabecera propia en las escrituras
@@ -596,6 +597,8 @@ class Manejador(BaseHTTPRequestHandler):
             return self._fichero(os.path.join(ESTATICO, "index.html"), ESTATICO)
         if ruta.startswith("/static/"):
             return self._fichero(os.path.join(ESTATICO, unquote(ruta[8:])), ESTATICO)
+        if ruta.startswith("/fonts/") and ruta.endswith(".ttf"):
+            return self._fichero(os.path.join(FUENTES, unquote(ruta[7:])), FUENTES)
         if ruta == "/api/schema":
             return self._json(_esquema())
         if ruta == "/api/cases":

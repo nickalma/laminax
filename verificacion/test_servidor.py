@@ -87,6 +87,10 @@ def test():
                   all("help" in a and "unit" in a for a in s["settings"]), "con nivel, unidad y ayuda")
         comprueba(s["joints"]["bolt"] == list(ajustes.CAMPOS_UNION["bolt"]) and "pla" in [m["id"] for m in s["materials"]],
                   "uniones y materiales de la biblioteca")
+        st, f = pide("GET", "/fonts/IBMPlexSans-Regular.ttf")
+        st2, _ = pide("GET", "/fonts/..%2F..%2Finterfaz%2Fservidor.ttf")
+        comprueba(st == 200 and isinstance(f, bytes) and len(f) > 10000 and st2 == 404,
+                  "sirve la letra de la interfaz (IBM Plex) y nada fuera de recursos/fuentes")
 
         # --- caso nuevo = proyecto normal
         st, c = pide("POST", "/api/new?name=viga%20t22", {})
