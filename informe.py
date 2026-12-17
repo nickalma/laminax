@@ -646,8 +646,10 @@ def construir_pdf(pdf_path, datos):
     else:
         modo = "bead rupture (the deposited material breaks)"
     carga_paredes_N = fos_p * carga_N
-    if not cumple:
+    if not cumple and fos_p < 1.0:
         estado, color_estado = "FAILS", ROJO
+    elif not cumple:      # aguanta la carga, pero sin el margen pedido
+        estado, color_estado = "BELOW TARGET", AMBAR
     elif reservas:
         estado, color_estado = "PASSES WITH RESERVATIONS", AMBAR
     elif al_limite:
@@ -784,7 +786,9 @@ def construir_pdf(pdf_path, datos):
                f"(at {cc_txt}) works at <b>{pct:.0f}%</b> of its capacity. The first local failure "
                f"would appear at <b>{rotura_txt}</b>"
                + (f", and that of walls and skins at {carga_paredes_N:.0f} N." if reservas else "."))]
-    rec = ("Not suitable; it needs a redesign before use." if not cumple else
+    rec = ("Not suitable; it needs a redesign before use." if not cumple and fos_p < 1.0 else
+           "It carries the load but without the required margin; reinforce it (more walls or infill) "
+           "or reduce the load before use." if not cumple else
            "Suitable for occasional loads; for repeated or sustained loads, increase the infill."
            if reservas else
            "Suitable but with no margin; reinforce it if the load could be exceeded." if al_limite else

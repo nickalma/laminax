@@ -824,7 +824,7 @@ function pResultados() {
     <details class="ayuda"><summary>How to read the FoS</summary>
       <p><b>FoS = how many times the load the part carries before it starts to break.</b> With ${n1(r.fos, 2)}, the part starts to fail at about ${n1(r.failure_load_N, 0)} N (${n1(r.fos, 2)} × ${n1(r.load_N, 0)} N). 1 means it breaks at this load; 2, that it carries twice as much.</p>
       <p><b>Two numbers because there are two materials.</b> Walls and skins are solid plastic; the infill is a lattice of thin lines, weaker. If the infill fails first the part is damaged inside but the walls still hold it, so the verdict uses the walls to say whether it holds and the infill to add reservations.</p>
-      <p><b>Verdict</b> with target ${n1(r.target, 1)}: PASSES if walls and infill reach the target; WITH RESERVATIONS if the walls do but the infill does not; FAILS if the walls do not.</p>
+      <p><b>Verdict</b> with target ${n1(r.target, 1)}: PASSES if walls and infill reach the target; WITH RESERVATIONS if the walls do but the infill does not; BELOW TARGET if the walls carry the load (FoS ≥ 1) without the margin; FAILS if they do not.</p>
       <p><b>The map and the number differ on purpose.</b> The map shows each element. At sharp corners or right next to supports stress peaks at a point, but a crack needs a minimum size to start, so the part's number averages over a radius of ${n1(r.critical_radius_mm ?? 0, 2)} mm (about 2.5 beads). A tiny red spot is not a failure; a broad red zone is.</p>
       <p><b>What it does not cover:</b> short-term static failure only. Sustained load (creep), repeated load (fatigue) or slender parts in compression (buckling) need more margin.</p>
     </details>`;

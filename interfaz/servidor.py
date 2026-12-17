@@ -392,7 +392,7 @@ def _veredicto(fos_p, fos_r, objetivo):
     cumple = fos_p >= max(objetivo, 1.0)
     reservas = cumple and fos_r < max(objetivo, 1.0)
     if not cumple:
-        return "FAILS", "mal"
+        return ("FAILS", "mal") if fos_p < 1.0 else ("BELOW TARGET", "aviso")
     if reservas:
         return "PASSES WITH RESERVATIONS", "aviso"
     if fos_p <= objetivo * 1.10:

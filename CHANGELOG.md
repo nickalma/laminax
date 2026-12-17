@@ -42,6 +42,8 @@ All notable changes are listed here. The project follows [semantic versioning](h
   which differs from the STL frame shown in the interface when `geometry.orient_as_printed` is on or the
   part was printed at another scale. They are now always in STL coordinates, and reactions are reported
   in the same frame.
+- A part that carries the load but below the target safety factor (1 ≤ FoS < target) was labelled FAILS;
+  it is now BELOW TARGET in the interface and the PDF report, with a matching recommendation.
 - An `end` region on a part whose bounding-box face is only an edge or a corner (a rotated STL) acted on
   a point; the pre-checks now stop it with a clear message.
 - The bolt joint check used the radius of the last support in the list instead of its own, so with several
