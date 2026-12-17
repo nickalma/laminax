@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use LAMINAX in your work, please cite it as below."
+title: "LAMINAX: finite-element analysis of FDM 3D-printed parts from their G-code"
+type: software
+authors:
+  - alias: nickalma
+license: MIT
+repository-code: "https://github.com/nickalma/laminax"
+keywords:
+  - finite element analysis
+  - additive manufacturing
+  - fused deposition modeling
+  - G-code
+  - FEniCSx

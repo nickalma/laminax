@@ -1,0 +1,14 @@
+{
+  "E_ext_GPa": 1.9705429390115055,
+  "E_mordazas_GPa": 2.041569027086015,
+  "fos": 2.2725,
+  "Rm_MPa": 22.725,
+  "fos_paredes": 2.902,
+  "fos_relleno": 2.2725,
+  "masa_g": null,
+  "n_tets": 105964,
+  "h_mm": 0.43,
+  "equilibrio_pct": 0.0,
+  "densidad_pieza": null,
+  "segundos": 33
+}

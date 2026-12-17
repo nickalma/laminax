@@ -1,0 +1,68 @@
+{
+    "nombre": "PLA Genérico",
+    "densidad_g_cm3": 1.24,
+    "material_filamento": {
+        "E_xyz": [
+            1350.0,
+            1350.0,
+            1187.0
+        ],
+        "nu_xyz": [
+            0.36,
+            0.38,
+            0.4
+        ],
+        "G_xyz": [
+            1000.0,
+            800.0,
+            700.0
+        ],
+        "alpha_xyz": [
+            6e-05,
+            8e-05,
+            0.0001
+        ]
+    },
+    "parametros_infill": {
+        "Grid": {
+            "C_xy": 1.0,
+            "n_xy": 2.0,
+            "C_z": 1.0,
+            "n_z": 1.0,
+            "C_shear": 0.5,
+            "n_shear": 2.0
+        },
+        "Gyroid": {
+            "C_xy": 0.8,
+            "n_xy": 1.5,
+            "C_z": 0.8,
+            "n_z": 1.5,
+            "C_shear": 0.7,
+            "n_shear": 1.5
+        },
+        "Honeycomb": {
+            "C_xy": 1.2,
+            "n_xy": 3.0,
+            "C_z": 1.0,
+            "n_z": 1.0,
+            "C_shear": 0.4,
+            "n_shear": 3.0
+        }
+    },
+    "resistencias_rotura_MPa": {
+        "X_T": 38.0,
+        "X_C": 55.0,
+        "Y_T": 38.0,
+        "Y_C": 55.0,
+        "Z_T": 23.0,
+        "Z_C": 45.0,
+        "S_XY": 30.0,
+        "S_YZ": 20.0,
+        "S_XZ": 25.0
+    },
+    "_procedencia": {
+        "metodo": "valores redondos orientativos",
+        "fuente_principal": "ninguna: no es un filamento concreto",
+        "por_que": "Material de prueba para los tests analíticos (T20). Para analizar piezas usa pla.json, que cita sus fuentes."
+    }
+}

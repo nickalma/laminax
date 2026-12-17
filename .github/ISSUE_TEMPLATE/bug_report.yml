@@ -1,0 +1,41 @@
+name: Bug report
+description: LAMINAX crashed, gave a wrong result or a confusing message
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Console output
+      description: The full output of `python laminax.py run …` (or of the interface's log panel).
+      render: text
+  - type: textarea
+    id: files
+    attributes:
+      label: Files
+      description: Attach the STL, G-code and `*.laminax.json` (zip them), or a simpler part that fails the same way.
+  - type: input
+    id: version
+    attributes:
+      label: LAMINAX version
+      description: Output of `python laminax.py --version`
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 15 (Apple M2) / Ubuntu 24.04 / Windows 11 + WSL2
+    validations:
+      required: true
+  - type: input
+    id: slicer
+    attributes:
+      label: Slicer and version that wrote the G-code
+      placeholder: Cura 5.9 / OrcaSlicer 2.2 / Bambu Studio 2.0

@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest a new capability or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need to analyse?
+      description: Describe the part, load case or workflow LAMINAX cannot handle today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposal
+      description: How you would like it to work. References (papers, other software) are welcome.

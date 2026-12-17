@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAMINAX</title>
+<link rel="stylesheet" href="/static/estilo.css">
+<script type="importmap">{"imports":{"three":"/static/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<header>
+  <strong>LAMINAX</strong>
+  <select id="selector-caso" aria-label="Caso"></select>
+  <button id="nuevo-caso">Nuevo caso</button>
+  <span id="guardado"></span>
+</header>
+<main>
+  <nav id="pasos" aria-label="Pasos"></nav>
+  <section id="vista">
+    <canvas id="lienzo"></canvas>
+    <div id="vacio">Carga un STL para ver la pieza</div>
+    <div id="ayuda-vista" hidden></div>
+    <div id="controles" hidden></div>
+    <div id="leyenda" hidden></div>
+    <div id="sonda" hidden></div>
+    <div id="vista-botones" hidden>
+      <button data-vista="iso">Iso</button><button data-vista="x">X</button><button data-vista="y">Y</button><button data-vista="z">Z</button>
+    </div>
+  </section>
+  <aside id="panel"></aside>
+</main>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+# LAMINAX
+
+[![tests](https://github.com/nickalma/laminax/actions/workflows/tests.yml/badge.svg)](https://github.com/nickalma/laminax/actions/workflows/tests.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**Finite-element analysis of FDM 3D-printed parts, as they were actually printed.**
+
+A conventional FEA treats a printed part as a solid block. It is not: it is walls, skins and infill,
+laid down bead by bead, much weaker between layers than along them. LAMINAX reads the **G-code** the
+slicer produced and builds the material from it — where each wall, skin and infill line really is,
+which way the beads run, how dense the infill is and which pattern it uses — then solves the part
+with FEniCSx.
+
+- **Geometry from the STL**, meshed with clean quadratic tetrahedra.
+- **Material from the G-code**: deposited volume and bead direction, sampled on the mesh; infill
+  stiffness and strength computed per pattern from its repeating cell, not fitted to tests.
+- **Results**: displacement, stresses, a safety factor split into walls & skins / infill, the
+  critical point, reaction forces, a PDF report and a `.vtu` file for ParaView.
+- **Local and private**: a browser interface served from your own machine; nothing is uploaded.
+
+> **Status:** pre-release (1.0 in progress). Stiffness is validated against published tests;
+> strength needs a calibrated material (see [Accuracy](#accuracy)).
+
+## Install
+
+LAMINAX runs on **macOS** and **Linux** (on Windows, use WSL2 with Ubuntu). It needs
+[conda](https://conda-forge.org/download/) (Miniforge recommended); everything installs into one
+environment, and nothing is written outside it and the repository folder.
+
+```bash
+git clone https://github.com/nickalma/laminax.git
+cd laminax
+conda env create -f environment.yml
+conda activate laminax
+python laminax.py --version
+```
+
+## Quick start
+
+```bash
+python laminax.py new bracket --stl bracket.stl --gcode bracket.gcode
+# edit bracket.laminax.json: supports, loads, material
+python laminax.py validate bracket.laminax.json
+python laminax.py run bracket.laminax.json
+```
+
+Or use the interface: `python laminax.py gui` (on macOS you can double-click `LAMINAX.command`) and open
+<http://127.0.0.1:8765>. Load the STL and G-code, pick faces for supports and loads, run, and explore the
+results in 3D.
+
+The STL and the G-code must be the **same part, sliced as printed**. Scale and rotation between them
+are detected automatically.
+
+## The project file
+
+A project is one JSON file with the sections of a classic FEA pre-processor. Only `geometry.stl` and
+`print.gcode` are required; everything else has a sensible default.
+
+```json
+{
+  "name": "bracket",
+  "geometry": { "stl": "bracket.stl" },
+  "print":    { "gcode": "bracket.gcode" },
+  "material": { "name": "pla" },
+  "mesh":     { "level": "normal" },
+  "boundary_conditions": {
+    "supports": [{ "name": "wall", "region": { "type": "end", "face": "X_min" } }],
+    "loads":    [{ "name": "shelf", "region": { "type": "box", "min": [40, 0, 20], "max": [60, 20, 22], "normal": "+Z" },
+                   "force_N": [0, 0, -200] }]
+  },
+  "results": { "target_safety_factor": 2.0 }
+}
+```
+
+`python laminax.py settings` lists the basic settings with their defaults and help;
+`settings --all` adds the advanced ones (solver, material sampling, bridging law…).
+Regions can be STL triangles picked in the interface (`faces`), a `box`, a `cylinder` or a bounding-box
+`end`, optionally filtered by the direction the face looks at (`normal`).
+
+## Accuracy
+
+Compared with published tests from two laboratories (details in
+[`validacion/VALIDACION_LITERATURA.md`](validacion/VALIDACION_LITERATURA.md), in Spanish):
+
+| | Result |
+|---|---|
+| Tensile stiffness vs infill (2 labs, 13 specimens) | within −6 % / +6 % in 10 of 13; up to −17 % with one filament |
+| Bending stiffness, 0–100 % infill (15 beams) | within −5 % / +6 % |
+| Strength with a literature material | 48 % to 120 % of the measured value, depending on filament and printer |
+
+**Stiffness can be predicted from the G-code. Strength cannot without data for your filament on your
+printer**: the weak point is the bond between layers, which depends on the printing process. Until the
+material is calibrated with a few specimens (`calibrar.py`), treat the safety factor as indicative —
+the report and the interface say so.
+
+The solver itself is checked against analytical solutions (tension, bending without locking,
+rotated orthotropy, thermal strain, a manufactured solution, the Kirsch plate…):
+
+```bash
+python verificacion/run_all.py T1-T4 T7-T12 T14-T16 T18-T20   # ~10 min; all of it takes longer
+```
+
+## Supported slicers
+
+G-code from **Cura** and the **OrcaSlicer** family (Bambu Studio, Orca, Elegoo…) is tested. PrusaSlicer
+writes the same format and should work, but is not tested. A slicer is **not** needed to run analyses — only some validation tests
+call CuraEngine or OrcaSlicer, and they are skipped when not installed (`slicers.py` says where they
+are looked for).
+
+## Disk use
+
+Everything LAMINAX generates (meshes, the case cache capped at 2 GB, results, compiled kernels) goes to
+`.trabajo/` inside the repository, or to `$LAMINAX_WORKDIR`. `python laminax.py clean` empties it.
+
+## Repository layout
+
+The code is written in Spanish; everything you see (interface, messages, settings, docs) is in English.
+
+| | |
+|---|---|
+| `laminax.py` | command line |
+| `ajustes.py` | every project setting, defined once: validation, help, defaults |
+| `prepara_pieza.py`, `mallador.py` | STL → mesh, G-code → material map |
+| `gcode.py`, `material.py`, `relleno.py`, `homogeneizar.py` | G-code reader, material map, infill laws |
+| `resuelve.py`, `constitutivo.py`, `fallo.py` | FEM solve, orthotropic constitutive model, failure |
+| `informe.py`, `checklist.py` | PDF report, result sanity checklist |
+| `interfaz/` | local web interface (Python `http.server` + three.js) |
+| `MATERIALES/` | material library |
+| `verificacion/`, `validacion/` | analytical tests and validation against published tests |
+
+## Disclaimer
+
+LAMINAX is research software provided **as is, without warranty of any kind** (see the license). Its
+results are estimates from a numerical model; they are not a certification and do not replace physical
+testing or the judgement of a qualified engineer. Do not rely on them alone for parts whose failure could
+injure people or damage property. The authors accept no liability for any use of the software or its
+results.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE). Bundled fonts and three.js keep their own licenses
+([`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).

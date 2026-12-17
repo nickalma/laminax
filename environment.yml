@@ -1,0 +1,23 @@
+# Conda environment for LAMINAX (versions tested on macOS arm64, Dec 2026)
+name: laminax
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - fenics-dolfinx=0.10.0
+  - petsc4py=3.25
+  - mpi4py=4.1
+  - numpy=2.2
+  - scipy=1.15
+  - gmsh=4.15
+  - python-gmsh=4.15
+  - pyvista=0.47
+  - vtk=9.6
+  - matplotlib=3.10
+  - reportlab=5.0
+  - pillow
+  - pip
+  - pip:
+      - pymeshlab==2025.7.post1
+      - tetgen==0.8.4
+      - pymeshfix==0.18.1

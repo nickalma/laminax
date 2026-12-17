@@ -1,0 +1,23 @@
+# Everything LAMINAX writes while running lives here (meshes, cache, results, JIT cache)
+.trabajo/
+
+# Legacy output folders (until the code writes only to .trabajo/)
+CACHE/
+RESULTADOS/
+CASOS/
+
+# Python and OS clutter
+__pycache__/
+*.pyc
+.DS_Store
+.ipynb_checkpoints/
+
+# tetgen leftovers
+_skipped.face
+_skipped.node
+*.npz.tmp
+
+# No geometry or G-code in the repo for now
+*.stl
+*.STL
+*.gcode

@@ -1,0 +1,271 @@
+{
+    "status": "success",
+    "pieza": "viga_porter_2.55.stl",
+    "motor": {
+        "version": "0.11.0",
+        "huella_entradas": {
+            "stl": "4c2b8f1e0288",
+            "gcode": "1befcfbaf281",
+            "material": "a0554f5cae99"
+        }
+    },
+    "resultados": {
+        "desplazamiento_total_max_mm": 4.7439,
+        "indice_tsai_wu_maximo": 0.0919,
+        "indice_tsai_wu_estructural_p99": 0.0612,
+        "factor_seguridad_minimo": 7.5347,
+        "factor_seguridad_estructural": 7.5347,
+        "factor_seguridad_paredes_pieles": 7.5347,
+        "factor_seguridad_relleno": 15.0,
+        "factor_seguridad_pico_local": 5.1344,
+        "factor_seguridad_zona_apoyos": 7.3455,
+        "radio_critico_mm": 1.383,
+        "radio_apoyo_mm": 3.0,
+        "factor_seguridad_saturado": false,
+        "densidad_material_punto_critico": 1.0,
+        "tension_von_mises_max_MPa": 14.64,
+        "tension_von_mises_estructural_p99_MPa": 6.61,
+        "carga_rotura_estimada_N": 75.3,
+        "carga_rotura_paredes_pieles_N": 75.3,
+        "carga_primer_dano_relleno_N": 150.0,
+        "fuerza_exterior_para_rotura_por_Tsai_Wu": "Multiplicar la fuerza aplicada actualmente x 7.53"
+    },
+    "modelo": {
+        "n_elementos": 165554,
+        "tipo_elemento": "Tetraedro Lagrange orden 2 (cuadrático, anti-locking)",
+        "tamano_elemento_mm": 0.411,
+        "escala_homogenizacion_mm": 3.0,
+        "densidad_referencia_macizo": 0.997,
+        "material_calibrado": false,
+        "bbox_pieza_mm": [
+            177.3,
+            24.9,
+            2.13
+        ],
+        "alineacion_stl_gcode": {
+            "rotacion_deg": -0.0,
+            "error_medio_mm": 0.52,
+            "ambiguedad_simetria": true
+        },
+        "calidad_malla": {
+            "jacobiano_escalado_min": 0.018,
+            "jacobiano_escalado_media": 0.642,
+            "pct_tets_pobres": 0.09
+        },
+        "fidelidad_malla": {
+            "desviacion_max_mm": 0.0,
+            "volumen_malla_sobre_stl": 1.0,
+            "arista_objetivo_mm": 0.7
+        }
+    },
+    "caso_carga": {
+        "anclajes": [
+            {
+                "nombre": "Punzón",
+                "tipo_union": "ideal",
+                "tipo": "region",
+                "cara": null,
+                "coords": null,
+                "triangulos": [
+                    26,
+                    27
+                ],
+                "stl": "validacion/casos/viga_porter_2.55.stl",
+                "marco_stl": {
+                    "escala_stl": 1.0,
+                    "ctr_escala": [
+                        89.04000411746976,
+                        12.698621984953734,
+                        1.2504074907833271
+                    ],
+                    "R_orientacion": [
+                        [
+                            1.0,
+                            0.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            1.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    ],
+                    "c_orientacion": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                }
+            }
+        ],
+        "fuerzas": [
+            {
+                "nombre": "Apoyo izquierdo",
+                "vector_N": [
+                    0.0,
+                    0.0,
+                    5.0
+                ],
+                "magnitud_N": 5.0,
+                "area_aplicacion_mm2": 22.6,
+                "presion_MPa": 0.221,
+                "tipo": "region",
+                "cara": null,
+                "coords": null,
+                "normal": null,
+                "triangulos": [
+                    8,
+                    9
+                ],
+                "stl": "validacion/casos/viga_porter_2.55.stl",
+                "marco_stl": {
+                    "escala_stl": 1.0,
+                    "ctr_escala": [
+                        89.04000411746976,
+                        12.698621984953734,
+                        1.2504074907833271
+                    ],
+                    "R_orientacion": [
+                        [
+                            1.0,
+                            0.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            1.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    ],
+                    "c_orientacion": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                }
+            },
+            {
+                "nombre": "Apoyo derecho",
+                "vector_N": [
+                    0.0,
+                    0.0,
+                    5.0
+                ],
+                "magnitud_N": 5.0,
+                "area_aplicacion_mm2": 24.12,
+                "presion_MPa": 0.207,
+                "tipo": "region",
+                "cara": null,
+                "coords": null,
+                "normal": null,
+                "triangulos": [
+                    40,
+                    41
+                ],
+                "stl": "validacion/casos/viga_porter_2.55.stl",
+                "marco_stl": {
+                    "escala_stl": 1.0,
+                    "ctr_escala": [
+                        89.04000411746976,
+                        12.698621984953734,
+                        1.2504074907833271
+                    ],
+                    "R_orientacion": [
+                        [
+                            1.0,
+                            0.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            1.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    ],
+                    "c_orientacion": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                }
+            }
+        ]
+    },
+    "solver": {
+        "metodo": "Iterativo (CG + GAMG)",
+        "iteraciones_cg": 198,
+        "tolerancia_rtol": 1e-08,
+        "formulacion": "Elementos finitos en desplazamientos (Galerkin)",
+        "precondicionador": "Multigrid algebraico (GAMG) con espacio nulo de cuerpo rígido",
+        "convergido": true,
+        "carga_termica_activa": false,
+        "patron_infill": "grid",
+        "patron_fuente": "G-code",
+        "celda_relleno": "grid",
+        "angulo_relleno_deg": 0.0
+    },
+    "estadisticas_campo": {
+        "von_mises_MPa": {
+            "min": 0.0,
+            "media": 1.5,
+            "max": 14.64
+        },
+        "tsai_wu": {
+            "min": -0.075,
+            "media": 0.003,
+            "max": 0.092
+        }
+    },
+    "verificacion_equilibrio": {
+        "carga_aplicada_N": 10.0,
+        "reaccion_total_N": 10.0,
+        "residuo_N": 0.0,
+        "error_relativo_pct": 0.0,
+        "equilibrio_ok": true
+    },
+    "analisis_punto_critico": {
+        "coordenadas_xyz_mm": {
+            "X": 86.37,
+            "Y": 11.78,
+            "Z": 0.12
+        },
+        "valores_hashin_en_este_punto": {
+            "hashin_rotura_hilo": 0.0147,
+            "hashin_despegue_capas": 0.0325
+        },
+        "diagnostico_forense": "Ninguno (La pieza resiste perfectamente)"
+    },
+    "auditoria_uniones": [
+        {
+            "anclaje": "Punzón",
+            "tipo": "ideal",
+            "area_mm2": 51.28,
+            "reaccion_N": {
+                "Fx": -0.0,
+                "Fy": -0.0,
+                "Fz": -10.0,
+                "Total": 10.0
+            },
+            "estado": "OK",
+            "detalle": "Resistencia teórica infinita"
+        }
+    ],
+    "alertas": [
+        "AVISO (MATERIAL SIN CALIBRAR): las resistencias son de literatura, no del filamento y la impresora con que se imprime. Frente a ensayos publicados, la rigidez sale a ±8 %, pero la carga de rotura entre el 48 % y el 120 % de la medida: el FoS es orientativo y puede ser optimista hasta un 20 %. Para usar el FoS como dato de diseño, calibra el material con 3-5 probetas (calibrar.py)."
+    ]
+}
