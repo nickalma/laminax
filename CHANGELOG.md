@@ -42,6 +42,13 @@ All notable changes are listed here. The project follows [semantic versioning](h
 - Meshing (`laminax.py mesh`, the Mesh button) no longer needs supports and loads; only running does.
 
 ### Fixed
+- STLs made of long sliver triangles (common in some CAD exports) could give a mesh true to the shape but
+  with 1–2 % degenerate tetrahedra, on which the solver did not converge. The mesher now also requires
+  a clean mesh (at most 0.5 % poor tetrahedra) and has a remeshing strategy bound to the original
+  surface for these files. Found on a door stopper exported with 1615 slivers out of 1800 triangles.
+- The coarse-mesh warning suggested a `mesh.surface_edge_mm` that could be larger than the current one;
+  it now scales the current surface edge down. Solver failure messages are in English and point to the
+  mesh quality.
 - Reading the material from a long G-code used far more memory than needed (4.1 GB for a 190 mm hanger
   with 4 million samples); compact index types and freeing temporaries bring it to 2.5 GB with identical
   results. The memory pre-check now also estimates this meshing peak, not only the solve.

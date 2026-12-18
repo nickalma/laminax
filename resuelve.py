@@ -722,6 +722,8 @@ try:
     else:
         ksp = _ksp_iterativo(pc_tipo)
 
+    _ETIQUETA = {"Desplazamiento_Mecanico": "the mechanical load case", "Desplazamiento_Termico": "the thermal load case"}
+
     def resolver_rhs(L_expr, nombre):
         b = assemble_vector(fem.form(L_expr))
         apply_lifting(b, [a_form], bcs=[bcs])
@@ -736,13 +738,13 @@ try:
         if directo:
             # LU YA era el método pedido y falló: no hay nada más que escalar (sistema
             # singular -> probable movimiento de sólido rígido). No tiene sentido reintentar.
-            raise RuntimeError(f"The direct solver (LU) did not converge for '{nombre}'. "
-                               f"Probably a rigid-body motion (not enough supports).")
+            raise RuntimeError(f"The direct solver (LU) did not converge for {_ETIQUETA.get(nombre, nombre)}. "
+                               f"Probably a rigid-body motion (not enough supports) or a degenerate mesh.")
 
         # --- Escalón 2: GAMG con suavizador SOR (robusto con alto contraste de rigidez) ---
         razon = ksp.getConvergedReason()
         if pc_tipo == "gamg":
-            print0(f"   ⚠ CG+GAMG did not converge for '{nombre}' (reason {razon}); trying GAMG with "
+            print0(f"   ⚠ CG+GAMG did not converge for {_ETIQUETA.get(nombre, nombre)} (reason {razon}); trying GAMG with "
                    f"an SOR smoother...")
             ksp_sor = _ksp_iterativo("gamg", suavizador_sor=True)
             ksp_sor.solve(b, uh.x.petsc_vec)
@@ -757,7 +759,7 @@ try:
         otro_pc = "hypre" if pc_tipo != "hypre" else "gamg"
         hypre_dof_limit = int(avanzado(config, "limite_gdl_hypre"))
         if otro_pc != "hypre" or ndofs <= hypre_dof_limit:
-            print0(f"   ⚠ The iterative solver did not converge for '{nombre}' (reason {razon}); "
+            print0(f"   ⚠ The iterative solver did not converge for {_ETIQUETA.get(nombre, nombre)} (reason {razon}); "
                    f"trying CG+{otro_pc.upper()}...")
             ksp2 = _ksp_iterativo(otro_pc)
             ksp2.solve(b, uh.x.petsc_vec)
@@ -766,14 +768,14 @@ try:
                 return uh, ksp2.getIterationNumber(), otro_pc
 
         # --- Escalón 3: ambos multigrids agotados -> LU, acotado por nº de DOF ---
-        print0(f"   ⚠ No iterative solver converged for '{nombre}'; retrying with the direct solver (LU)...")
-        _comprobar_limite_lu(f"(Los solvers iterativos divergieron en '{nombre}'.)")
+        print0(f"   ⚠ No iterative solver converged for {_ETIQUETA.get(nombre, nombre)}; retrying with the direct solver (LU)...")
+        _comprobar_limite_lu(f"The iterative solvers did not converge for {_ETIQUETA.get(nombre, nombre)}.")
         ksp_lu = _ksp_directo()
         ksp_lu.solve(b, uh.x.petsc_vec)
         uh.x.scatter_forward()
         if ksp_lu.getConvergedReason() < 0:
-            raise RuntimeError(f"Neither the multigrid solvers nor LU converged for '{nombre}'. "
-                               f"Probably a rigid-body motion (not enough supports).")
+            raise RuntimeError(f"Neither the multigrid solvers nor LU converged for {_ETIQUETA.get(nombre, nombre)}. "
+                               f"Probably a rigid-body motion (not enough supports) or a degenerate mesh.")
         return uh, -1, "lu"   # -1 marca que se usó el solver directo
 
     # 1. Desplazamiento por fuerzas mecánicas (siempre)
@@ -801,7 +803,8 @@ try:
 except RuntimeError as e:
     print0("\n✗ The linear solver (PETSc) failed to solve the system.")
     print0("   -> LIKELY CAUSES: not enough supports (the part is free to move), a disconnected piece "
-           "of the part, or a system too large or ill-conditioned for the solver.")
+           "of the part, or an ill-conditioned system: check the mesh quality line in step 1 (many poor "
+           "or flat tetrahedra) and try another mesh.level or mesh.surface_edge_mm.")
     print0(f"   -> Technical detail: {e}")
     sys.exit(1)
 
@@ -1446,10 +1449,15 @@ if fos_pico < 0.5 * fos_pieza and fos_pico < 2.0:
 # El promedio solo es fiable si los elementos son menores que el radio crítico. Medido en el
 # gancho: con h = 1.4 radios el FoS sale un 30 % optimista respecto a la malla fina.
 if voxel_size > 0.7 * radio_critico:
+    # Lo que se ajusta es la arista de SUPERFICIE (mesh.surface_edge_mm); el tamaño medio de elemento
+    # le es proporcional (0,6-0,7 veces). Se recomienda bajar la arista actual en la proporción que falta.
+    _arista = float(_datos_meta["fidelidad_objetivo_mm"]) if "fidelidad_objetivo_mm" in _datos_meta.files else voxel_size / 0.65
+    _sugerida = max(0.1, np.floor(10 * 0.9 * _arista * 0.7 * radio_critico / voxel_size) / 10)
     reporte["alertas"].append(
         f"WARNING (MESH): elements of {voxel_size:.2f} mm are coarse for the critical radius of "
         f"{radio_critico:.2f} mm. The FoS may be up to 30 % optimistic. Confirm it with a "
-        f"finer mesh (mesh.surface_edge_mm ≈ {radio_critico:.1f}) or with mesh.check_convergence."
+        f"finer mesh (mesh.level custom, mesh.surface_edge_mm ≈ {_sugerida:.1f}; now {_arista:.2f}) "
+        f"or with mesh.check_convergence."
     )
 
 # Zona de apoyos: aquí el modelo es un empotramiento ideal, no la sujeción real.

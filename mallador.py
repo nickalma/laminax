@@ -65,15 +65,35 @@ def _preparar_superficie(stl_in, objetivo, salida):
 
 # Estrategias de remallado, en orden: (partir de la superficie subdividida, factor sobre el objetivo,
 # iteraciones). La segunda es la que se usaba siempre antes; hay piezas en las que es la que sale limpia.
-ESTRATEGIAS = ((True, 1.0, 8), (False, 1.0, 6), (True, 0.93, 10), (True, 1.07, 10))
+# La quinta ata el remallado a la superficie original (checksurfdist): en un STL de astillas (un tope
+# de puerta: 1615 de 1800 triángulos con aspecto > 10) las subdivididas redondeaban el filo 0,86 mm y
+# la segunda, fiel, dejaba triángulos de aspecto 44 y un 1,5 % de tetraedros degenerados con los que
+# el solver no convergía; esta sale fiel (0,18 mm) y limpia (0,2 %).
+ESTRATEGIAS = ((True, 1.0, 8), (False, 1.0, 6), (True, 0.93, 10), (True, 1.07, 10), (True, 1.0, 8, 0.15))
+# Malla aceptable: fiel a la forma Y con pocos tetraedros malos (jacobiano escalado < 0,1). En las piezas
+# reales probadas salen 0,1-0,4 %; por encima de esto el solver iterativo empieza a no converger.
+MAX_PCT_MALOS = 0.5
 
 
-def _remallar(origen, longitud, iteraciones, destino):
-    """Remallado isótropo. Devuelve cuántas caras se cortan entre sí en el resultado."""
+def _pct_malos(grid):
+    try:
+        try:
+            sj = np.asarray(grid.cell_quality("scaled_jacobian").cell_data["scaled_jacobian"])
+        except Exception:
+            sj = np.asarray(grid.compute_cell_quality(quality_measure="scaled_jacobian").cell_data["CellQuality"])
+        return 100.0 * float((sj < 0.1).mean())
+    except Exception:
+        return 0.0
+
+
+def _remallar(origen, longitud, iteraciones, destino, distancia_max=None):
+    """Remallado isótropo. Devuelve cuántas caras se cortan entre sí en el resultado.
+    `distancia_max` (mm) ata los vértices a la superficie original."""
     import pymeshlab as ml
     ms = ml.MeshSet()
     ms.load_new_mesh(origen)
-    ms.meshing_isotropic_explicit_remeshing(targetlen=ml.PureValue(longitud), iterations=iteraciones)
+    extra = ({"checksurfdist": True, "maxsurfdist": ml.PureValue(distancia_max)} if distancia_max else {})
+    ms.meshing_isotropic_explicit_remeshing(targetlen=ml.PureValue(longitud), iterations=iteraciones, **extra)
     cortes = _caras_que_se_cortan(ms)
     ms.save_current_mesh(destino)
     return cortes
@@ -257,7 +277,7 @@ def main():
     # Hasta aquí se acepta sin buscar más: achaflanar una arista viva al remallar mueve la superficie
     # ~0,1-0,3 del tamaño de elemento. Una muesca o una pared comida, más.
     tolerancia = 0.35 * objetivo
-    mejor = None          # (desviación, volumen relativo, puntos, tetraedros, avisos)
+    mejor = None          # (clave de orden, volumen relativo, puntos, tetraedros, avisos, etiqueta)
     con_cortes = []
 
     def probar(ruta, con_meshfix, etiqueta):
@@ -274,14 +294,19 @@ def main():
         if con_meshfix:
             avisos = avisos + ["AVISO: the surface was repaired with MeshFix before filling the "
                                "volume; check the mesh fidelity."]
-        if mejor is None or desv < mejor[0]:
-            mejor = (desv, vol_rel, puntos, tets, avisos, etiqueta)
-        return desv <= tolerancia
+        malos = _pct_malos(grid)
+        fiel, limpia = desv <= tolerancia, malos <= MAX_PCT_MALOS
+        # Orden de preferencia: fiel y limpia > fiel > la que menos se separa
+        clave = (0 if fiel and limpia else 1 if fiel else 2, malos if fiel else desv)
+        if mejor is None or clave < mejor[0]:
+            mejor = (clave, vol_rel, puntos, tets, avisos, etiqueta, desv)
+        return fiel and limpia
 
     hecho = False
-    for k, (subdividir, factor, iteraciones) in enumerate(ESTRATEGIAS):
+    for k, (subdividir, factor, iteraciones, *atar) in enumerate(ESTRATEGIAS):
         ruta = f"{salida}.s{k}.stl"
-        cortes = _remallar(subdividida if subdividir else sin_subdividir, factor * objetivo, iteraciones, ruta)
+        cortes = _remallar(subdividida if subdividir else sin_subdividir, factor * objetivo, iteraciones, ruta,
+                           atar[0] * objetivo if atar else None)
         if cortes:
             con_cortes.append((cortes, k, ruta))
             continue
@@ -305,7 +330,7 @@ def main():
               "watertight or self-intersecting. Repair the STL in your CAD or try another element size.", flush=True)
         sys.exit(1)
 
-    desv, vol_rel, puntos, tets, avisos, etiqueta = mejor
+    _, vol_rel, puntos, tets, avisos, etiqueta, desv = mejor
     for a in avisos:
         print(a, flush=True)
     grid = pv.UnstructuredGrid({pv.CellType.TETRA: tets}, puntos)

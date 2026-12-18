@@ -102,7 +102,7 @@ def main():
     t0 = time.perf_counter()
     print("LAMINAX — full analysis")
     print(f"   Config:   {args.config}")
-    print(f"   Material: {args.mat}")
+    print(f"   Material: {os.path.basename(args.mat)}")
     if args.convergencia:
         print("   + mesh convergence study")
 
