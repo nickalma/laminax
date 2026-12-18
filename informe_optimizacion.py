@@ -100,8 +100,10 @@ def construir(pdf_path, config, datos):
         fos_txt = _fos_txt(opt)
         rec = (f"<b>Recommendation.</b> Print the part with an infill density of "
                f"<b>{dens_txt}</b>. It keeps a safety factor of <b>{fos_txt}</b> "
-               f"(≥ {fos_obj:g}) and reduces the material from <b>{m_base:.1f} g</b> to "
-               f"<b>{opt['masa_g']:.1f} g</b>, <b>{ahorro:.0f}% less</b>.")
+               + (f"(≥ {fos_obj:g}) and reduces the material from <b>{m_base:.1f} g</b> to "
+                  f"<b>{opt['masa_g']:.1f} g</b>, <b>{ahorro:.0f}% less</b>." if ahorro >= 0.5 else
+                  f"(≥ {fos_obj:g}): the printed infill is already the lightest that meets the target "
+                  f"(<b>{opt['masa_g']:.1f} g</b>)."))
         if not coinciden and minimo:
             suelo_str = f"{suelo_pct:g}%" if suelo_pct else "the printable limit"
             rec += (f" Structurally the part would meet the target with less infill "
@@ -205,7 +207,7 @@ def main():
         config = json.load(f)
     opt_json = os.path.join(rutas.RESULTADOS, "optimizacion.json")
     if not os.path.exists(opt_json):
-        raise SystemExit("✗ RESULTADOS/optimizacion.json does not exist. Run optimizar.py first.")
+        raise SystemExit(f"✗ {opt_json} does not exist. Run optimizar.py first.")
     with open(opt_json) as f:
         datos = json.load(f)
 

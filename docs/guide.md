@@ -124,10 +124,24 @@ python calibrar.py --ensayos CALIBRACION/ensayos.json  # fits the strengths and 
 
 Coupons printed flat set the in-plane strengths; coupons printed standing set the strengths between
 layers. Each coupon is simulated with its own STL and G-code, so the walls, skins and radii of a real
-coupon are accounted for. The calibrated material drops the "uncalibrated" warning. (The messages of
-`calibrar.py` are still partly in Spanish.)
+coupon are accounted for. Each coupon entry points to the `engine_config.json` that `laminax.py run`
+writes in the coupon project's results folder. The calibrated material drops the "uncalibrated"
+warning. Your test files stay in `CALIBRACION/`, which git ignores.
 
-## 8. Memory and disk
+## 8. Finding the lightest infill
+
+Once a part works, `optimizar.py` sweeps the infill density without re-slicing (walls and skin stay
+as printed) and finds the lightest infill that still meets the target FoS:
+
+```bash
+python optimizar.py --config .trabajo/projects/my_part/engine_config.json --mat MATERIALES/pla.json --fos 2.0
+```
+
+It writes a chart and a short PDF to `.trabajo/results/`. Very low densities do not print reliably,
+so the recommendation never goes below `--relleno-recomendado-pct` (10 % by default; Grid needs about
+15 %). Re-slice at the recommended density and run the part again to confirm.
+
+## 9. Memory and disk
 
 `validate` and the interface show the memory a run needs, for meshing and for solving, against your
 RAM. The mesh size is capped per level (`coarse` 60 k, `normal` 150 k, `fine` 450 k tetrahedra); a
@@ -136,7 +150,7 @@ normal run of a palm-sized part takes 1–2.5 GB and under a minute.
 Everything LAMINAX writes is in `.trabajo/` (or `$LAMINAX_WORKDIR`); the cache is capped at 2 GB.
 `python laminax.py clean` empties it.
 
-## 9. When something goes wrong
+## 10. When something goes wrong
 
 - Errors are messages, never Python tracebacks; the details go to `.trabajo/last_error.log`. Please
   attach that file when you report a bug.

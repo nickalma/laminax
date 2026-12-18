@@ -54,6 +54,10 @@ All notable changes are listed here. The project follows [semantic versioning](h
 - The thermal load help said "uniform temperature change"; it is a linear gradient in height (warping).
 - tetgen left `_skipped.face`/`_skipped.node` in the current folder; they now go to the work folder and
   are removed.
+- `calibrar.py` wrote its `CALIBRACION/` folder outside the repository, in its parent folder. It is
+  now inside the repository and ignored by git.
+- `calibrar.py`, `optimizar.py` and the optimisation report speak English; the report no longer says
+  "from 8.9 g to 8.9 g, 0 % less" when the printed infill is already the lightest.
 - `laminar.py` reported the placeholder print time of CuraEngine's header; it now reads the real one.
 - When more than 10 % of the skin was printed over a gap (bridging), the report did not say that this
   cautious assumption drives the result. It now warns and points to `print.bridge_skin` to see the

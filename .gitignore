@@ -26,3 +26,6 @@ _skipped.node
 
 # Local editor/assistant settings
 .claude/
+
+# Your calibration tests (calibrar.py)
+CALIBRACION/

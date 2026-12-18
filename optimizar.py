@@ -13,8 +13,8 @@ NO cambia; solo el relleno. La masa se recalcula separando shell (fijo) + rellen
 El FoS se evalúa con la tensión en el material, así que la resistencia del relleno baja con su
 densidad igual que la rigidez. Es conservador: el entramado suele aguantar algo más hasta romper.
 
-Uso:
-  python optimizar.py --config config_hanger1.json --mat MATERIALES/pla.json
+Uso (el engine_config.json lo escribe laminax.py run en la carpeta de resultados):
+  python optimizar.py --config .trabajo/projects/<nombre>/engine_config.json --mat MATERIALES/pla.json
   python optimizar.py --config ... --mat ... --fos 2.0 --escalas 0.2 0.4 0.6 0.8 1.0
 """
 import os
@@ -42,7 +42,7 @@ def _run(cmd, env_extra=None, tolerar_fallo=False):
         env.update(env_extra)
     r = subprocess.run([PY] + cmd, cwd=AQUI, capture_output=True, text=True, env=env)
     if r.returncode != 0 and not tolerar_fallo:
-        raise RuntimeError(f"Falló {' '.join(cmd)}:\n{(r.stderr or r.stdout)[-600:]}")
+        raise RuntimeError(f"Failed: {' '.join(cmd)}:\n{(r.stderr or r.stdout)[-600:]}")
     return r.returncode == 0
 
 
@@ -83,23 +83,23 @@ def _resultado(report_path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LAMINAX — Optimización de relleno (min. material con FoS)")
-    ap.add_argument("--config", default="config.json")
+    ap = argparse.ArgumentParser(description="LAMINAX — infill optimisation: the lightest infill that meets a target FoS")
+    ap.add_argument("--config", default="config.json",
+                    help="engine_config.json written by laminax.py run in the results folder")
     ap.add_argument("--mat", default="MATERIALES/pla.json")
     ap.add_argument("--fos", type=float, default=None,
-                    help="FoS objetivo (por defecto: informe.fos_objetivo del config, o 1.5)")
+                    help="Target FoS (default: the one in the config, or 1.5)")
     ap.add_argument("--escalas", nargs="*", type=float, default=None,
-                    help="Factores de densidad de relleno a barrer (relativos a lo impreso)")
+                    help="Infill density factors to sweep (relative to the printed one)")
     ap.add_argument("--nivel-barrido", type=int, default=3, dest="nivel_barrido",
-                    help="Nivel de malla (1-6) para el barrido: grueso = rápido y robusto "
-                         "(es una comparación de TENDENCIA; el óptimo se confirma luego a malla fina)")
+                    help="Internal mesh level (1-6) for the sweep: coarse = fast and robust "
+                         "(it compares a TREND; confirm the optimum on a fine mesh afterwards)")
     ap.add_argument("--relleno-recomendado-pct", type=float, default=10.0,
                     dest="suelo_pct",
-                    help="Suelo de relleno IMPRIMIBLE en %% absoluto (por defecto 10). El "
-                         "'mínimo' estructural puede quedar por debajo, pero el 'recomendado' "
-                         "no baja de aquí: densidades muy bajas no son fiables de imprimir y "
-                         "dependen mucho del patrón (Grid necesita ~15%%, Gyroid/Crosshatch "
-                         "aguantan con ~7-8%%). Ajústalo al patrón de la pieza.")
+                    help="Lowest PRINTABLE infill, in absolute %% (default 10). The structural "
+                         "'minimum' may be below it, but the 'recommended' one never is: very low "
+                         "densities print unreliably and depend a lot on the pattern (Grid needs "
+                         "~15%%, Gyroid/Crosshatch hold at ~7-8%%). Set it for the part's pattern.")
     args = ap.parse_args()
 
     with open(os.path.join(AQUI, args.config)) as f:
@@ -111,8 +111,8 @@ def main():
     densidad = float(config.get("fabricacion", {}).get("densidad_g_cm3", 1.24))
     gcode = config["archivos"]["input_gcode"]
 
-    print("🎯 LAMINAX — Optimización de relleno")
-    print(f"   FoS objetivo: {fos_obj:g}   |   densidades (×impreso): {escalas}")
+    print("🎯 LAMINAX — infill optimisation")
+    print(f"   Target FoS: {fos_obj:g}   |   densities (× printed): {escalas}")
 
     # Config del BARRIDO: malla más gruesa (comparación de tendencia, rápida y robusta;
     # así el solver directo cabe bajo el límite de DOF si el iterativo diverge a baja
@@ -129,7 +129,7 @@ def main():
         json.dump(cfg, f)
 
     # 1) Malla + material UNA vez (el barrido reutiliza este caché) -----------------
-    print(f"   Preparando la pieza (malla nivel {cfg['malla']['nivel_malla']} + material) una vez...")
+    print(f"   Preparing the part once (mesh level {cfg['malla']['nivel_malla']} + material)...")
     _run(["prepara_pieza.py", "--config", tmp_cfg])
 
     v_shell, v_infill = _volumenes_por_tipo(gcode)
@@ -143,11 +143,11 @@ def main():
         suelo_escala = (suelo_pct / 100.0) / d0
         if not any(abs(e - suelo_escala) < 1e-3 for e in escalas):
             escalas = sorted(escalas + [round(suelo_escala, 4)])
-            print(f"   (suelo imprimible {suelo_pct:g}% ≈ ×{suelo_escala:.2f} añadido al barrido)")
+            print(f"   (printable floor {suelo_pct:g}% ≈ ×{suelo_escala:.2f} added to the sweep)")
 
     # 2) Barrido: re-resolver escalando la densidad de relleno ----------------------
     serie = []
-    print(f"   {'×impreso':>9} {'infill≈':>8} {'masa(g)':>8} {'FoS':>8} {'cumple':>7}")
+    print(f"   {'×printed':>9} {'infill≈':>8} {'mass(g)':>8} {'FoS':>8} {'meets':>7}")
     for lam in escalas:
         # A baja densidad el contraste de rigidez dispara el iterativo; la malla del barrido
         # es GRUESA, así que dejamos que el solver directo (LU) actúe sin el tope de DOF
@@ -161,7 +161,7 @@ def main():
             serie.append({"escala": lam, "densidad_infill_aprox_pct": (round(100*d0*lam, 1) if d0 else None),
                           "masa_g": round(m, 2), "fos": None, "fos_saturado": False,
                           "cumple": False, "vm_p99_MPa": None, "desplazamiento_mm": None,
-                          "nota": "el solver no convergió a esta densidad"})
+                          "nota": "the solver did not converge at this density"})
             print(f"   {lam:>9.2f} {dens_abs:>8} {m:>8.1f} {'n/conv':>8} {'—':>7}")
             continue
         r = _resultado(os.path.join(AQUI, tmp_rep))
@@ -171,7 +171,7 @@ def main():
                       "masa_g": round(m, 2), "fos": round(r["fos"], 3),
                       "fos_saturado": r["fos_saturado"], "cumple": cumple,
                       "vm_p99_MPa": r["vm_p99_MPa"], "desplazamiento_mm": r["desplazamiento_mm"]})
-        print(f"   {lam:>9.2f} {dens_abs:>8} {m:>8.1f} {fos_txt:>8} {'sí' if cumple else 'no':>7}")
+        print(f"   {lam:>9.2f} {dens_abs:>8} {m:>8.1f} {fos_txt:>8} {'yes' if cumple else 'no':>7}")
 
     serie_ok = [s for s in serie if s["fos"] is not None]
 
@@ -206,17 +206,17 @@ def main():
     if recomendado:
         ahorro = 100.0 * (base["masa_g"] - recomendado["masa_g"]) / max(base["masa_g"], 1e-9)
         if not coinciden and minimo:
-            print(f"   Mínimo estructural: relleno {_dens(minimo)} (FoS {_fos(minimo)}) "
-                  f"→ {minimo['masa_g']:.1f} g. Por debajo del suelo imprimible {suelo_pct:g}%.")
-        print(f"✅ RECOMENDADO (imprimible): densidad de relleno {_dens(recomendado)} "
-              f"cumple FoS≥{fos_obj:g} (FoS {_fos(recomendado)}).")
-        print(f"   Masa: {recomendado['masa_g']:.1f} g vs {base['masa_g']:.1f} g impreso "
-              f"→ AHORRO de material del {ahorro:.0f}%.")
+            print(f"   Structural minimum: infill {_dens(minimo)} (FoS {_fos(minimo)}) "
+                  f"→ {minimo['masa_g']:.1f} g. Below the printable floor of {suelo_pct:g}%.")
+        print(f"✅ RECOMMENDED (printable): infill density {_dens(recomendado)} "
+              f"meets FoS ≥ {fos_obj:g} (FoS {_fos(recomendado)}).")
+        print(f"   Mass: {recomendado['masa_g']:.1f} g vs {base['masa_g']:.1f} g printed "
+              f"→ saves {ahorro:.0f}% of the material.")
         if coinciden:
-            print(f"   (el mínimo estructural ya es imprimible: mínimo = recomendado)")
+            print(f"   (the structural minimum is already printable: minimum = recommended)")
     else:
-        print(f"⚠️  Ninguna densidad barrida cumple FoS≥{fos_obj:g}. La pieza necesita MÁS "
-              f"relleno (o rediseño): sube el rango de --escalas por encima de 1.0.")
+        print(f"⚠️  No density in the sweep meets FoS ≥ {fos_obj:g}. The part needs MORE "
+              f"infill (or a redesign): extend --escalas above 1.0.")
     print("=" * 60)
 
     salida = {"pieza": os.path.basename(config["archivos"]["input_stl"]),
@@ -225,31 +225,31 @@ def main():
               "suelo_imprimible_pct": suelo_pct,
               "minimo": minimo, "recomendado": recomendado, "coinciden": coinciden,
               "optimo": recomendado,   # compat: el "óptimo" que se recomienda es el imprimible
-              "nota": ("La resistencia del relleno se escala con la misma ley que su rigidez: "
-                       "el criterio es conservador a baja densidad.")}
+              "nota": ("The infill strength is scaled with the same law as its stiffness: "
+                       "the criterion is conservative at low density.")}
     with open(os.path.join(rutas.RESULTADOS, "optimizacion.json"), "w") as f:
         json.dump(salida, f, indent=2, ensure_ascii=False)
     os.makedirs(os.path.join(rutas.RESULTADOS, "render"), exist_ok=True)
     _grafica(serie, base, minimo, recomendado, fos_obj,
              os.path.join(rutas.RESULTADOS, "render/optimizacion.png"))
-    print("   -> RESULTADOS/optimizacion.json  +  render/optimizacion.png")
+    print(f"   -> {os.path.join(rutas.RESULTADOS, 'optimizacion.json')}  +  render/optimizacion.png")
 
     # Informe PDF de la optimización
     try:
         _run(["informe_optimizacion.py", "--config", args.config])
-        print("   -> RESULTADOS/informe_optimizacion.pdf")
+        print(f"   -> {os.path.join(rutas.RESULTADOS, 'informe_optimizacion.pdf')}")
     except Exception as e:
-        print(f"   (aviso: no se generó el PDF de optimización: {e})")
+        print(f"   (warning: the optimisation PDF was not written: {e})")
 
     # 4) Restaurar el caso IMPRESO a malla FINA (informe/caché coherentes con lo real) --
-    print("   Restaurando el caso impreso (malla canónica)...")
+    print("   Restoring the printed case (its own mesh)...")
     _run(["prepara_pieza.py", "--config", args.config])
     _run(["resuelve.py", "--config", args.config, "--mat", args.mat])
     for f in (tmp_cfg, tmp_rep):
         p = os.path.join(AQUI, f)
         if os.path.exists(p):
             os.remove(p)
-    print("✅ Optimización completada.")
+    print("✅ Optimisation finished.")
 
 
 def _grafica(serie, base, minimo, recomendado, fos_obj, png):
@@ -264,31 +264,31 @@ def _grafica(serie, base, minimo, recomendado, fos_obj, png):
         fos = [min(s["fos"], 15) for s in serie]
         masa = [s["masa_g"] for s in serie]
         fig, ax1 = plt.subplots(figsize=(7.2, 4.4))
-        ax1.plot(x, fos, "-o", color="#0E454E", label="Factor de seguridad")
-        ax1.axhline(fos_obj, ls="--", lw=1.3, color="#C0473A", label=f"FoS objetivo = {fos_obj:g}")
-        ax1.set_xlabel("Densidad de relleno (relativa a la impresa)")
-        ax1.set_ylabel("Factor de seguridad", color="#0E454E")
+        ax1.plot(x, fos, "-o", color="#0E454E", label="Safety factor")
+        ax1.axhline(fos_obj, ls="--", lw=1.3, color="#C0473A", label=f"Target FoS = {fos_obj:g}")
+        ax1.set_xlabel("Infill density (relative to the printed one)")
+        ax1.set_ylabel("Safety factor", color="#0E454E")
         ax1.tick_params(axis="y", labelcolor="#0E454E")
         ax2 = ax1.twinx()
-        ax2.plot(x, masa, "-s", color="#EA9A33", label="Masa (g)")
-        ax2.set_ylabel("Masa (g)", color="#EA9A33")
+        ax2.plot(x, masa, "-s", color="#EA9A33", label="Mass (g)")
+        ax2.set_ylabel("Mass (g)", color="#EA9A33")
         ax2.tick_params(axis="y", labelcolor="#EA9A33")
         coinciden = bool(minimo and recomendado and
                          abs(minimo["escala"] - recomendado["escala"]) < 1e-9)
         if minimo and not coinciden:
             ax1.axvline(minimo["escala"], ls=":", lw=1.2, color="#7E8990")
-            ax1.annotate("mínimo", (minimo["escala"], fos_obj),
+            ax1.annotate("minimum", (minimo["escala"], fos_obj),
                          textcoords="offset points", xytext=(6, 8), fontsize=9, color="#7E8990")
         if recomendado:
             ax1.axvline(recomendado["escala"], ls="--", lw=1.4, color="#0E454E")
-            ax1.annotate("recomendado", (recomendado["escala"], fos_obj),
+            ax1.annotate("recommended", (recomendado["escala"], fos_obj),
                          textcoords="offset points", xytext=(6, 8), fontsize=9, color="#0E454E")
-        ax1.set_title("Optimización de relleno: material vs. factor de seguridad")
+        ax1.set_title("Infill optimisation: material vs. safety factor")
         for s in ("top",):
             ax1.spines[s].set_visible(False); ax2.spines[s].set_visible(False)
         fig.tight_layout(); fig.savefig(png, dpi=130); plt.close(fig)
     except Exception as e:
-        print(f"   (no se pudo dibujar la gráfica: {e})")
+        print(f"   (the chart could not be drawn: {e})")
 
 
 if __name__ == "__main__":
