@@ -8,7 +8,7 @@ import hashlib
 
 # Versión del motor: se estampa en cada reporte para trazabilidad (¿con qué versión se
 # generó este informe? ¿con qué ficheros exactos?). Subirla en cada release relevante.
-LAMINAX_VERSION = "0.11.0"
+from version import VERSION as LAMINAX_VERSION
 import rutas  # noqa: F401  (carpeta de trabajo y caché JIT, antes que dolfinx)
 from mpi4py import MPI
 import ufl

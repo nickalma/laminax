@@ -22,7 +22,7 @@ import rutas     # noqa: E402  (antes que nada que importe dolfinx)
 import ajustes   # noqa: E402
 import comprobaciones  # noqa: E402
 
-VERSION = "1.0.0.dev0"
+from version import VERSION  # noqa: E402
 
 
 def _gb(n):
