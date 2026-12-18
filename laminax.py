@@ -87,7 +87,7 @@ def cmd_validate(a):
     if s_mm is not None and g_mm is not None:
         print(f"   STL:       {info['stl_triangulos']:,} triangles, {' × '.join(f'{v:.1f}' for v in s_mm)} mm")
         print(f"   G-code:    {info['gcode_capas']} layers, printed {' × '.join(f'{v:.1f}' for v in g_mm)} mm")
-    print(f"   memory:    up to {_gb(info['memoria_max'])} at the mesh limit")
+    print(f"   memory:    up to {_gb(info['memoria_max'])} (meshing {_gb(info.get('memoria_malla', 0))}, solving {_gb(info['memoria_solve'])} at the mesh limit)")
 
 
 def preparar(ruta, solo_malla=False):

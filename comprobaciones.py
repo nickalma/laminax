@@ -24,6 +24,13 @@ from gcode import clasificar_tipo
 BYTES_POR_GDL = 3000
 BYTES_BASE = 250 * 1024 ** 2
 GDL_POR_TET = {1: 3 * 0.20, 2: 4.67}   # P2: medido (271 719 / 58 195); P1: ~0,2 nodos por tet ×3
+# Mallado + mapa de material (prepara_pieza): medido en un gancho, una escuadra y un colgador
+# (0,7 / 2,2 / 2,5 GB). Manda el número de muestras del G-code (una cada 0,2 mm de trayectoria
+# extruida) y las celdas de la rejilla de material (tope de 16 M en material.mapa_material).
+MALLA_BASE = 340 * 1024 ** 2
+MALLA_POR_MUESTRA = 330
+MALLA_POR_CELDA = 62
+MAX_CELDAS_MATERIAL = 16_000_000
 
 
 # ----------------------------------------------------------------------------- STL
@@ -61,7 +68,7 @@ def escanear_gcode(ruta, max_lineas=20_000_000):
     """Una pasada rápida: lo que hace falta para avisar antes de leer el material en serio."""
     r = {"lineas": 0, "extrusiones": 0, "tipos": set(), "herramientas": set(), "pulgadas": False,
          "e_relativa": False, "min": np.full(3, np.inf), "max": np.full(3, -np.inf), "capas_z": set(),
-         "arcos": 0, "puntos": []}
+         "arcos": 0, "puntos": [], "longitud_mm": 0.0}
     paso, cuenta = 1, 0
     num = re.compile(r"([XYZE])(-?\d*\.?\d+)")
     x = y = z = 0.0
@@ -103,6 +110,7 @@ def escanear_gcode(ruta, max_lineas=20_000_000):
                         e_prev = float(v)
             elif c in ("G0", "G1", "G2", "G3"):
                 d = dict(num.findall(s.split(";", 1)[0]))
+                x0, y0, z0 = x, y, z
                 if rel_xyz:
                     x += float(d.get("X", 0)); y += float(d.get("Y", 0)); z += float(d.get("Z", 0))
                 else:
@@ -113,6 +121,7 @@ def escanear_gcode(ruta, max_lineas=20_000_000):
                     e_prev = e if not r["e_relativa"] else e_prev
                     if de > 1e-6 and c != "G0" and tipo > 0:      # solo la pieza: sin falda, brim, soportes
                         r["extrusiones"] += 1
+                        r["longitud_mm"] += ((x - x0) ** 2 + (y - y0) ** 2 + (z - z0) ** 2) ** 0.5
                         r["herramientas"].add(herramienta_activa)
                         p = np.array([x, y, z])
                         r["min"] = np.minimum(r["min"], p)
@@ -168,6 +177,14 @@ def ram_total():
 def estimar_memoria(n_tets, orden):
     gdl = n_tets * GDL_POR_TET.get(orden, GDL_POR_TET[2])
     return int(gdl), int(BYTES_BASE + BYTES_POR_GDL * gdl)
+
+
+def estimar_memoria_malla(longitud_mm, dims_mm, altura_capa_mm, paso_mm=0.2, celda_mm=0.2):
+    """Pico de memoria al mallar y leer el material del G-code (antes de resolver)."""
+    muestras = longitud_mm / paso_mm
+    L = np.asarray(dims_mm, float) + 2.0
+    celdas = min(float(np.prod(L)) / (celda_mm * celda_mm * max(altura_capa_mm, 0.05)), MAX_CELDAS_MATERIAL)
+    return int(MALLA_BASE + MALLA_POR_MUESTRA * muestras + MALLA_POR_CELDA * celdas)
 
 
 # ----------------------------------------------------------------------------- todo junto
@@ -241,6 +258,9 @@ def comprobar(p, carpeta, tets_previstos=None):
     info["gcode_extrusiones"], info["gcode_capas"] = g["extrusiones"], len(g["capas_z"])
     dims_g = g["max"] - g["min"]
     info["gcode_mm"] = dims_g
+    zs = np.sort(np.fromiter(g["capas_z"], float))
+    h_capa = float(np.median(np.diff(zs))) if len(zs) > 2 else 0.2
+    info["memoria_malla"] = estimar_memoria_malla(g["longitud_mm"], dims_g, h_capa)
     if len(g["capas_z"]) < 3:
         avisos.append(f"print.gcode: only {len(g['capas_z'])} layers; is this the complete print?")
 
@@ -275,15 +295,21 @@ def comprobar(p, carpeta, tets_previstos=None):
     # --- Memoria
     m = p["mesh"]
     tets = tets_previstos or m["max_elements"] or NIVELES_MALLA[m["level"]][1]
-    gdl, mem = estimar_memoria(tets, m["element_order"])
+    gdl, mem_solve = estimar_memoria(tets, m["element_order"])
+    mem_malla = info.get("memoria_malla", 0)
+    mem = max(mem_solve, mem_malla)        # el paso más caro: mallar (G-code grande) o resolver
     total = ram_total()
-    info["gdl_max"], info["memoria_max"] = gdl, mem
+    info["gdl_max"], info["memoria_max"], info["memoria_solve"] = gdl, mem, mem_solve
     if total:
+        paso = "reading the material from the G-code" if mem_malla > mem_solve else "the solve"
+        remedio = ("The G-code is very long for this computer: analyse a smaller part or slice it with a "
+                   "larger layer height." if mem_malla > mem_solve else
+                   "Use a coarser mesh.level or lower mesh.max_elements.")
         if mem > 0.8 * total:
-            errores.append(f"mesh: this mesh could need up to {_gb(mem)} of memory and the computer has "
-                           f"{_gb(total)}. Use a coarser mesh.level or lower mesh.max_elements.")
+            errores.append(f"mesh: {paso} could need up to {_gb(mem)} of memory and the computer has "
+                           f"{_gb(total)}. {remedio}")
         elif mem > 0.6 * total:
-            avisos.append(f"mesh: the solve could use up to {_gb(mem)} of the {_gb(total)} of memory; "
+            avisos.append(f"mesh: {paso} could use up to {_gb(mem)} of the {_gb(total)} of memory; "
                           f"close other programs.")
 
     # --- Condiciones de contorno frente a la pieza

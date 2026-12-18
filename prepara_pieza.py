@@ -299,7 +299,7 @@ def main():
         ncel = domain.topology.index_map(3).size_local
     print(f"   -> tetrahedral mesh: {ncel} tetrahedra (element size ~{h_final:.2f} mm)")
     _mn, _mx = domain.geometry.x.min(axis=0), domain.geometry.x.max(axis=0)
-    print(f"   -> mesh bounding box (boundary conditions refer to it): "
+    print(f"   -> mesh bounding box (as printed; supports and loads use STL coordinates): "
           f"X[{_mn[0]:.1f}, {_mx[0]:.1f}]  Y[{_mn[1]:.1f}, {_mx[1]:.1f}]  Z[{_mn[2]:.1f}, {_mx[2]:.1f}] mm")
 
     # ALINEACIÓN ROBUSTA STL <-> G-code (centroide + ejes principales, CON ROTACIÓN).

@@ -415,11 +415,13 @@ def mapa_material(puntos, vertices, tets, w, h, escala_homogenizacion_mm=3.0, re
     n = np.linalg.norm(d, axis=1, keepdims=True)
     perp = np.column_stack([-d[:, 1], d[:, 0]]) / np.maximum(n, 1e-9)
     desv = np.array([-1.0, 0.0, 1.0]) * w / 3.0
-    px = np.concatenate([puntos[:, 0] + o * perp[:, 0] for o in desv])
-    py = np.concatenate([puntos[:, 1] + o * perp[:, 1] for o in desv])
-    ix = np.floor((px - lo[0]) / dx).astype(int)
-    iy = np.floor((py - lo[1]) / dx).astype(int)
-    tipo = np.tile(puntos[:, 3], 3)
+    # Memoria: con G-codes grandes hay millones de muestras ×3; índices en int32, tipo en int8 y
+    # cada temporal se suelta en cuanto deja de hacer falta (un colgador de 4 M muestras pasaba de
+    # 4 GB). Z y alturas de capa siguen en float64: deciden en qué rebanada cae cada capa.
+    ix = np.concatenate([np.floor((puntos[:, 0] + o * perp[:, 0] - lo[0]) / dx) for o in desv]).astype(np.int32)
+    iy = np.concatenate([np.floor((puntos[:, 1] + o * perp[:, 1] - lo[1]) / dx) for o in desv]).astype(np.int32)
+    del d, n, perp
+    tipo = np.tile(puntos[:, 3].astype(np.int8), 3)
     vol = np.tile(puntos[:, 4], 3) / 3.0
     # Capa del G-code de cada muestra y su altura REAL (la Z es la parte alta del cordón). Con capa
     # adaptativa o primera capa más alta, la altura media no vale: una capa de 0,30 mm metida en una
@@ -432,11 +434,12 @@ def mapa_material(puntos, vertices, tets, w, h, escala_homogenizacion_mm=3.0, re
     if np.median(h_capas) < 0.25 * h:              # Z continua (jarrón, no planar)
         h_capas[:] = h
     h_capas = np.clip(h_capas, 0.02, 4.0 * h)
-    capa = np.tile(capa_p, 3)
+    capa = np.tile(capa_p.astype(np.int32), 3)
     zt = np.tile(puntos[:, 2], 3)
     hc = h_capas[capa]
     ok = (ix >= 0) & (ix < nx) & (iy >= 0) & (iy < ny)
     ix, iy, tipo, vol, capa, zt, hc = ix[ok], iy[ok], tipo[ok], vol[ok], capa[ok], zt[ok], hc[ok]
+    del ok
     ley = _ley_puentes(config)
     sop = None
     if ley and soportes is not None and len(soportes):
@@ -451,15 +454,18 @@ def mapa_material(puntos, vertices, tets, w, h, escala_homogenizacion_mm=3.0, re
                else np.zeros(len(ix), np.float32))
     # Cada muestra se reparte entre las rebanadas que ocupa su capa, en proporción al solape.
     zb = zt - hc
-    k0 = np.floor((zb - lo[2]) / dz + 1e-6).astype(int)
-    k1 = np.floor((zt - lo[2]) / dz - 1e-6).astype(int)
+    k0 = np.floor((zb - lo[2]) / dz + 1e-6).astype(np.int32)
+    k1 = np.floor((zt - lo[2]) / dz - 1e-6).astype(np.int32)
     trozos = []
     for j in range(int((k1 - k0).max()) + 1):
         k = k0 + j
         solape = np.minimum(zt, lo[2] + (k + 1) * dz) - np.maximum(zb, lo[2] + k * dz)
         m = (k <= k1) & (k >= 0) & (k < nz) & (solape > 1e-9)
         trozos.append((ix[m], iy[m], k[m], tipo[m], vol[m] * solape[m] / hc[m], perdida[m]))
+    del capa
+    ix, iy, iz, tipo, vol, perdida = (None,) * 6        # suelta los originales antes de juntar los trozos
     ix, iy, iz, tipo, vol, perdida = [np.concatenate(c) for c in zip(*trozos)]
+    del trozos, zt, zb, hc, k0, k1, solape, m
 
     def _depositado(t, peso=None):
         m = tipo == t

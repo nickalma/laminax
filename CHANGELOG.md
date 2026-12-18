@@ -42,6 +42,9 @@ All notable changes are listed here. The project follows [semantic versioning](h
 - Meshing (`laminax.py mesh`, the Mesh button) no longer needs supports and loads; only running does.
 
 ### Fixed
+- Reading the material from a long G-code used far more memory than needed (4.1 GB for a 190 mm hanger
+  with 4 million samples); compact index types and freeing temporaries bring it to 2.5 GB with identical
+  results. The memory pre-check now also estimates this meshing peak, not only the solve.
 - The infill pattern saved by the Cura application (`;SETTING_3` lines) was not read.
 - Box, cylinder and end regions, the `normal` filter and load directions were applied in the mesh frame,
   which differs from the STL frame shown in the interface when `geometry.orient_as_printed` is on or the
