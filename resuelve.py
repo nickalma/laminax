@@ -1460,6 +1460,17 @@ if voxel_size > 0.7 * radio_critico:
         f"or with mesh.check_convergence."
     )
 
+# Piel en puente: es una hipótesis prudente (la piel impresa sobre el aire apenas trabaja) y puede
+# pesar mucho. En un brazo de dron con un 23 % de piel en puente y relleno al 9 % el FoS pasaba de
+# 3,1 a 1,4 con ella: el usuario tiene que saberlo para poder acotar.
+_puente = float(_datos_meta["piel_en_puente"]) if "piel_en_puente" in _datos_meta.files else 0.0
+if _puente > 0.10 and avanzado(config, "ley_puentes"):
+    reporte["alertas"].append(
+        f"WARNING (BRIDGED SKIN): {100 * _puente:.0f} % of the skin was printed over a gap and is counted as "
+        f"carrying almost no load. This cautious assumption can lower the FoS a lot; to see the upper bound, "
+        f"run again with print.bridge_skin off (advanced)."
+    )
+
 # Zona de apoyos: aquí el modelo es un empotramiento ideal, no la sujeción real.
 if fos_apoyo is not None and fos_apoyo < fos_pieza and fos_apoyo < 2.0:
     reporte["alertas"].append(

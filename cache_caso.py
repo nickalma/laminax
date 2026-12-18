@@ -28,7 +28,7 @@ def _sha_fichero(ruta):
     return h.hexdigest()
 
 
-VERSION_MATERIAL = 6     # 2-4: piel en puente; 5: cada capa repartida según su altura real
+VERSION_MATERIAL = 7     # 2-4: piel en puente; 5: cada capa repartida según su altura real; 7: guarda la fracción en puente
 
 
 def huella_caso(config):

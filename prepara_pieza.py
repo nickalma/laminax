@@ -446,6 +446,7 @@ def main():
              patron_gcode=patron_gcode,
              patron_deducido=patron_deducido,
              rho_relleno=float(info_mat["rho_relleno"]),
+             piel_en_puente=float(info_mat.get("piel_en_puente", 0.0)),
              n_tetraedros=int(ncel), align_ang_deg=float(ang), align_err_mm=float(err),
              align_ambiguo=int(bool(ambiguo)), escala_homog_mm=float(esc),
              bbox_pieza_mm=bbox_pieza,

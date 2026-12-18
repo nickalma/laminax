@@ -42,6 +42,9 @@ All notable changes are listed here. The project follows [semantic versioning](h
 - Meshing (`laminax.py mesh`, the Mesh button) no longer needs supports and loads; only running does.
 
 ### Fixed
+- When more than 10 % of the skin was printed over a gap (bridging), the report did not say that this
+  cautious assumption drives the result. It now warns and points to `print.bridge_skin` to see the
+  upper bound (a drone arm with 24 % bridged skin: FoS 1.4 with it, 3.1 without).
 - STLs made of long sliver triangles (common in some CAD exports) could give a mesh true to the shape but
   with 1–2 % degenerate tetrahedra, on which the solver did not converge. The mesher now also requires
   a clean mesh (at most 0.5 % poor tetrahedra) and has a remeshing strategy bound to the original
