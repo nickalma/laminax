@@ -191,8 +191,8 @@ def muestrear_superficie_stl(stl_path, n=15000):
 
 def main():
     import argparse
-    ap = argparse.ArgumentParser(description="LAMINAX - Generador de caché STL")
-    ap.add_argument("--config", default="config.json", help="Ruta al JSON de configuración")
+    ap = argparse.ArgumentParser(description="LAMINAX - mesh the STL and read the material from the G-code")
+    ap.add_argument("--config", default="config.json", help="Engine configuration (JSON)")
     args = ap.parse_args()
     with open(args.config) as f:
         config = json.load(f)

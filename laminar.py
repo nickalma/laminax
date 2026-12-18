@@ -93,7 +93,7 @@ def laminar(stl, out, relleno=20, patron="grid", capa=0.2, perimetros=3,
     cmd += ["-o", out, "-l", stl]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0 or not os.path.exists(out):
-        raise SystemExit(f"❌ Falló el laminado:\n{(r.stderr or r.stdout)[-800:]}")
+        raise SystemExit(f"❌ Slicing failed:\n{(r.stderr or r.stdout)[-800:]}")
     # CuraEngine no escribe sus ajustes en el G-code: declarar el patrón y el diámetro de filamento
     # para que el motor los lea (sin el diámetro supone 1,75 mm y con 2,85 lee el 38 % del material).
     with open(out, "r", errors="ignore") as f:
@@ -101,19 +101,18 @@ def laminar(stl, out, relleno=20, patron="grid", capa=0.2, perimetros=3,
     with open(out, "w") as f:
         f.write(f"; infill_pattern = {patron}\n; filament_diameter = {filamento}\n" + contenido)
     mb = os.path.getsize(out) / 1e6
-    # Resumen honesto de lo que ha salido (para detectar laminados absurdos)
-    tiempo = grams = None
-    with open(out, "r", errors="ignore") as f:
-        for ln in f:
-            if ln.startswith(";TIME:"):
-                tiempo = int(float(ln.split(":")[1]))
-            elif "Filament used" in ln:
-                grams = ln.strip()
-            if ln.startswith(";LAYER_COUNT"):
-                break
+    # Resumen de lo que ha salido (para detectar laminados absurdos). CuraEngine en línea de
+    # comandos deja en la cabecera valores de relleno (;TIME:6666, "Filament used: 0m"): el tiempo
+    # real es el último ;TIME_ELAPSED del final del archivo.
+    tiempo = None
+    with open(out, "rb") as f:
+        f.seek(max(0, os.path.getsize(out) - 20000))
+        cola = f.read().decode(errors="ignore")
+    for ln in cola.splitlines():
+        if ln.startswith(";TIME_ELAPSED:"):
+            tiempo = int(float(ln.split(":")[1]))
     print(f"✅ {os.path.basename(out)}  ({mb:.1f} MB"
-          + (f", {tiempo//3600}h{tiempo%3600//60:02d}m" if tiempo else "")
-          + (f", {grams.split(':')[-1].strip()}" if grams else "") + ")")
+          + (f", about {tiempo // 3600}h{tiempo % 3600 // 60:02d}m to print" if tiempo else "") + ")")
     return out
 
 

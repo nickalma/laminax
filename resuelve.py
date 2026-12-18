@@ -36,8 +36,8 @@ def print0(*args, **kwargs):
 # BLINDAJE 2: INTERFAZ DE LÍNEA DE COMANDOS (CLI)
 # =============================================================================
 parser = argparse.ArgumentParser(description="Laminax Solver - Motor de Elementos Finitos")
-parser.add_argument("--config", type=str, required=True, help="Ruta al archivo JSON de simulación")
-parser.add_argument("--mat", type=str, required=True, help="Ruta al archivo JSON del material")
+parser.add_argument("--config", type=str, required=True, help="Engine configuration (JSON)")
+parser.add_argument("--mat", type=str, required=True, help="Material file (JSON)")
 args = parser.parse_args()
 
 # =============================================================================
@@ -59,7 +59,7 @@ def load_json_safe(filepath):
 config = load_json_safe(args.config)
 material_properties = load_json_safe(args.mat)
 
-# Resistencia y calibración: frente a ensayos de dos laboratorios (validacion/VALIDACION_LITERATURA.md)
+# Resistencia y calibración: frente a ensayos de dos laboratorios (VALIDATION.md)
 # la rigidez sale a ±8 % con el material de literatura, pero la carga de rotura entre el 48 % y el
 # 120 % de la medida: depende del filamento y de la impresora concretos. calibrar.py marca el suyo.
 material_calibrado = material_properties.get("_procedencia", {}).get("metodo") == "calibrado"
@@ -1138,15 +1138,16 @@ huellas_entradas = {
 }
 
 # 5. DIAGNÓSTICO FORENSE AUTOMÁTICO EN EL PUNTO CRÍTICO (estructural, de-singularizado)
-if fos_pieza >= 1.0:
-    modo_fallo_predicho = "Ninguno (La pieza resiste perfectamente)"
-elif manda_relleno:
-    modo_fallo_predicho = "DAÑO EN EL RELLENO (Rotura local de sus líneas; pared y piel siguen enteras)"
+# Siempre se dice cómo empezaría el fallo en ese punto; si la pieza aguanta, es el modo que llegaría
+# primero al aumentar la carga (antes decía "ninguno" aunque el FoS fuese 1.1).
+if manda_relleno:
+    _modo = "infill damage (its lines break locally; walls and skin stay whole)"
+elif val_h_matriz_critico > val_h_fibra_critico:
+    _modo = "delamination (layers separate, or neighbouring beads split apart)"
 else:
-    if val_h_matriz_critico > val_h_fibra_critico:
-        modo_fallo_predicho = "DELAMINACIÓN (Despegue intercapa o separación lateral de hilos)"
-    else:
-        modo_fallo_predicho = "ROTURA DE FILAMENTO (Tensión límite del cordón plástico superada)"
+    _modo = "bead fracture (the filament reaches its tensile limit)"
+modo_fallo_predicho = (f"Fails by {_modo}" if fos_pieza < 1.0 else
+                       f"Holds the load. If overloaded, it would start by {_modo}")
 
 # =========================================================================
 # 6. NUEVO: AUDITORÍA DE CONECTORES (MÉTODO DEL RESIDUAL EXACTO)

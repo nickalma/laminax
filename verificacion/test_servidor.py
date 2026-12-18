@@ -100,6 +100,20 @@ def test():
         st, c2 = pide("POST", "/api/new?name=viga_t22", {})
         comprueba(st == 400 and "already exists" in c2["error"], "no se pisa un caso que ya existe")
 
+        # --- ejemplos: se copian como caso nuevo, ya listos
+        st, ej = pide("GET", "/api/examples")
+        if st == 200 and ej:
+            st, c = pide("POST", f"/api/new?example={ej[0]}", {})
+            de = os.path.join(servidor.CASOS, "example_" + ej[0])
+            comprueba(st == 200 and c["name"] == "example_" + ej[0] and not c["errors"]
+                      and os.path.isfile(os.path.join(de, "part.stl")) and os.path.isfile(os.path.join(de, "part.gcode"))
+                      and c["project"]["boundary_conditions"]["loads"],
+                      f"un ejemplo ({ej[0]}) se copia como caso con sus apoyos y cargas, sin errores")
+            st, c2 = pide("POST", f"/api/new?example={ej[0]}", {})
+            st3, c3 = pide("POST", "/api/new?example=..%2Fetc", {})
+            comprueba(st == 200 and c2["name"] == c["name"] and st3 == 400,
+                      "abrirlo otra vez reutiliza el caso; un ejemplo que no existe se rechaza")
+
         # --- subir: STL ASCII -> binario
         L, B, Hh = 40.0, 10.0, 6.0
         _stl_caja(os.path.join(tmp, "b.stl"), L, B, Hh)

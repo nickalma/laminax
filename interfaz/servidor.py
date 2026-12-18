@@ -83,6 +83,37 @@ def _dir_caso(nombre, crear=False):
     return d
 
 
+EJEMPLOS = os.path.join(rutas.MOTOR, "examples")
+
+
+def _ejemplos():
+    """Proyectos de examples/<nombre>/<nombre>.laminax.json."""
+    if not os.path.isdir(EJEMPLOS):
+        return []
+    return sorted(n for n in os.listdir(EJEMPLOS) if os.path.isfile(os.path.join(EJEMPLOS, n, n + ".laminax.json")))
+
+
+def _copiar_ejemplo(nombre):
+    """Copia un ejemplo como caso de la interfaz (si ya existe, lo deja como está) y devuelve su nombre."""
+    if nombre not in _ejemplos():
+        raise ErrorUsuario(f"There is no example called '{nombre}'.")
+    caso = "example_" + nombre
+    d = os.path.join(CASOS, caso)
+    if os.path.isfile(os.path.join(d, PROYECTO)):
+        return caso
+    origen = os.path.join(EJEMPLOS, nombre)
+    with open(os.path.join(origen, nombre + ".laminax.json"), encoding="utf-8") as f:
+        p = json.load(f)
+    os.makedirs(d, exist_ok=True)
+    shutil.copyfile(os.path.join(origen, p["geometry"]["stl"]), os.path.join(d, ARCHIVO["stl"]))
+    shutil.copyfile(os.path.join(origen, p["print"]["gcode"]), os.path.join(d, ARCHIVO["gcode"]))
+    p["name"] = caso
+    p["geometry"]["stl"], p["print"]["gcode"] = ARCHIVO["stl"], ARCHIVO["gcode"]
+    p.setdefault("results", {})["output_dir"] = "results"
+    _escribir_proyecto(d, p)
+    return caso
+
+
 def _plantilla(nombre):
     p = ajustes.plantilla(nombre, ARCHIVO["stl"], ARCHIVO["gcode"])
     p["boundary_conditions"] = {"supports": [], "loads": []}
@@ -605,6 +636,8 @@ class Manejador(BaseHTTPRequestHandler):
             os.makedirs(CASOS, exist_ok=True)
             return self._json(sorted(n for n in os.listdir(CASOS)
                                      if os.path.isfile(os.path.join(CASOS, n, PROYECTO))))
+        if ruta == "/api/examples":
+            return self._json(_ejemplos())
         if ruta == "/api/case":
             return self._json(_estado_caso(q["name"]))
         if ruta == "/api/check":
@@ -638,6 +671,8 @@ class Manejador(BaseHTTPRequestHandler):
         self._json({"error": "Not found."}, 404)
 
     def _post(self, ruta, q):
+        if ruta == "/api/new" and q.get("example"):
+            return self._json(_estado_caso(_copiar_ejemplo(q["example"])))
         if ruta == "/api/new":
             n = _nombre_valido(q["name"])
             d = os.path.join(CASOS, n)

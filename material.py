@@ -673,7 +673,7 @@ if __name__ == "__main__":
     g = sys.argv[1] if len(sys.argv) > 1 else "GCODES/viga20grid.gcode"
     campo = campo_material_gcode(g, res_fondo=1.0)
     print(f"bbox pieza (sin skirt): {campo['part_min'].round(2)} -> {campo['part_max'].round(2)}")
-    print(f"cordón w={campo['w_cordon']}, capa h={campo['h_capa']}")
+    print(f"bead w={campo['w_cordon']}, layer h={campo['h_capa']}")
     tp, v = campo["puntos_pieza"][:, 3], campo["puntos_pieza"][:, 4]
     for nombre, t in (("pared", 1), ("piel", 2), ("relleno", 3)):
         print(f"  {nombre:8s} {v[tp == t].sum():10.1f} mm3")

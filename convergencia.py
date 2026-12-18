@@ -63,7 +63,7 @@ def main():
     ap.add_argument("--config", default="config.json")
     ap.add_argument("--mat", default="MATERIALES/pla.json")
     ap.add_argument("--objetivos", nargs="*", type=float, default=None,
-                    help="Tamaños de elemento objetivo (mm). Por defecto, derivados de la escala de homogeneización.")
+                    help="Target element sizes (mm). Default: derived from the homogenisation scale.")
     args = ap.parse_args()
 
     with open(args.config) as f:

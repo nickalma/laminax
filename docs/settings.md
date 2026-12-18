@@ -74,5 +74,6 @@ example the floor of a slot but not its walls. Coordinates are in the STL frame,
 
 ### Thermal load
 
-`thermal.enabled` adds a uniform temperature change `delta_T_C` (°C) on top of the loads, using the
-material's thermal expansion coefficients.
+`thermal.enabled` adds a temperature change on top of the loads, using the material's thermal
+expansion coefficients. It models warping: the change grows linearly with height, from 0 at the bed
+to `delta_T_C` (°C) at the top of the part.

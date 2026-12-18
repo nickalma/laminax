@@ -1,0 +1,69 @@
+{
+ "lever_arm": {
+  "load": "hand force 30 N",
+  "displacement_mm": 6.9929,
+  "fos": 2.0311,
+  "fos_walls_skin": 2.0311,
+  "fos_infill": 3.009,
+  "fos_saturated": false,
+  "failure_load_N": 60.9,
+  "target_fos": 2.0,
+  "infill": "20 % grid",
+  "slicer": "CuraEngine",
+  "tetrahedra": 58477,
+  "equilibrium_error_pct": 0.0,
+  "coarse_mesh_change_pct": {
+   "displacement": 2.8,
+   "fos": 4.1
+  },
+  "warnings": [
+   "WARNING (UNCALIBRATED MATERIAL)"
+  ]
+ },
+ "shelf_bracket": {
+  "load": "shelf weight 150 N",
+  "displacement_mm": 3.7417,
+  "fos": 1.1141,
+  "fos_walls_skin": 1.1141,
+  "fos_infill": 1.3129,
+  "fos_saturated": false,
+  "failure_load_N": 167.1,
+  "target_fos": 2.0,
+  "infill": "19 % grid",
+  "slicer": "OrcaSlicer",
+  "tetrahedra": 75136,
+  "equilibrium_error_pct": 0.0,
+  "coarse_mesh_change_pct": {
+   "displacement": 0.1,
+   "fos": 4.8
+  },
+  "warnings": [
+   "WARNING (UNCALIBRATED MATERIAL)",
+   "WARNING (PART)",
+   "WARNING (MESH)",
+   "WARNING (BRIDGED SKIN)",
+   "NOTE (SUPPORTS)"
+  ]
+ },
+ "wall_hook": {
+  "load": "hanging bag 40 N",
+  "displacement_mm": 2.383,
+  "fos": 2.425,
+  "fos_walls_skin": 3.744,
+  "fos_infill": 2.425,
+  "fos_saturated": false,
+  "failure_load_N": 97.0,
+  "target_fos": 2.0,
+  "infill": "26 % gyroid",
+  "slicer": "CuraEngine",
+  "tetrahedra": 72159,
+  "equilibrium_error_pct": 0.0,
+  "coarse_mesh_change_pct": {
+   "displacement": 1.4,
+   "fos": 8.4
+  },
+  "warnings": [
+   "WARNING (UNCALIBRATED MATERIAL)"
+  ]
+ }
+}

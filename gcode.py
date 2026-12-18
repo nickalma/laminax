@@ -272,12 +272,12 @@ if __name__ == "__main__":
     puntos = read_gcode_path_dense(archivo, min_x=15.0, max_x=220.0, min_y=15.0, max_y=220.0, resolution=0.2)
     
     if puntos is not None and len(puntos) > 0:
-        print(f"✅ Lectura y densificación completada: {len(puntos)} puntos generados.")
+        print(f"✅ G-code read: {len(puntos)} sample points.")
         
         # Calcular los límites exactos de la pieza para la malla de FEniCSx
         max_coord = np.max(puntos[:, :3], axis=0)
         min_coord = np.min(puntos[:, :3], axis=0)
-        print(f"📏 Dimensiones de la pieza detectadas:")
+        print(f"📏 Part size in the G-code:")
         print(f"   X: {min_coord[0]:.2f} a {max_coord[0]:.2f} mm")
         print(f"   Y: {min_coord[1]:.2f} a {max_coord[1]:.2f} mm")
         print(f"   Z: {min_coord[2]:.2f} a {max_coord[2]:.2f} mm")

@@ -84,17 +84,17 @@ def comprobar_malla(config_rel, mat):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LAMINAX - análisis completo en un comando")
+    ap = argparse.ArgumentParser(description="LAMINAX - full analysis of an engine configuration in one command")
     ap.add_argument("--config", default="config.json")
     ap.add_argument("--mat", default="MATERIALES/pla.json")
     ap.add_argument("--convergencia", action="store_true",
                     help="Incluir estudio de convergencia de malla")
     ap.add_argument("--objetivos", nargs="*",
-                    help="(con --convergencia) tamaños de elemento objetivo en mm")
+                    help="(with --convergencia) target element sizes in mm")
     ap.add_argument("--reusar-malla", action="store_true", dest="reusar_malla",
-                    help="Saltar la preparación si la caché de este caso ya existe")
+                    help="Skip the preparation if this case is already in the cache")
     ap.add_argument("--comprobar-malla", action="store_true", dest="comprobar_malla",
-                    help="Repetir con aristas ×1.5 y guardar la variación junto al reporte")
+                    help="Repeat with edges ×1.5 and store the change next to the report")
     ap.add_argument("--sin-informe", action="store_true", dest="sin_informe",
                     help="No generar el informe PDF")
     args = ap.parse_args()

@@ -1,0 +1,56 @@
+{
+  "laminax": 1,
+  "name": "lever_arm",
+  "geometry": {
+    "stl": "lever_arm.stl",
+    "orient_as_printed": true
+  },
+  "print": {
+    "gcode": "lever_arm.gcode"
+  },
+  "material": {
+    "name": "pla"
+  },
+  "mesh": {
+    "level": "normal"
+  },
+  "boundary_conditions": {
+    "supports": [
+      {
+        "name": "pivot bolt",
+        "region": {
+          "type": "cylinder",
+          "center": [
+            0,
+            0,
+            3.0
+          ],
+          "radius": 4.1,
+          "axis": "Z"
+        },
+        "joint": {
+          "type": "bolt",
+          "bearing_limit_MPa": 20.0,
+          "shear_limit_N": 5000.0
+        }
+      }
+    ],
+    "loads": [
+      {
+        "name": "hand force",
+        "region": {
+          "type": "end",
+          "face": "X_max"
+        },
+        "force_N": [
+          0.0,
+          -30.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  "results": {
+    "target_safety_factor": 2.0
+  }
+}

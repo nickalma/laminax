@@ -1,145 +1,141 @@
 """
-regresion.py  —  Batería de regresión sobre piezas reales
-=========================================================
-Corre el pipeline completo en varias piezas y comprueba los INVARIANTES que nunca
-deben romperse, independientemente de la pieza:
+regresion.py  —  Regression run on the example parts
+=====================================================
+Runs every project in examples/ end to end and checks:
 
-  - Alineación STL <-> G-code por debajo del umbral (la pieza se mapea bien).
-  - Equilibrio global: reacción = carga aplicada (la solución es consistente).
-  - Desplazamiento y factor de seguridad finitos y con sentido (sin NaN/inf).
-  - Material depositado coherente con el volumen de la pieza (el mapa no pierde ni inventa masa).
+  - the invariants that must hold for any part: STL <-> G-code alignment, global equilibrium
+    (reaction = applied load), finite displacement and FoS, deposited material consistent with the
+    part volume;
+  - that displacement and FoS have not drifted from examples/reference.json (written by galeria.py).
 
-Objetivo: dejar de descubrir fallos a mano, pieza a pieza. Si un tipo de pieza nuevo
-NO pasa, lo sabes ANTES de publicar el cambio, y sabes exactamente qué falla.
-
-Correr tras CUALQUIER cambio del pre-proceso o el solver:
-    python regresion.py
-Devuelve código de salida 0 si todo pasa, 1 si algo falla.
+Run it after any change to the pre-processing or the solver:
+    python regresion.py               # all examples
+    python regresion.py wall_hook     # one
+Exit code 0 if everything passes, 1 otherwise. Results go to .trabajo/_regression and never touch
+the gallery results.
 """
-import os
-import sys
 import json
 import math
+import os
 import subprocess
+import sys
 
 import numpy as np
 
-from cache_caso import ruta as ruta_cache
-
-PY = sys.executable
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import rutas  # noqa: E402
-# Material por defecto: el construido desde literatura (ver calibrar.py --literatura).
-# Se puede cambiar con:  python regresion.py --mat MATERIALES/otro.json
-MAT = "MATERIALES/pla.json"
-for _i, _a in enumerate(sys.argv):
-    if _a == "--mat" and _i + 1 < len(sys.argv):
-        MAT = sys.argv[_i + 1]
+from cache_caso import ruta as ruta_cache  # noqa: E402
 
-# (nombre, config). Añade aquí cada pieza nueva que quieras blindar.
-CASOS = [
-    ("Probeta de tracción (fina, maciza)", "config.json"),
-    ("Viga cantilever (espesor normal)",   "config_viga_impresa.json"),
-    ("Estantería / bandeja (paredes finas, semi-hueca)", "config_shelf1.json"),
-    # Casos de la galería pública (config_ej_*): cubren escala distinta, STL girado y sucio,
-    # pieza 4x simétrica, eslabones largos y un nudo con dos anclajes. Son los que se entregan,
-    # así que son los que hay que blindar. (Los config_hanger1/config_brazo_dron antiguos
-    # quedaron con rutas rancias al mover los STL a "STL/Ejemplos reales/".)
-    ("Hanger (escala 0.75, carga por normal)", "config_ej_hanger.json"),
-    ("Bracket (STL girado 114°, auto-intersecciones)", "config_ej_bracket.json"),
-    ("Perfil 1515 (4x simétrico, rotación fijada)", "config_ej_perfil_1515.json"),
-    ("Brazo de dron (voladizo, STL sucio, FoS de-singularizado)", "config_ej_brazo_dron.json"),
-    ("Conector 3 vías (dos anclajes, tubos huecos)", "config_ej_conector.json"),
-    ("Gancho macizo (el mapa debe leerlo como macizo)", "config_cmp_hook_macizo.json"),
-    ("Gancho Grid 20 % (relleno real, ley en zona baja)", "config_cmp_hook_grid20.json"),
-    # Bracket (STL girado + auto-intersecciones): mallado validado a mano; falta que el usuario
-    # defina sus CC reales para añadirlo como caso end-to-end. Su config usa orientar_como_impresion.
-]
+PY = sys.executable
+EJEMPLOS = os.path.join(AQUI, "examples")
+REFERENCIA = os.path.join(EJEMPLOS, "reference.json")
 
 UMBRAL_ALINEACION_MM = 2.0     # error medio STL<->G-code admisible
 UMBRAL_EQUILIBRIO_PCT = 1.0    # desajuste reacción vs carga admisible
 DENSIDAD_MAX = 1.15            # material depositado / volumen de la pieza
-TIMEOUT_S = 180                # tope por paso: si lo supera, es un FALLO (no cuelga)
+DERIVA_DESPL_PCT = 3.0         # cambio admisible frente a la referencia
+DERIVA_FOS_PCT = 5.0
+TIMEOUT_S = 600                # tope por pieza: si lo supera, es un FALLO (no cuelga)
 
 
-def _corre(cfg):
-    # Salidas a un directorio propio: la regresión no debe pisar los informes de la galería.
-    with open(os.path.join(AQUI, cfg)) as f:
-        c = json.load(f)
-    dest = os.path.join(rutas.RESULTADOS, "_regresion")
-    os.makedirs(dest, exist_ok=True)
-    for k, n in (("output_report", "r.json"), ("output_xdmf", "r.xdmf"), ("output_pdf", "r.pdf")):
-        c["archivos"][k] = os.path.join(dest, n)
-    cfg = os.path.join(dest, "c.json")
-    with open(cfg, "w") as f:
-        json.dump(c, f)
-    try:
-        r1 = subprocess.run([PY, "prepara_pieza.py", "--config", cfg],
-                            cwd=AQUI, capture_output=True, text=True, timeout=TIMEOUT_S)
-        if r1.returncode != 0:
-            return None, "prepara_pieza falló:\n" + (r1.stderr or r1.stdout)[-600:]
-        r2 = subprocess.run([PY, "resuelve.py", "--config", cfg, "--mat", MAT],
-                            cwd=AQUI, capture_output=True, text=True, timeout=TIMEOUT_S)
-        if r2.returncode != 0:
-            return None, "resuelve falló:\n" + (r2.stderr or r2.stdout)[-600:]
-    except subprocess.TimeoutExpired:
-        return None, f"no terminó en {TIMEOUT_S}s (pieza demasiado grande / solver no converge)"
-    with open(os.path.join(AQUI, cfg)) as f:
-        cfgj = json.load(f)
-    with open(os.path.join(AQUI, cfgj["archivos"]["output_report"])) as f:
+def ejemplos():
+    """Proyectos de examples/<nombre>/<nombre>.laminax.json, en orden alfabético."""
+    out = []
+    for n in sorted(os.listdir(EJEMPLOS)):
+        p = os.path.join(EJEMPLOS, n, n + ".laminax.json")
+        if os.path.isfile(p):
+            out.append((n, p))
+    return out
+
+
+def correr(proyecto, salida, **cambios):
+    """Copia el proyecto con rutas absolutas y salida propia, lo corre y devuelve (informe, cache npz).
+    cambios: {"mesh.level": "coarse", ...} para variantes."""
+    with open(proyecto) as f:
+        p = json.load(f)
+    base = os.path.dirname(proyecto)
+    p["geometry"]["stl"] = os.path.join(base, p["geometry"]["stl"])
+    p["print"]["gcode"] = os.path.join(base, p["print"]["gcode"])
+    p.setdefault("results", {})["output_dir"] = salida
+    for clave, valor in cambios.items():
+        sec, k = clave.split(".")
+        p.setdefault(sec, {})[k] = valor
+    os.makedirs(salida, exist_ok=True)
+    ruta = os.path.join(salida, os.path.basename(proyecto))
+    with open(ruta, "w") as f:
+        json.dump(p, f, indent=1)
+    env = dict(os.environ, OMPI_MCA_btl=os.environ.get("OMPI_MCA_btl", "self,vader"))
+    r = subprocess.run([PY, os.path.join(AQUI, "laminax.py"), "run", ruta], capture_output=True, text=True,
+                       timeout=TIMEOUT_S, env=env, cwd=AQUI)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout)[-800:])
+    with open(os.path.join(salida, "reporte_resultados.json")) as f:
         rep = json.load(f)
-    rep["_config"] = cfgj
-    return rep, None
+    with open(os.path.join(salida, "engine_config.json")) as f:
+        npz = np.load(ruta_cache(json.load(f), "funciones_datos.npz"))
+    return rep, npz
 
 
-def _chequea(rep):
+def invariantes(rep, npz):
     fallos = []
-    al = rep.get("modelo", {}).get("alineacion_stl_gcode", {}).get("error_medio_mm", 99.0)
-    eq = rep.get("verificacion_equilibrio", {}).get("error_relativo_pct", 99.0)
-    res = rep.get("resultados", {})
-    d = res.get("desplazamiento_total_max_mm")
-    fos = res.get("factor_seguridad_minimo")
+    al = rep["modelo"]["alineacion_stl_gcode"]["error_medio_mm"]
+    eq = rep["verificacion_equilibrio"]["error_relativo_pct"]
+    d = rep["resultados"].get("desplazamiento_total_max_mm")
+    fos = rep["resultados"].get("factor_seguridad_minimo")
+    dens = float(npz["densidad_pieza"])
     if al > UMBRAL_ALINEACION_MM:
-        fallos.append(f"alineación {al:.2f} mm > {UMBRAL_ALINEACION_MM} mm")
+        fallos.append(f"alignment {al:.2f} mm > {UMBRAL_ALINEACION_MM} mm")
     if eq > UMBRAL_EQUILIBRIO_PCT:
-        fallos.append(f"equilibrio {eq:.2f}% > {UMBRAL_EQUILIBRIO_PCT}%")
+        fallos.append(f"equilibrium {eq:.2f} % > {UMBRAL_EQUILIBRIO_PCT} %")
     if d is None or not math.isfinite(d) or d <= 0:
-        fallos.append(f"desplazamiento inválido ({d})")
+        fallos.append(f"invalid displacement ({d})")
     if fos is None or not math.isfinite(fos):
-        fallos.append(f"FoS inválido ({fos})")
-    dens = float(np.load(ruta_cache(rep["_config"], "funciones_datos.npz"))["densidad_pieza"])
+        fallos.append(f"invalid FoS ({fos})")
     if not 0.01 < dens < DENSIDAD_MAX:
-        fallos.append(f"material depositado = {dens:.2f}× el volumen de la pieza")
-    return fallos, al, eq, d, fos
+        fallos.append(f"deposited material = {dens:.2f}× the part volume")
+    return fallos
+
+
+def _deriva(a, b):
+    return 100.0 * abs(a - b) / max(abs(b), 1e-9)
 
 
 def main():
+    pedidos = sys.argv[1:]
+    ref = json.load(open(REFERENCIA)) if os.path.exists(REFERENCIA) else {}
     print("=" * 72)
-    print("LAMINAX — BATERÍA DE REGRESIÓN SOBRE PIEZAS REALES")
+    print("LAMINAX — regression run on the example parts")
     print("=" * 72)
-    todo_ok = True
-    for nombre, cfg in CASOS:
-        if not os.path.exists(os.path.join(AQUI, cfg)):
-            print(f"  --  {nombre}: (no existe {cfg}, omitido)")
+    ok = True
+    for nombre, proyecto in ejemplos():
+        if pedidos and nombre not in pedidos:
             continue
-        rep, err = _corre(cfg)
-        if err:
-            print(f"  ❌ {nombre}\n       {err}")
-            todo_ok = False
+        try:
+            rep, npz = correr(proyecto, os.path.join(rutas.TRABAJO, "_regression", nombre))
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            print(f"  ❌ {nombre}\n       {str(e)[-400:]}")
+            ok = False
             continue
-        fallos, al, eq, d, fos = _chequea(rep)
-        if fallos:
-            print(f"  ❌ {nombre}: " + "; ".join(fallos))
-            todo_ok = False
+        fallos = invariantes(rep, npz)
+        r = rep["resultados"]
+        d, fos = r["desplazamiento_total_max_mm"], r["factor_seguridad_minimo"]
+        if nombre in ref:
+            dd, df = _deriva(d, ref[nombre]["displacement_mm"]), _deriva(fos, ref[nombre]["fos"])
+            if dd > DERIVA_DESPL_PCT:
+                fallos.append(f"displacement {d:.3f} mm drifted {dd:.1f} % from the reference")
+            if df > DERIVA_FOS_PCT:
+                fallos.append(f"FoS {fos:.2f} drifted {df:.1f} % from the reference")
         else:
-            print(f"  ✅ {nombre}")
-            print(f"       alineación {al:.2f} mm | equilibrio {eq:.2f}% | "
-                  f"despl {d:.2f} mm | FoS {fos:.2f}")
+            fallos.append("no reference value (run galeria.py)")
+        print(f"  {'❌' if fallos else '✅'} {nombre}: displacement {d:.3f} mm | FoS {fos:.2f} | "
+              f"equilibrium {rep['verificacion_equilibrio']['error_relativo_pct']:.2f} %")
+        for f in fallos:
+            print(f"       {f}")
+        ok = ok and not fallos
     print("=" * 72)
-    print("TODO VERDE ✅" if todo_ok else "HAY FALLOS ❌  (revisa arriba)")
-    print("=" * 72)
-    sys.exit(0 if todo_ok else 1)
+    print("ALL GREEN ✅" if ok else "FAILURES ❌ (see above)")
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

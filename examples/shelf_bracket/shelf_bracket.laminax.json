@@ -1,0 +1,84 @@
+{
+  "laminax": 1,
+  "name": "shelf_bracket",
+  "geometry": {
+    "stl": "shelf_bracket.stl",
+    "orient_as_printed": true
+  },
+  "print": {
+    "gcode": "shelf_bracket.gcode"
+  },
+  "material": {
+    "name": "pla"
+  },
+  "mesh": {
+    "level": "normal"
+  },
+  "boundary_conditions": {
+    "supports": [
+      {
+        "name": "wall screw 1",
+        "region": {
+          "type": "cylinder",
+          "center": [
+            2.5,
+            12.0,
+            42.0
+          ],
+          "radius": 2.6,
+          "axis": "X"
+        },
+        "joint": {
+          "type": "bolt",
+          "bearing_limit_MPa": 20.0,
+          "shear_limit_N": 2000.0
+        }
+      },
+      {
+        "name": "wall screw 2",
+        "region": {
+          "type": "cylinder",
+          "center": [
+            2.5,
+            48.0,
+            42.0
+          ],
+          "radius": 2.6,
+          "axis": "X"
+        },
+        "joint": {
+          "type": "bolt",
+          "bearing_limit_MPa": 20.0,
+          "shear_limit_N": 2000.0
+        }
+      }
+    ],
+    "loads": [
+      {
+        "name": "shelf weight",
+        "region": {
+          "type": "box",
+          "min": [
+            20,
+            -1,
+            4.5
+          ],
+          "max": [
+            46,
+            61,
+            5.5
+          ],
+          "normal": "+Z"
+        },
+        "force_N": [
+          0.0,
+          0.0,
+          -150.0
+        ]
+      }
+    ]
+  },
+  "results": {
+    "target_safety_factor": 2.0
+  }
+}

@@ -18,6 +18,10 @@ with FEniCSx.
   critical point, reaction forces, a PDF report and a `.vtu` file for ParaView.
 - **Local and private**: a browser interface served from your own machine; nothing is uploaded.
 
+<p align="center"><img src="examples/shelf_bracket/tsai_wu.png" width="520" alt="Tsai-Wu failure index of a printed shelf bracket"><br>
+<sub>A bracket printed standing on its arm, 150 N on the shelf: the wall fails between layers at the top
+of the gusset (<a href="examples/">examples</a>).</sub></p>
+
 > **Status:** pre-release (1.0 in progress). Stiffness is validated against published tests;
 > strength needs a calibrated material (see [Accuracy](#accuracy)).
 
@@ -36,6 +40,14 @@ python laminax.py --version
 ```
 
 ## Quick start
+
+Try one of the bundled [examples](examples/) first:
+
+```bash
+python laminax.py run examples/wall_hook/wall_hook.laminax.json
+```
+
+The PDF report and the results land in `.trabajo/projects/wall_hook/`. Then your own part:
 
 ```bash
 python laminax.py new bracket --stl bracket.stl --gcode bracket.gcode
@@ -97,8 +109,7 @@ Regions can be STL triangles picked in the interface (`faces`), a `box`, a `cyli
 
 ## Accuracy
 
-Compared with published tests from two laboratories (details in
-[`validacion/VALIDACION_LITERATURA.md`](validacion/VALIDACION_LITERATURA.md), in Spanish):
+Compared with published tests from three laboratories (details in [`VALIDATION.md`](VALIDATION.md)):
 
 | | Result |
 |---|---|
@@ -115,8 +126,11 @@ The solver itself is checked against analytical solutions (tension, bending with
 rotated orthotropy, thermal strain, a manufactured solution, the Kirsch plate…):
 
 ```bash
-python verificacion/run_all.py T1-T4 T7-T12 T14-T16 T18-T21   # ~10 min; all of it takes longer
+python verificacion/run_all.py T1 T3 T4 T7-T12 T14-T16 T18-T22   # ~10 min; all of it takes longer
+python regresion.py                                              # the examples against their reference
 ```
+
+See [`VERIFICATION.md`](VERIFICATION.md) for what each test checks.
 
 ## Supported slicers
 
@@ -124,6 +138,18 @@ G-code from **Cura** and the **OrcaSlicer** family (Bambu Studio, Orca, Elegoo�
 writes the same format and should work, but is not tested. A slicer is **not** needed to run analyses — only some validation tests
 call CuraEngine or OrcaSlicer, and they are skipped when not installed (`slicers.py` says where they
 are looked for).
+
+## Documentation
+
+| | |
+|---|---|
+| [`docs/guide.md`](docs/guide.md) | user guide: setting up a case, choosing regions, reading the report and its warnings |
+| [`docs/settings.md`](docs/settings.md) | every project setting |
+| [`examples/`](examples/) | three ready parts with their results |
+| [`THEORY.md`](THEORY.md) | the physics and the numerics, derived from first principles |
+| [`VERIFICATION.md`](VERIFICATION.md) | the test bench against analytical solutions |
+| [`VALIDATION.md`](VALIDATION.md) | comparison with published tests |
+| [`CHANGELOG.md`](CHANGELOG.md) | what changed |
 
 ## Disk use
 
@@ -145,6 +171,7 @@ The code is written in Spanish; everything you see (interface, messages, setting
 | `interfaz/` | local web interface (Python `http.server` + three.js) |
 | `MATERIALES/` | material library |
 | `verificacion/`, `validacion/` | analytical tests and validation against published tests |
+| `examples/`, `galeria.py`, `regresion.py` | example parts, their results table and the regression check |
 
 ## Disclaimer
 

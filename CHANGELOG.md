@@ -11,7 +11,14 @@ All notable changes are listed here. The project follows [semantic versioning](h
 - Command line: `laminax.py new | validate | run | mesh | gui | settings | materials | clean`. `mesh` only meshes the part and reads its material.
 - A single work folder (`.trabajo/` or `$LAMINAX_WORKDIR`) for meshes, cache (capped at 2 GB), results and
   compiled kernels.
-- Continuous integration on Linux and macOS.
+- Continuous integration on Linux and macOS, including a regression run on the examples.
+- Three example parts in `examples/` (shelf bracket, wall hook, lever arm), generated from scratch by
+  `examples/make_examples.py` and covered by the MIT licence, with their projects, G-code from CuraEngine
+  and OrcaSlicer and stored results. The interface lists them under *Open case… → Examples*.
+  `galeria.py` regenerates their results table and `examples/reference.json`; `regresion.py` checks the
+  engine against it.
+- Documentation in English: a user guide (`docs/guide.md`), `THEORY.md`, `VERIFICATION.md` (now
+  covering T1–T22) and `VALIDATION.md`.
 - Pre-checks before meshing (`validate` and `run`): unreadable or empty STL, G-code without extrusions,
   in inches or without feature comments, STL and G-code of different parts (rotation- and scale-invariant
   shape comparison), picked faces that no longer exist, regions that miss the part, multi-extruder prints,
@@ -42,6 +49,12 @@ All notable changes are listed here. The project follows [semantic versioning](h
 - Meshing (`laminax.py mesh`, the Mesh button) no longer needs supports and loads; only running does.
 
 ### Fixed
+- The failure mode in the JSON report said "none" whenever the part held the load, even at FoS 1.1. It now
+  always says how the part would start to fail (bead fracture, delamination or infill damage), in English.
+- The thermal load help said "uniform temperature change"; it is a linear gradient in height (warping).
+- tetgen left `_skipped.face`/`_skipped.node` in the current folder; they now go to the work folder and
+  are removed.
+- `laminar.py` reported the placeholder print time of CuraEngine's header; it now reads the real one.
 - When more than 10 % of the skin was printed over a gap (bridging), the report did not say that this
   cautious assumption drives the result. It now warns and points to `print.bridge_skin` to see the
   upper bound (a drone arm with 24 % bridged skin: FoS 1.4 with it, 3.1 without).

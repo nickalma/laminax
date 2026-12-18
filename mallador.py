@@ -255,8 +255,14 @@ def _rellenar(ruta, objetivo, salida, con_meshfix):
     """Lanza el hijo. Devuelve (puntos, tetraedros, avisos) o None si no hay malla."""
     if os.path.exists(salida):
         os.remove(salida)
+    ruta, salida = os.path.abspath(ruta), os.path.abspath(salida)
     cmd = [sys.executable, os.path.abspath(__file__), "--tetgen", ruta, str(objetivo), salida]
-    r = subprocess.run(cmd + (["--meshfix"] if con_meshfix else []), capture_output=True, text=True)
+    # tetgen deja _skipped.face/.node en la carpeta actual: que sea la de trabajo, nunca la del usuario
+    carpeta = os.path.dirname(salida)
+    r = subprocess.run(cmd + (["--meshfix"] if con_meshfix else []), capture_output=True, text=True, cwd=carpeta)
+    for f in ("_skipped.face", "_skipped.node"):
+        if os.path.exists(os.path.join(carpeta, f)):
+            os.remove(os.path.join(carpeta, f))
     if r.returncode != 0 or not os.path.exists(salida):
         return None
     d = np.load(salida)

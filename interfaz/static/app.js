@@ -810,7 +810,7 @@ function pContorno() {
     <button data-nueva="loads">Add load</button>
     ${editorCondicion()}
     <h3>Thermal load</h3>
-    <div class="campo"><label for="t-act" title="Uniform temperature change of the whole part, e.g. cooling from print to use temperature.">Apply a temperature change<span class="ayuda" title="Uniform temperature change of the whole part, e.g. cooling from print to use temperature.">?</span></label><span class="entrada"><input type="checkbox" id="t-act" ${t.enabled ? "checked" : ""}></span><div data-notas="boundary_conditions.thermal.enabled">${notas("boundary_conditions.thermal.enabled")}</div></div>
+    <div class="campo"><label for="t-act" title="Temperature change that grows linearly with height: 0 at the bed, ΔT at the top (warping).">Apply a temperature change<span class="ayuda" title="Temperature change that grows linearly with height: 0 at the bed, ΔT at the top (warping).">?</span></label><span class="entrada"><input type="checkbox" id="t-act" ${t.enabled ? "checked" : ""}></span><div data-notas="boundary_conditions.thermal.enabled">${notas("boundary_conditions.thermal.enabled")}</div></div>
     ${t.enabled ? `<div class="campo"><label for="t-dt">ΔT</label><span class="entrada"><input id="t-dt" type="number" step="any" value="${t.delta_T_C ?? -40}"><span class="unidad">°C</span></span><div data-notas="boundary_conditions.thermal.delta_T_C">${notas("boundary_conditions.thermal.delta_T_C")}</div></div>` : ""}
     <p class="pista">Coordinates are in the STL frame (mm), as shown by the axes in the view.</p>`;
 }
@@ -1014,8 +1014,9 @@ function pintaSonda() {
 
 /* ---------- Casos ---------- */
 async function refrescaSelector() {
-  const l = await api("/api/cases");
-  $("#selector-caso").innerHTML = `<option value="">Open case…</option>` + l.map((n) => `<option ${n === E.caso ? "selected" : ""}>${esc(n)}</option>`).join("");
+  const [l, ej] = await Promise.all([api("/api/cases"), api("/api/examples")]);
+  $("#selector-caso").innerHTML = `<option value="">Open case…</option>` + l.map((n) => `<option ${n === E.caso ? "selected" : ""}>${esc(n)}</option>`).join("")
+    + (ej.length ? `<optgroup label="Examples (copied as a new case)">${ej.map((n) => `<option value="ejemplo:${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>` : "");
 }
 function aplicaCaso(d) {
   E.caso = d.name; E.project = d.project; E.gui = { anguloVecino: 15, anguloSemilla: 45, ...d.gui };
@@ -1213,6 +1214,9 @@ document.addEventListener("input", (ev) => {
 document.addEventListener("change", async (ev) => {
   const t = ev.target;
   if (t.id?.startsWith("v-") && !VIVOS.includes(t.id)) return controlVista(t);
+  if (t.id === "selector-caso" && t.value.startsWith("ejemplo:")) {
+    return api(`/api/new?example=${encodeURIComponent(t.value.slice(8))}`, {}).then(async (d) => { await refrescaSelector(); await abreCaso(d.name); }, (err) => { E.aviso = err.message; pinta(); });
+  }
   if (t.id === "selector-caso" && t.value) return abreCaso(t.value);
   if (t.id === "avanzado") { E.avanzado = t.checked; localStorage.setItem("laminax.advanced", t.checked ? "1" : "0"); return pinta(); }
   if (t.matches("input[type=file]") && t.files[0]) return subir(t.dataset.tipo, t.files[0]);

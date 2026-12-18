@@ -42,4 +42,8 @@ jobs:
 
       - name: Verification bench (no slicer needed)
         # T2, T5, T6 are slow; T13 needs a slicer; T17 needs CuraEngine. They run locally.
-        run: python verificacion/run_all.py T1 T3 T4 T7-T12 T14-T16 T18-T21
+        run: python verificacion/run_all.py T1 T3 T4 T7-T12 T14-T16 T18-T22
+
+      - name: Regression on the examples
+        # Whole parts from examples/, against examples/reference.json (no slicer needed).
+        run: python regresion.py
