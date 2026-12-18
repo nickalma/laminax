@@ -24,12 +24,14 @@ from gcode import clasificar_tipo
 BYTES_POR_GDL = 3000
 BYTES_BASE = 250 * 1024 ** 2
 GDL_POR_TET = {1: 3 * 0.20, 2: 4.67}   # P2: medido (271 719 / 58 195); P1: ~0,2 nodos por tet ×3
-# Mallado + mapa de material (prepara_pieza): medido en un gancho, una escuadra y un colgador
-# (0,7 / 2,2 / 2,5 GB). Manda el número de muestras del G-code (una cada 0,2 mm de trayectoria
-# extruida) y las celdas de la rejilla de material (tope de 16 M en material.mapa_material).
-MALLA_BASE = 340 * 1024 ** 2
-MALLA_POR_MUESTRA = 330
-MALLA_POR_CELDA = 62
+# Mallado + mapa de material (prepara_pieza): ajustado por mínimos cuadrados en un gancho, una
+# escuadra, un colgador y una unión de robot (0,7 / 2,2 / 2,5 / 2,35 GB; error ±5 %). Manda el número
+# de muestras del G-code (una cada 0,2 mm de trayectoria extruida) y las celdas de la rejilla de
+# material (tope de 16 M en material.mapa_material). MARGEN_MALLA: que nunca se quede corta.
+MALLA_BASE = 274 * 1024 ** 2
+MALLA_POR_MUESTRA = 174
+MALLA_POR_CELDA = 102
+MARGEN_MALLA = 1.15
 MAX_CELDAS_MATERIAL = 16_000_000
 
 
@@ -184,7 +186,7 @@ def estimar_memoria_malla(longitud_mm, dims_mm, altura_capa_mm, paso_mm=0.2, cel
     muestras = longitud_mm / paso_mm
     L = np.asarray(dims_mm, float) + 2.0
     celdas = min(float(np.prod(L)) / (celda_mm * celda_mm * max(altura_capa_mm, 0.05)), MAX_CELDAS_MATERIAL)
-    return int(MALLA_BASE + MALLA_POR_MUESTRA * muestras + MALLA_POR_CELDA * celdas)
+    return int(MARGEN_MALLA * (MALLA_BASE + MALLA_POR_MUESTRA * muestras + MALLA_POR_CELDA * celdas))
 
 
 # ----------------------------------------------------------------------------- todo junto
