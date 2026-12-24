@@ -36,11 +36,29 @@ def _aviso(msg):
     print(f"WARNING: {msg}", flush=True)
 
 
+def _pymeshlab():
+    """Importa pymeshlab. En Linux sus complementos piden libOpenGL.so.0, que está en el entorno de conda
+    pero no donde pymeshlab (instalado con pip) la busca: se carga antes por su ruta."""
+    if sys.platform.startswith("linux"):
+        import ctypes
+        ruta = os.path.join(sys.prefix, "lib", "libOpenGL.so.0")
+        if os.path.exists(ruta):
+            ctypes.CDLL(ruta, mode=ctypes.RTLD_GLOBAL)
+    try:
+        import pymeshlab
+        pymeshlab.MeshSet()
+    except Exception as e:
+        print(f"MESH_ERROR: pymeshlab does not work in this environment ({type(e).__name__}: {str(e)[-200:]}). "
+              "On Linux, install the OpenGL library (sudo apt install libopengl0).", flush=True)
+        sys.exit(1)
+    return pymeshlab
+
+
 def _preparar_superficie(stl_in, objetivo, salida):
     """Repara el STL y deja dos puntos de partida para remallar: tal cual y con las aristas largas
     subdivididas. Devuelve (ruta sin subdividir, ruta subdividida, puntos de muestra de la superficie
     original para medir la fidelidad)."""
-    import pymeshlab as ml
+    ml = _pymeshlab()
     ms = ml.MeshSet()
     ms.load_new_mesh(stl_in)
     if ms.current_mesh().face_number() == 0:
@@ -89,7 +107,7 @@ def _pct_malos(grid):
 def _remallar(origen, longitud, iteraciones, destino, distancia_max=None):
     """Remallado isótropo. Devuelve cuántas caras se cortan entre sí en el resultado.
     `distancia_max` (mm) ata los vértices a la superficie original."""
-    import pymeshlab as ml
+    ml = _pymeshlab()
     ms = ml.MeshSet()
     ms.load_new_mesh(origen)
     extra = ({"checksurfdist": True, "maxsurfdist": ml.PureValue(distancia_max)} if distancia_max else {})
