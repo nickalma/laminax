@@ -35,7 +35,9 @@ UMBRAL_ALINEACION_MM = 2.0     # error medio STL<->G-code admisible
 UMBRAL_EQUILIBRIO_PCT = 1.0    # desajuste reacción vs carga admisible
 DENSIDAD_MAX = 1.15            # material depositado / volumen de la pieza
 DERIVA_DESPL_PCT = 3.0         # cambio admisible frente a la referencia
-DERIVA_FOS_PCT = 5.0
+# El FoS es local y depende de la malla, que no sale idéntica en Linux y en macOS: cambiar la arista un 3 %
+# en el mismo ordenador ya lo mueve hasta un 7,5 % (lever_arm) y el desplazamiento solo un 0,3 %.
+DERIVA_FOS_PCT = 10.0
 TIMEOUT_S = 600                # tope por pieza: si lo supera, es un FALLO (no cuelga)
 
 

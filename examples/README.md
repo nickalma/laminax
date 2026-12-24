@@ -30,7 +30,9 @@ or open it in the interface (`python laminax.py gui`, then **Open case…**). Re
 <!-- end of results table -->
 
 FoS is the Tsai-Wu safety factor of the weakest of walls/skin and infill. *Coarse mesh* is the same
-case at `mesh.level coarse`: a small change means the mesh is fine enough for that figure. Every
+case at `mesh.level coarse`: a small change means the mesh is fine enough for that figure. The FoS is a local
+value: expect it to differ by up to about 8 % on another computer or with a slightly different mesh, while the
+displacement stays within 1 %. Every
 case passes the built-in checks (alignment, equilibrium, finite results); the warnings each report
 prints are part of the example — read them.
 

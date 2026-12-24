@@ -91,7 +91,8 @@ Results go to `.work/projects/<name>/` (or `results.output_dir`):
 - **Safety factor (FoS).** How many times the load could grow before the first failure, by Tsai-Wu. It
   is given separately for **walls and skin** (the part loses its structure) and **infill** (first
   internal damage); the part FoS is the lower. It is averaged over a small critical distance, so a
-  single sharp corner does not decide it. "≥ 15" means saturated: the part is far from failing.
+  single sharp corner does not decide it. It still moves by up to about 8 % between similar meshes, so
+  do not read much into its second decimal. "≥ 15" means saturated: the part is far from failing.
 - **Failure mode** at the critical point: bead fracture or delamination (layers separating). In FDM
   delamination usually governs whenever the load pulls the layers apart.
 - **Estimated failure load** = applied load × FoS.
