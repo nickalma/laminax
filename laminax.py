@@ -18,9 +18,9 @@ import sys
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-import rutas     # noqa: E402  (antes que nada que importe dolfinx)
-import ajustes   # noqa: E402
-import comprobaciones  # noqa: E402
+import paths     # noqa: E402  (antes que nada que importe dolfinx)
+import settings   # noqa: E402
+import checks  # noqa: E402
 
 from version import VERSION  # noqa: E402
 
@@ -31,16 +31,16 @@ def _gb(n):
 
 def _cargar(ruta, solo_malla=False):
     try:
-        return ajustes.cargar(ruta, solo_malla=solo_malla)
-    except ajustes.ErrorProyecto as e:
+        return settings.cargar(ruta, solo_malla=solo_malla)
+    except settings.ErrorProyecto as e:
         print(f"✗ {ruta}\n{e}", file=sys.stderr)
         sys.exit(2)
 
 
 def carpeta_salida(p, ruta_proyecto):
     if p["results"]["output_dir"]:
-        return ajustes.resolver(p["results"]["output_dir"], os.path.dirname(os.path.abspath(ruta_proyecto)))
-    return os.path.join(rutas.PROYECTOS, ajustes_nombre(p["name"]))
+        return settings.resolver(p["results"]["output_dir"], os.path.dirname(os.path.abspath(ruta_proyecto)))
+    return os.path.join(paths.PROYECTOS, ajustes_nombre(p["name"]))
 
 
 def ajustes_nombre(n):
@@ -54,14 +54,14 @@ def cmd_new(a):
         sys.exit(f"✗ {ruta} already exists (use --force to overwrite)")
     base = os.path.basename(ruta)[:-len(".laminax.json")]
     with open(ruta, "w", encoding="utf-8") as f:
-        json.dump(ajustes.plantilla(base, a.stl or base + ".stl", a.gcode or base + ".gcode"), f, indent=2)
+        json.dump(settings.plantilla(base, a.stl or base + ".stl", a.gcode or base + ".gcode"), f, indent=2)
         f.write("\n")
     print(f"✓ Created {ruta}. Edit the supports and loads, then: python laminax.py validate {ruta}")
 
 
 def _comprobar(p, ruta):
     """Comprobaciones previas: errores -> no se sigue; avisos -> se enseñan."""
-    errores, avisos, info = comprobaciones.comprobar(p, os.path.dirname(os.path.abspath(ruta)))
+    errores, avisos, info = checks.comprobar(p, os.path.dirname(os.path.abspath(ruta)))
     for t in avisos:
         print(f"⚠ {t}")
     if errores:
@@ -97,7 +97,7 @@ def preparar(ruta, solo_malla=False):
     _comprobar(p, ruta)
     salida = carpeta_salida(p, ruta)
     os.makedirs(salida, exist_ok=True)
-    config = ajustes.a_config_motor(p, os.path.dirname(os.path.abspath(ruta)), salida)
+    config = settings.a_config_motor(p, os.path.dirname(os.path.abspath(ruta)), salida)
     ruta_cfg = os.path.join(salida, "engine_config.json")
     with open(ruta_cfg, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
@@ -106,8 +106,8 @@ def preparar(ruta, solo_malla=False):
 
 def cmd_run(a):
     p, salida, ruta_cfg = preparar(a.project)
-    cmd = [sys.executable, os.path.join(AQUI, "analizar.py"), "--config", ruta_cfg,
-           "--mat", ajustes.ruta_material(p["material"]["name"], os.path.dirname(os.path.abspath(a.project))),
+    cmd = [sys.executable, os.path.join(AQUI, "analyze.py"), "--config", ruta_cfg,
+           "--mat", settings.ruta_material(p["material"]["name"], os.path.dirname(os.path.abspath(a.project))),
            "--reusar-malla"]
     if p["mesh"]["check_convergence"]:
         cmd.append("--comprobar-malla")
@@ -118,7 +118,7 @@ def cmd_run(a):
 
 def cmd_mesh(a):
     _, salida, ruta_cfg = preparar(a.project, solo_malla=True)
-    sys.exit(subprocess.run([sys.executable, os.path.join(AQUI, "prepara_pieza.py"), "--config", ruta_cfg],
+    sys.exit(subprocess.run([sys.executable, os.path.join(AQUI, "prepare_part.py"), "--config", ruta_cfg],
                             cwd=AQUI).returncode)
 
 
@@ -126,7 +126,7 @@ def cmd_gui(a):
     env = dict(os.environ, LAMINAX_PUERTO=str(a.port))
     print(f"LAMINAX running at http://127.0.0.1:{a.port}  (Ctrl+C to stop)")
     try:
-        subprocess.run([sys.executable, os.path.join(AQUI, "interfaz", "servidor.py")], cwd=AQUI, env=env)
+        subprocess.run([sys.executable, os.path.join(AQUI, "gui", "server.py")], cwd=AQUI, env=env)
     except KeyboardInterrupt:
         pass
 
@@ -136,18 +136,18 @@ def cmd_settings(a):
         p = os.path.join(AQUI, "docs", "settings.md")
         with open(p, encoding="utf-8") as f:
             s = f.read()
-        marca = "<!-- The table is generated from ajustes.py"
+        marca = "<!-- The table is generated from settings.py"
         ini = s.index("-->\n", s.index(marca)) + len("-->\n")
         fin = s.index("\n<!-- end of generated table -->")
         with open(p, "w", encoding="utf-8") as f:
-            f.write(s[:ini] + ajustes.referencia_markdown() + s[fin:])
+            f.write(s[:ini] + settings.referencia_markdown() + s[fin:])
         print(f"✓ Updated {p}")
         return
     if a.markdown:
-        print(ajustes.referencia_markdown())
+        print(settings.referencia_markdown())
         return
     seccion = None
-    for s in ajustes.AJUSTES:
+    for s in settings.AJUSTES:
         if s.nivel == "advanced" and not a.all:
             continue
         if s.seccion != seccion:
@@ -163,16 +163,16 @@ def cmd_settings(a):
 
 
 def cmd_materials(a):
-    for n in ajustes.materiales_disponibles():
-        with open(os.path.join(AQUI, "MATERIALES", n + ".json"), encoding="utf-8") as f:
+    for n in settings.materiales_disponibles():
+        with open(os.path.join(AQUI, "materials", n + ".json"), encoding="utf-8") as f:
             print(f"  {n:<20} {json.load(f).get('nombre', '')}")
 
 
 def cmd_clean(a):
-    total = rutas.tamano(rutas.TRABAJO) if os.path.isdir(rutas.TRABAJO) else 0
-    print(f"Work folder: {rutas.TRABAJO}  ({_gb(total)})")
+    total = paths.tamano(paths.TRABAJO) if os.path.isdir(paths.TRABAJO) else 0
+    print(f"Work folder: {paths.TRABAJO}  ({_gb(total)})")
     try:
-        n = rutas.limpiar(todo=a.all)
+        n = paths.limpiar(todo=a.all)
     except RuntimeError as e:
         sys.exit(f"✗ {e}")
     print(f"✓ Freed {_gb(n)}" + ("" if a.all else "  (projects kept; use --all to delete them too)"))

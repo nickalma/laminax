@@ -1,8 +1,8 @@
 """
 checklist.py  —  Checklist de entrega (control de calidad antes de mandar el informe)
 =======================================================================================
-NO vuelve a resolver nada: lee los artefactos que ya generaron prepara_pieza.py +
-resuelve.py (+ convergencia.py si lo corriste) y comprueba, de un vistazo, que el caso
+NO vuelve a resolver nada: lee los artefactos que ya generaron prepare_part.py +
+solve.py (+ convergence.py si lo corriste) y comprueba, de un vistazo, que el caso
 está listo para usarse. Pensado para correr SIEMPRE justo antes de
 generar/mandar el informe.pdf.
 
@@ -60,23 +60,23 @@ def main():
 
     reporte = _cargar(report_path)
     if reporte is None:
-        print(f"✗ '{report_path}' does not exist. Run prepara_pieza.py + resuelve.py first.")
+        print(f"✗ '{report_path}' does not exist. Run prepare_part.py + solve.py first.")
         sys.exit(1)
 
     # GUARDIA DE IDENTIDAD: varios config*.json comparten la misma ruta de salida
     # (RESULTADOS/reporte_resultados.json es "el caso actual"). Si trabajaste con otra
-    # pieza después y no has vuelto a correr resuelve.py para ESTA, el reporte en disco
+    # pieza después y no has vuelto a correr solve.py para ESTA, el reporte en disco
     # es de OTRA pieza: comprobar todo lo demás contra él sería validar (o entregar) el
     # caso equivocado sin saberlo. Cortar aquí con un mensaje claro.
     pieza_reporte = reporte.get("pieza")
     if pieza_reporte and pieza_reporte != stl_nombre:
         print(f"✗ '{report_path}' belongs to the case '{pieza_reporte}', NOT to '{stl_nombre}' "
-              f"(this config's). Run prepara_pieza.py + resuelve.py for "
+              f"(this config's). Run prepare_part.py + solve.py for "
               f"--config {args.config} again.")
         sys.exit(1)
     if not pieza_reporte:
         print(f"⚠ The report does not say which part it is for (cache from an older version); "
-              f"cannot check it matches '{stl_nombre}'. Run resuelve.py again.")
+              f"cannot check it matches '{stl_nombre}'. Run solve.py again.")
 
     R = Resultado()
     modelo = reporte.get("modelo", {})
@@ -89,7 +89,7 @@ def main():
     align = modelo.get("alineacion_stl_gcode", {})
     err = align.get("error_medio_mm", None)
     if err is None:
-        R.add(AVISO, "Alignment: no data (cache from an older version; run prepara_pieza.py again).")
+        R.add(AVISO, "Alignment: no data (cache from an older version; run prepare_part.py again).")
     elif err > 2.0:
         R.add(FALLA, f"Poor STL<->G-code alignment ({err:.2f} mm > 2 mm): is it the same part? "
                       f"Scaled or mirrored? The material may be mapped wrongly onto the geometry.")
@@ -111,7 +111,7 @@ def main():
     cal = modelo.get("calidad_malla", {})
     jmin, pct_mala = cal.get("jacobiano_escalado_min"), cal.get("pct_tets_pobres")
     if jmin is None:
-        R.add(AVISO, "Mesh quality: no data (cache from an older version; run prepara_pieza.py again).")
+        R.add(AVISO, "Mesh quality: no data (cache from an older version; run prepare_part.py again).")
     elif jmin < 0:
         R.add(FALLA, f"Mesh quality: there are INVERTED tetrahedra (min Jacobian {jmin:.2f} < 0). "
                       f"Geometry and material in that zone are not reliable.")
@@ -159,7 +159,7 @@ def main():
     else:
         R.add(OK, f"Solver: {metodo or 'iterative'} converged without needing the direct solver.")
 
-    # 7. Cargas/anclajes bien definidos (avisos del propio resuelve.py) --------------
+    # 7. Cargas/anclajes bien definidos (avisos del propio solve.py) --------------
     avisos_carga = [a for a in alertas if "CARGA MAL DEFINIDA" in a]
     if avisos_carga:
         for a in avisos_carga:
@@ -176,18 +176,18 @@ def main():
     conv = _cargar(conv_path)
     if conv is None:
         R.add(AVISO, "No mesh convergence study for this part. Turn on mesh.check_convergence (or run "
-                      "convergencia.py --config " + args.config + ") to show the result does not "
+                      "convergence.py --config " + args.config + ") to show the result does not "
                       "depend on the mesh.")
     elif conv.get("pieza") != stl_nombre:
         R.add(AVISO, f"There is a convergencia.json but for ANOTHER part ('{conv.get('pieza')}'). "
-                      f"Run convergencia.py again for '{stl_nombre}'.")
+                      f"Run convergence.py again for '{stl_nombre}'.")
     else:
         ref = conv.get("referencia_desplazamiento_mm", 0.0)
         despl_actual = res.get("desplazamiento_total_max_mm", 0.0)
         if ref <= 0 or abs(ref - despl_actual) > 0.5 * max(despl_actual, 1e-9):
             R.add(AVISO, f"convergencia.json is OUT OF DATE with the current report "
                           f"(ref {ref:.3f} mm vs report {despl_actual:.3f} mm). Run "
-                          f"convergencia.py again.")
+                          f"convergence.py again.")
         else:
             serie = conv.get("serie", [])
             trabajo = serie[len(serie) // 2] if len(serie) >= 2 else (serie[-1] if serie else {})

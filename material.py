@@ -285,7 +285,7 @@ FAMILIAS_RELLENO = {"rectilinear": 1, "grid": 2}
 # no se aplasta contra nada: queda redondo, cuelga y no suelda con sus vecinos. En una piel a ±45° la
 # rigidez a lo largo de la pieza sale de esa unión lateral, así que la capa casi no trabaja.
 # Ajustado con las vigas finas de [P19] (Porter et al. 2019: piel de 3 capas, relleno del 0 al 100 %)
-# y comprobado con las gruesas (validacion/flexion_porter.py). Con «a» = media luz del puente (mm):
+# y comprobado con las gruesas (validation/bending_porter.py). Con «a» = media luz del puente (mm):
 #   primera capa en puente : pierde L(a), de 0 con a <= a0 a 1 con a >= a1
 #   capas de encima        : heredan la pérdida de la de abajo multiplicada por min(a / a_r, 0,6)
 # En un hueco cerrado, «a» es la media luz del hueco; en un voladizo abierto al exterior, la distancia
@@ -297,7 +297,7 @@ PUENTE_A0_MM, PUENTE_A1_MM, PUENTE_AR_MM = 0.6, 1.3, 23.0
 
 
 def _ley_puentes(config=None):
-    from ajustes import avanzado
+    from settings import avanzado
     v = avanzado(config, "ley_puentes")
     return tuple(float(x) for x in v) if v else None
 

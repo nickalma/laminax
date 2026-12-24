@@ -6,16 +6,16 @@ All notable changes are listed here. The project follows [semantic versioning](h
 
 ### Added
 - Project files (`*.laminax.json`) with the sections of a classic FEA pre-processor: geometry, print,
-  material, mesh, boundary conditions, solver, results. Every setting is defined once in `ajustes.py`, with
+  material, mesh, boundary conditions, solver, results. Every setting is defined once in `settings.py`, with
   validation that reports every problem at once.
 - Command line: `laminax.py new | validate | run | mesh | gui | settings | materials | clean`. `mesh` only meshes the part and reads its material.
-- A single work folder (`.trabajo/` or `$LAMINAX_WORKDIR`) for meshes, cache (capped at 2 GB), results and
+- A single work folder (`.work/` or `$LAMINAX_WORKDIR`) for meshes, cache (capped at 2 GB), results and
   compiled kernels.
 - Continuous integration on Linux and macOS, including a regression run on the examples.
 - Three example parts in `examples/` (shelf bracket, wall hook, lever arm), generated from scratch by
   `examples/make_examples.py` and covered by the MIT licence, with their projects, G-code from CuraEngine
   and OrcaSlicer and stored results. The interface lists them under *Open case… → Examples*.
-  `galeria.py` regenerates their results table and `examples/reference.json`; `regresion.py` checks the
+  `gallery.py` regenerates their results table and `examples/reference.json`; `regression.py` checks the
   engine against it.
 - Documentation in English: a user guide (`docs/guide.md`), `THEORY.md`, `VERIFICATION.md` (now
   covering T1–T22) and `VALIDATION.md`.
@@ -23,7 +23,7 @@ All notable changes are listed here. The project follows [semantic versioning](h
   in inches or without feature comments, STL and G-code of different parts (rotation- and scale-invariant
   shape comparison), picked faces that no longer exist, regions that miss the part, multi-extruder prints,
   and a memory estimate against the computer's RAM.
-- Unexpected errors print a short message and save the details to `.trabajo/last_error.log` instead of a
+- Unexpected errors print a short message and save the details to `.work/last_error.log` instead of a
   traceback (`LAMINAX_DEBUG=1` shows it).
 
 - New local interface built on the project files: each case is a folder with `project.laminax.json`, the
@@ -54,11 +54,11 @@ All notable changes are listed here. The project follows [semantic versioning](h
 - The thermal load help said "uniform temperature change"; it is a linear gradient in height (warping).
 - tetgen left `_skipped.face`/`_skipped.node` in the current folder; they now go to the work folder and
   are removed.
-- `calibrar.py` wrote its `CALIBRACION/` folder outside the repository, in its parent folder. It is
+- `calibrate.py` wrote its `calibration/` folder outside the repository, in its parent folder. It is
   now inside the repository and ignored by git.
-- `calibrar.py`, `optimizar.py` and the optimisation report speak English; the report no longer says
+- `calibrate.py`, `optimize.py` and the optimisation report speak English; the report no longer says
   "from 8.9 g to 8.9 g, 0 % less" when the printed infill is already the lightest.
-- `laminar.py` reported the placeholder print time of CuraEngine's header; it now reads the real one.
+- `slice_part.py` reported the placeholder print time of CuraEngine's header; it now reads the real one.
 - When more than 10 % of the skin was printed over a gap (bridging), the report did not say that this
   cautious assumption drives the result. It now warns and points to `print.bridge_skin` to see the
   upper bound (a drone arm with 24 % bridged skin: FoS 1.4 with it, 3.1 without).

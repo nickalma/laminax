@@ -2,4 +2,4 @@
 *.ttf binary
 *.png binary
 *.min.js -diff linguist-vendored
-interfaz/static/vendor/** linguist-vendored
+gui/static/vendor/** linguist-vendored

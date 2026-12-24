@@ -1,6 +1,6 @@
 # LAMINAX — Validation against published tests
 
-Scripts: `validacion/literatura.py`, `validacion/flexion.py` and `validacion/flexion_porter.py`.
+Scripts: `validation/literature.py`, `validation/bending.py` and `validation/bending_porter.py`.
 
 [VERIFICATION.md](VERIFICATION.md) shows that the code solves its equations correctly. This is a
 different question: tests from **three independent laboratories** are reproduced, with their geometry
@@ -25,7 +25,7 @@ parameters): it was fitted on the thin beams of [P19] and checked on the thick o
 different printers. Absolute strength cannot: the same model with the same reference PLA gives half the
 measured value in one laboratory and 20 % too much in another. That is the real scatter between
 filaments and printers. To give failure loads you need data for the actual material, from a
-calibration coupon (`calibrar.py`), or a conservative allowable (§6).
+calibration coupon (`calibrate.py`), or a conservative allowable (§6).
 
 ## Sources
 
@@ -66,7 +66,7 @@ calibration coupon (`calibrar.py`), or a conservative allowable (§6).
   - **Bending:** the zone under the loading nose is fixed and the load goes on the supports, which is
     the same static problem. Fixing the supports would restrain rotation and make the bar twice as
     stiff.
-- **Material:** `MATERIALES/pla.json`, the same in every case. Strengths from Li et al. (2024), shears
+- **Material:** `materials/pla.json`, the same in every case. Strengths from Li et al. (2024), shears
   from [G20].
 - **Mesh:** 49,000 to 142,000 quadratic tetrahedra, h = 0.39 mm.
   - With a mesh 1.5 times coarser, displacement changes by 3.5 % and the FoS by 6.5 %.
@@ -74,7 +74,7 @@ calibration coupon (`calibrar.py`), or a conservative allowable (§6).
 
 ## 1. Tension against infill
 
-![Tension](validacion/literatura.png)
+![Tension](validation/literature.png)
 
 | Coupon | E measured | E LAMINAX | E/E100 measured → LAMINAX | Rm measured | Rm LAMINAX | Rm/Rm100 measured → LAMINAX |
 |---|---|---|---|---|---|---|
@@ -143,9 +143,9 @@ Later, the distribution of layers of different heights was corrected (§5, item 
 solid beam by 4 %; the law was not refitted.
 
 The proper comparison is absolute and with that filament's modulus. The maker gives 3283 MPa in
-bending for PolyLite PLA, a figure independent of the test. `MATERIALES/pla_polylite.json` is
+bending for PolyLite PLA, a figure independent of the test. `materials/pla_polylite.json` is
 `pla.json` with the moduli scaled so that the solid beam gives that value
-(`flexion_porter.py --mat MATERIALES/pla_polylite.json`; since the analysis is linear, EI scales the
+(`bending_porter.py --mat materials/pla_polylite.json`; since the analysis is linear, EI scales the
 same way).
 
 EI in kN·mm². "Before" is the model without the bridging law, with the same modulus:
@@ -190,7 +190,7 @@ than 10 % of the skin is bridged, and `print.bridge_skin` can be turned off to s
 
 ### 3.2 ISO 178 bars ([H21])
 
-![Bending](validacion/flexion.png)
+![Bending](validation/bending.png)
 
 Here the skin has 7 layers and losing one matters little: the model still drops less than the test as
 infill is removed (relative stiffness +5 % to +31 % above the measured value; before, up to +33 %).
@@ -224,7 +224,7 @@ Each has a confirmed physical cause, and its fix does not depend on any test's d
    it chose any orientation, even flipped. In a 4 mm bar the bottom layer came out with 76 % or 97 %
    material depending on the slicing, and bending stiffness did not grow with infill. The part now
    rests on the bed and, among equivalent orientations, the STL's own is kept.
-3. **`laminar.py`: 6 bottom layers instead of 4.** `initial_bottom_layers` is a computed setting that
+3. **`slice_part.py`: 6 bottom layers instead of 4.** `initial_bottom_layers` is a computed setting that
    command-line CuraEngine leaves at its default. It affected every part LAMINAX slices when only the
    STL is given.
 4. **Estimated shear strengths.** `pla.json` had S_XY = 28 MPa and S_XZ, S_YZ = 21–23 MPa, estimated as
@@ -239,7 +239,7 @@ Each has a confirmed physical cause, and its fix does not depend on any test's d
    in the air and carries almost nothing (§3.1). Covered by T18.
 8. **Undeclared filament diameter.** Cura does not write it in the G-code and the reader assumed
    1.75 mm: with 2.85 mm filament it read 38 % of the material without warning. It now infers it from
-   how full the skin comes out and, if it cannot, warns. `laminar.py` writes it into the G-codes it
+   how full the skin comes out and, if it cannot, warns. `slice_part.py` writes it into the G-codes it
    produces. Covered by T18.
 9. **Layers of different heights.** The reader put each whole layer into one slice of the grid with the
    mean height. With adaptive layers (0.10–0.30 mm) or a taller first layer, some slices overflowed and
@@ -257,7 +257,7 @@ and solid, so between 70 % and 100 % the accuracy is lower.
 ## 6. What is still needed to give failure loads
 
 1. **Calibrate each user's material.** 3–5 tensile coupons of your filament on your printer are enough
-   to set X_T and the interlayer strength (`calibrar.py`). This is what is done with any engineering
+   to set X_T and the interlayer strength (`calibrate.py`). This is what is done with any engineering
    material.
 2. **Meanwhile, a conservative allowable.** With literature data the model gives up to 20 % too much
    (Newcastle). A factor of 0.8 on the strengths in `pla.json` would put every case on the safe side.
@@ -282,7 +282,7 @@ and solid, so between 70 % and 100 % the accuracy is lower.
 ## Reproduce
 
 ```bash
-python validacion/literatura.py       # 13 tension cases, about 8 min
-python validacion/flexion.py          # 13 bending cases, about 5 min
-python validacion/flexion_porter.py   # 15 beams of [P19], about 14 min
+python validation/literature.py       # 13 tension cases, about 8 min
+python validation/bending.py          # 13 bending cases, about 5 min
+python validation/bending_porter.py   # 15 beams of [P19], about 14 min
 ```

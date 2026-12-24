@@ -1,0 +1,273 @@
+{
+    "status": "success",
+    "pieza": "barra_iso178.stl",
+    "motor": {
+        "version": "0.11.0",
+        "huella_entradas": {
+            "stl": "69e9dc6a3522",
+            "gcode": "29edfe36cd73",
+            "material": "a0554f5cae99"
+        }
+    },
+    "resultados": {
+        "desplazamiento_total_max_mm": 5.8119,
+        "indice_tsai_wu_maximo": 3.6317,
+        "indice_tsai_wu_estructural_p99": 1.137,
+        "factor_seguridad_minimo": 0.9224,
+        "factor_seguridad_estructural": 0.9224,
+        "factor_seguridad_paredes_pieles": 0.9224,
+        "factor_seguridad_relleno": 1.1127,
+        "factor_seguridad_pico_local": 0.8019,
+        "factor_seguridad_zona_apoyos": 0.8922,
+        "radio_critico_mm": 0.859,
+        "radio_apoyo_mm": 3.0,
+        "factor_seguridad_saturado": false,
+        "densidad_material_punto_critico": 0.991,
+        "tension_von_mises_max_MPa": 104.93,
+        "tension_von_mises_estructural_p99_MPa": 53.37,
+        "carga_rotura_estimada_N": 92.2,
+        "carga_rotura_paredes_pieles_N": 92.2,
+        "carga_primer_dano_relleno_N": 111.3,
+        "fuerza_exterior_para_rotura_por_Tsai_Wu": "Multiplicar la fuerza aplicada actualmente x 0.92"
+    },
+    "modelo": {
+        "n_elementos": 42631,
+        "tipo_elemento": "Tetraedro Lagrange orden 2 (cuadrático, anti-locking)",
+        "tamano_elemento_mm": 0.422,
+        "escala_homogenizacion_mm": 3.0,
+        "densidad_referencia_macizo": 0.967,
+        "material_calibrado": false,
+        "bbox_pieza_mm": [
+            79.65,
+            9.65,
+            3.75
+        ],
+        "alineacion_stl_gcode": {
+            "rotacion_deg": -0.01,
+            "error_medio_mm": 0.297,
+            "ambiguedad_simetria": true
+        },
+        "calidad_malla": {
+            "jacobiano_escalado_min": 0.029,
+            "jacobiano_escalado_media": 0.642,
+            "pct_tets_pobres": 0.08
+        },
+        "fidelidad_malla": {
+            "desviacion_max_mm": 0.0,
+            "volumen_malla_sobre_stl": 1.0,
+            "arista_objetivo_mm": 0.7
+        }
+    },
+    "caso_carga": {
+        "anclajes": [
+            {
+                "nombre": "Punzón",
+                "tipo_union": "ideal",
+                "tipo": "region",
+                "cara": null,
+                "coords": null,
+                "triangulos": [
+                    26,
+                    27
+                ],
+                "stl": "validation/cases/barra_iso178.stl",
+                "marco_stl": {
+                    "escala_stl": 1.0,
+                    "ctr_escala": [
+                        39.720939382681664,
+                        5.009954826293599,
+                        2.0209647370483466
+                    ],
+                    "R_orientacion": [
+                        [
+                            1.0,
+                            0.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            1.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    ],
+                    "c_orientacion": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                }
+            }
+        ],
+        "fuerzas": [
+            {
+                "nombre": "Apoyo izquierdo",
+                "vector_N": [
+                    0.0,
+                    0.0,
+                    50.0
+                ],
+                "magnitud_N": 50.0,
+                "area_aplicacion_mm2": 10.67,
+                "presion_MPa": 4.685,
+                "tipo": "region",
+                "cara": null,
+                "coords": null,
+                "normal": null,
+                "triangulos": [
+                    8,
+                    9
+                ],
+                "stl": "validation/cases/barra_iso178.stl",
+                "marco_stl": {
+                    "escala_stl": 1.0,
+                    "ctr_escala": [
+                        39.720939382681664,
+                        5.009954826293599,
+                        2.0209647370483466
+                    ],
+                    "R_orientacion": [
+                        [
+                            1.0,
+                            0.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            1.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    ],
+                    "c_orientacion": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                }
+            },
+            {
+                "nombre": "Apoyo derecho",
+                "vector_N": [
+                    0.0,
+                    0.0,
+                    50.0
+                ],
+                "magnitud_N": 50.0,
+                "area_aplicacion_mm2": 11.13,
+                "presion_MPa": 4.492,
+                "tipo": "region",
+                "cara": null,
+                "coords": null,
+                "normal": null,
+                "triangulos": [
+                    40,
+                    41
+                ],
+                "stl": "validation/cases/barra_iso178.stl",
+                "marco_stl": {
+                    "escala_stl": 1.0,
+                    "ctr_escala": [
+                        39.720939382681664,
+                        5.009954826293599,
+                        2.0209647370483466
+                    ],
+                    "R_orientacion": [
+                        [
+                            1.0,
+                            0.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            1.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    ],
+                    "c_orientacion": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                }
+            }
+        ]
+    },
+    "solver": {
+        "metodo": "Iterativo (CG + GAMG)",
+        "iteraciones_cg": 96,
+        "tolerancia_rtol": 1e-08,
+        "formulacion": "Elementos finitos en desplazamientos (Galerkin)",
+        "precondicionador": "Multigrid algebraico (GAMG) con espacio nulo de cuerpo rígido",
+        "convergido": true,
+        "carga_termica_activa": false,
+        "patron_infill": "grid",
+        "patron_fuente": "G-code",
+        "celda_relleno": "grid",
+        "angulo_relleno_deg": -45.0
+    },
+    "estadisticas_campo": {
+        "von_mises_MPa": {
+            "min": 0.0,
+            "media": 16.84,
+            "max": 104.93
+        },
+        "tsai_wu": {
+            "min": -0.177,
+            "media": 0.184,
+            "max": 3.632
+        }
+    },
+    "verificacion_equilibrio": {
+        "carga_aplicada_N": 100.0,
+        "reaccion_total_N": 100.0,
+        "residuo_N": 0.0,
+        "error_relativo_pct": 0.0,
+        "equilibrio_ok": true
+    },
+    "analisis_punto_critico": {
+        "coordenadas_xyz_mm": {
+            "X": 41.06,
+            "Y": 4.76,
+            "Z": 0.1
+        },
+        "valores_hashin_en_este_punto": {
+            "hashin_rotura_hilo": 0.4817,
+            "hashin_despegue_capas": 1.3741
+        },
+        "diagnostico_forense": "DELAMINACIÓN (Despegue intercapa o separación lateral de hilos)"
+    },
+    "auditoria_uniones": [
+        {
+            "anclaje": "Punzón",
+            "tipo": "ideal",
+            "area_mm2": 20.95,
+            "reaccion_N": {
+                "Fx": 0.0,
+                "Fy": 0.0,
+                "Fz": -100.0,
+                "Total": 100.0
+            },
+            "estado": "OK",
+            "detalle": "Resistencia teórica infinita"
+        }
+    ],
+    "alertas": [
+        "AVISO (MATERIAL SIN CALIBRAR): las resistencias son de literatura, no del filamento y la impresora con que se imprime. Frente a ensayos publicados, la rigidez sale a ±8 %, pero la carga de rotura entre el 48 % y el 120 % de la medida: el FoS es orientativo y puede ser optimista hasta un 20 %. Para usar el FoS como dato de diseño, calibra el material con 3-5 probetas (calibrate.py).",
+        "CRÍTICO (PIEZA): Rotura inminente en coordenadas (41.06, 4.76, 0.1) mm. El Factor de Seguridad de paredes y pieles ha caído a 0.92.",
+        "NOTA (APOYOS): a menos de 3.0 mm de los apoyos el FoS baja a 0.89. El apoyo se modela como perfectamente rígido, así que este valor no es fiable; revisa cómo se sujeta la pieza en la realidad."
+    ]
+}

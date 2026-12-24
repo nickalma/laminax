@@ -1,0 +1,65 @@
+{
+  "archivos": {
+    "input_gcode": "validation/cases/B_G/probeta.gcode",
+    "input_stl": "validation/cases/probeta_iso527.stl",
+    "output_xdmf": "validation/cases/B_G/resultados.xdmf",
+    "output_report": "validation/cases/B_G/reporte.json",
+    "output_pdf": "validation/cases/B_G/informe.pdf"
+  },
+  "fabricacion": {
+    "densidad_g_cm3": 1.24,
+    "precio_filamento_eur_kg": 20.0,
+    "coste_maquina_eur_h": 0.5,
+    "coste_fijo_eur": 0.0,
+    "margen": 0.0
+  },
+  "informe": {
+    "empresa": "LAMINAX",
+    "cliente": "Validación",
+    "proyecto": "Probeta ISO 527-2 B_G",
+    "referencia": "VAL-B_G",
+    "revision": "A",
+    "ingeniero": "",
+    "logo_path": "",
+    "fos_objetivo": 1.0
+  },
+  "malla": {
+    "orden_elemento": 2,
+    "objetivo_malla_mm": 0.7,
+    "res_material_mm": 0.5,
+    "escala_homogenizacion_mm": 3.0,
+    "suavizado_material_mm": 0.0,
+    "presupuesto_tets": 400000
+  },
+  "condiciones_impresion": {
+    "patron_infill": "grid"
+  },
+  "condiciones_contorno": {
+    "anclajes": [
+      {
+        "nombre": "Mordaza fija",
+        "tipo": "end",
+        "cara": "X_min",
+        "union": {
+          "tipo": "ideal"
+        }
+      }
+    ],
+    "fuerzas": [
+      {
+        "nombre": "Tracción",
+        "tipo": "end",
+        "cara": "X_max",
+        "vector_N": [
+          400.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  "carga_termica": {
+    "activar": false,
+    "delta_T_Celsius": 0.0
+  }
+}

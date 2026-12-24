@@ -152,7 +152,7 @@ the terms (from the cofactors of the 3×3):
 $$C_{11}=\frac{E_1(1-\nu_{23}\nu_{32})}{D},\quad C_{12}=\frac{E_1(\nu_{21}+\nu_{31}\nu_{23})}{D},\quad\dots\quad C_{44}=G_{23},\;C_{55}=G_{13},\;C_{66}=G_{12}$$
 
 (the shears invert trivially because they are uncoupled). These are **exactly** the formulas in
-`constitutivo.py → calcular_Cij`.
+`constitutive.py → calcular_Cij`.
 
 ### 3.5 Thermodynamic stability = C positive definite
 The strain energy $W=\tfrac12\varepsilon^\top C\varepsilon$ must be **> 0** for any non-zero strain
@@ -171,7 +171,7 @@ $$[\varepsilon]=(\varepsilon_{11},\varepsilon_{22},\varepsilon_{33},\underbrace{
 
 **The factor 2 goes on the strains (not the stresses).** It is the detail that causes most mistakes:
 it is there so that the energy product stays $W=\tfrac12[\sigma]^\top[\varepsilon]$ with no stray
-factors. That is why `constitutivo.py → calcular_esfuerzo` has `g12 = 2.0*e12`.
+factors. That is why `constitutive.py → calcular_esfuerzo` has `g12 = 2.0*e12`.
 
 ---
 
@@ -207,7 +207,7 @@ fully above $a_1$, and the layers above recover with $a_r$ (`print.bridge_skin_l
 cautious assumption, and the report says how much skin it affects.
 
 ## 6. Homogenisation: infill laws computed per cell
-**Files:** `homogeneizar.py`, `relleno.py`, `resuelve.py` (section 3).
+**Files:** `homogenize.py`, `infill.py`, `solve.py` (section 3).
 
 Infill is a **cellular** structure. Gibson–Ashby explains the shape of the law by treating the cell
 walls as beams: if they bend, $E^*/E_s\sim\bar\rho^{2}$; if they stretch, $E^*/E_s\sim\bar\rho$. But the
@@ -231,7 +231,7 @@ congruence $D\,C\,D$ keeps positive definiteness for any law; scaling $C_{13}$ b
 below ~25 % gave negative energy).
 
 ## 7. Bead direction θ and rotating C
-**Files:** `material.py` (θ), `constitutivo.py → rotar_matriz_C`.
+**Files:** `material.py` (θ), `constitutive.py → rotar_matriz_C`.
 
 ### 7.1 Averaging angles: the double-angle trick
 The bead direction is $\theta=\operatorname{atan2}(\Delta y,\Delta x)$ of the move. But a line run at
@@ -252,7 +252,7 @@ the **closed-form Jones formulas**, e.g. $C'_{11}=m^4C_{11}+2m^2n^2(C_{12}+2C_{6
 physical point: rotating **off the orthotropy axes** creates **monoclinic** couplings
 $C_{16},C_{26},C_{36},C_{45}$ that **couple tension with shear**. A bead at 45° stretches and shears at
 once (like pulling a cloth on the bias). Ignoring them is an error for every orientation other than
-0°/90°. Checked against direct tensor rotation with `einsum` to ~1e-15 (`verificacion/test_rotacion.py`).
+0°/90°. Checked against direct tensor rotation with `einsum` to ~1e-15 (`verification/test_rotation.py`).
 
 ---
 
@@ -326,7 +326,7 @@ per unit displacement of DOF $j$). Properties that matter to the solver:
 - **Sparse** (each node only interacts with the nodes of its own elements).
 
 ## 10. Elements, shape functions and *shear locking*
-**File:** `resuelve.py`, section 4 (`fem.functionspace(..., orden_elemento)`).
+**File:** `solve.py`, section 4 (`fem.functionspace(..., orden_elemento)`).
 
 ### 10.1 What a shape function is
 The $\phi_j$ are built **piece by piece** on each tetrahedron: $\phi_j$ is 1 at its node $j$, 0 at the
@@ -384,7 +384,7 @@ in Z, 0 at the bed and the full $\Delta T$ at the top of the part. Since everyth
 **superposition** holds: $u_{total}=u_{mech}+u_{th}$.
 
 ### 11.3 Solving the system (CG + GAMG + rigid-body modes)
-**File:** `resuelve.py`, section 5.
+**File:** `solve.py`, section 5.
 
 `KU=F` with K symmetric positive definite (SPD) and sparse. It is solved with the **conjugate
 gradient (CG)** method: an iterative method that **minimises the energy** $\tfrac12U^\top KU-U^\top F$
@@ -413,13 +413,13 @@ K singular) and the report says so.
 # PART V — POST-PROCESSING: STRESS AND FAILURE
 
 ## 12. Stress recovery and back-rotation
-**File:** `resuelve.py`, section 6.
+**File:** `solve.py`, section 6.
 
 With `u` solved, the real stress (minus the thermal part, §11.2):
 
 $$\sigma_{real}=C_{eff,rot}:(\varepsilon(u_{total})-\varepsilon_{th})$$
 
-A free block under a temperature change must give σ ≈ 0 (it expands without stress); `test_termico.py`
+A free block under a temperature change must give σ ≈ 0 (it expands without stress); `test_thermal.py`
 checks this.
 
 The failure criteria live in **bead axes** (X = filament, Z = between layers), but $\sigma_{real}$ is
@@ -469,11 +469,11 @@ pure $\sigma_3=Z_T$ ⟹ delamination index = 1.0.
 
 ### 13.4 Von Mises and the part's safety factor
 Each element mixes two phases: solid (walls and skin, in bead axes) and infill (in the axes of its
-cell, with the laws from `homogeneizar.py`). **Walls and skin:** Tsai-Wu and Hashin with the stress in
+cell, with the laws from `homogenize.py`). **Walls and skin:** Tsai-Wu and Hashin with the stress in
 the material, $\sigma_m=C_{fil}:\varepsilon$. **Infill:** macroscopic stress of the phase in the cell
 axes, against the macroscopic strength of the cell in each mode (a quadratic criterion).
 
-**Part FoS** (`fallo.py`): the value in one element is singular next to an ideal support, and a
+**Part FoS** (`failure.py`): the value in one element is singular next to an ideal support, and a
 volume percentile depends on the size of the part and hides stress raisers. So $1/\mathrm{FoS}$ is
 averaged over a sphere of critical radius ($2.5\,w$, a critical distance) and the worst value is
 taken outside a zone next to the ideal supports, which is reported separately. The part FoS is the
@@ -481,7 +481,7 @@ lower of the two phases: walls and skin (the part loses its structure) or infill
 damage).
 
 ## 14. Reactions = equilibrium check
-**File:** `resuelve.py`, section 6 (joint audit).
+**File:** `solve.py`, section 6 (joint audit).
 
 The **residual** of the solved system:
 
@@ -497,14 +497,14 @@ equilibrium check that is independent of the solver. With reaction and area the 
 
 # PART VI — THE PIPELINE IN PRACTICE (how the software runs it)
 
-`laminax.py run` validates the project (`ajustes.py`), runs the pre-checks (`comprobaciones.py`) and
+`laminax.py run` validates the project (`settings.py`), runs the pre-checks (`checks.py`) and
 then the three steps below. The guiding idea: **geometry comes from the STL; material comes from the
 G-code**. They meet on the same mesh.
 
-## 15. STEP 1 — `prepara_pieza.py` (geometry + material → cache)
+## 15. STEP 1 — `prepare_part.py` (geometry + material → cache)
 
 **a) Mesh of the geometry (STL → tetrahedra).** CAD STLs come with poor triangles, so they are not
-meshed as they are: `mallador.py` (an isolated subprocess, because pymeshlab/tetgen clash with
+meshed as they are: `mesher.py` (an isolated subprocess, because pymeshlab/tetgen clash with
 dolfinx) **remeshes the surface** uniformly with pymeshlab and **fills** it with good-quality
 tetrahedra using tetgen. Several strategies are tried and only a mesh that is both **faithful** to the
 STL (checked surface distance and volume) and **clean** (few poor tetrahedra) is accepted. If tetgen
@@ -525,10 +525,10 @@ part on the bed as it likes). The rotation is recovered by trying the **24 ortho
 (a slicer only places parts orthogonally) that fit the bounding box, keeping the one with the best
 overlap and refining it with **ICP**. If two orientations fit almost equally well (a nearly symmetric
 part) the report warns. The material field is sampled on every tetrahedron in the aligned frame.
-Everything is stored in the case cache in `.trabajo/cases/` (mesh + vf/θ fields + metadata), keyed by
+Everything is stored in the case cache in `.work/cases/` (mesh + vf/θ fields + metadata), keyed by
 a fingerprint of the inputs.
 
-## 16. STEP 2 — `resuelve.py` (FEM + failure → report)
+## 16. STEP 2 — `solve.py` (FEM + failure → report)
 
 It loads the cache, builds the **effective C** per cell (§6) and **rotates** it to the bead angle
 (§7.2). It finds the boundary conditions by region — picked faces, an end of the bounding box, a box
@@ -540,37 +540,37 @@ Hashin / Von Mises p99 (§13) and **checks equilibrium through the reactions** (
 carries traceability (**engine version + SHA1 fingerprints** of the inputs) and honest warnings (a
 saturated FoS is shown as "≥ 15"; coarse mesh near the critical point; bridged skin; ideal supports).
 
-## 17. STEP 3 — `informe.py` (pictures + PDF)
+## 17. STEP 3 — `report.py` (pictures + PDF)
 
 It renders 3D views (pyvista, off-screen): deformed displacement, Von Mises and Tsai-Wu (scale clipped
 at p99, with a close-up of the critical point). It lays out a PDF report (reportlab): verdict (PASS,
 BELOW TARGET or FAILS), summary, load case, mesh, interpreted results, manufacturing (weight/cost/time
-from `fabricacion.py`), convergence (if run), numerical appendices with traceability, and a
+from `manufacturing.py`), convergence (if run), numerical appendices with traceability, and a
 disclaimer.
 
 ## 18. Helper scripts (not the analysis; they check or extend it)
 
-- **`convergencia.py`** — remeshes at several sizes and tabulates displacement/FoS: shows that the
+- **`convergence.py`** — remeshes at several sizes and tabulates displacement/FoS: shows that the
   result does not depend on the mesh.
-- **`optimizar.py`** — sweeps the **infill density** (scaling vf_infill in memory, without re-slicing)
+- **`optimize.py`** — sweeps the **infill density** (scaling vf_infill in memory, without re-slicing)
   and finds the lowest infill that meets a target FoS → material vs FoS curve and % saved.
 - **`checklist.py`** — quality control on what was produced: alignment, equilibrium, mesh quality,
   convergence and case identity (it re-solves nothing).
-- **`regresion.py`** — runs the examples end to end and checks the **invariants** that must never break
+- **`regression.py`** — runs the examples end to end and checks the **invariants** that must never break
   (alignment < 2 mm, equilibrium < 1 %, finite results) and drift against `examples/reference.json`.
-- **`galeria.py`** — regenerates the example results and the table in `examples/README.md`.
-- **`verificacion/`** — the T1–T22 test bench against **analytical** solutions and engine invariants
+- **`gallery.py`** — regenerates the example results and the table in `examples/README.md`.
+- **`verification/`** — the T1–T22 test bench against **analytical** solutions and engine invariants
   (independent of any calibration). See [VERIFICATION.md](VERIFICATION.md).
 
 ## 19. Internal knobs (environment variables, for debugging)
 `LAMINAX_PC` (preconditioner), `LAMINAX_MAXIT`, `LAMINAX_LU_DOF_LIMIT`, `LAMINAX_KSP_MONITOR`,
 `LAMINAX_FORCE_SOLID` (isolates the effect of the vf field), `LAMINAX_INFILL_SCALE` (used by
-`optimizar.py`), `LAMINAX_WORKDIR` (work folder).
+`optimize.py`), `LAMINAX_WORKDIR` (work folder).
 
 ---
 
 # Verification vs. validation
-- **Verification** ("am I solving the equations right?"): the `verificacion/` bench against
+- **Verification** ("am I solving the equations right?"): the `verification/` bench against
   **analytical** solutions — tension, locking (Timoshenko), rotation of C, thermal, a manufactured
   orthotropic solution (~1e-15), off-axis loading, a plate with a hole (Kirsch, Kt ≈ 3), and the engine
   invariants. Exact to machine precision where the solution is exact. See
@@ -578,7 +578,7 @@ disclaimer.
 - **Validation** ("are they the right equations for reality?"): comparison with **published tests** in
   [VALIDATION.md](VALIDATION.md). Stiffness comes out
   within about ±8 %; the failure load is less certain, which is why every report flags an uncalibrated
-  material. Breaking your own parts and calibrating (`calibrar.py`) is what closes the gap.
+  material. Breaking your own parts and calibrating (`calibrate.py`) is what closes the gap.
 
 # The three ideas in short
 1. **Separate geometry (STL → conforming mesh) from material (G-code → effective C).**

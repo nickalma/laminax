@@ -1,6 +1,6 @@
 # LAMINAX — Verification of the engine
 
-**Run:** `python verificacion/run_all.py` (all), or `python verificacion/run_all.py T1 T7-T12` (some).
+**Run:** `python verification/run_all.py` (all), or `python verification/run_all.py T1 T7-T12` (some).
 
 ## What this is (and what it is not)
 
@@ -38,7 +38,7 @@ numerical error of the engine, not of the material.
 | **T14** | Interface viewer format | 2×3×4 mm cube in tetrahedra | skin area and volume, neighbours, fields | area 52.0000 mm²; volume 24.0000 mm³ | 1e-4 |
 | **T15** | Alternating skins as a two-ply laminate | Direction moments of known walls and skins | two bead plies per cell; C16 of a ±45 laminate; solid density | ±45 → +45 and −45; 0/90 → 0 and 90; C16 = 0 | 1e-6 |
 | **T16** | Volume mesh reproduces the STL | ISO 527 coupon with long CAD triangles, no emergency repair | STL surface and volume | deviation < 0.05 mm, volume ±0.2 %, straight edge ±0.02 mm | 0.05 mm |
-| **T17** | Inverse calibration of strengths | `calibrar.py` on a solid ASTM D638-IV coupon (CuraEngine) | an invented "measured" failure of 600 N | predicted again within ±1 %; only in-plane strengths change | ±1 % |
+| **T17** | Inverse calibration of strengths | `calibrate.py` on a solid ASTM D638-IV coupon (CuraEngine) | an invented "measured" failure of 600 N | predicted again within ±1 %; only in-plane strengths change | ±1 % |
 | **T18** | Bridged skin | Skin over gaps, detected layer by layer in synthetic G-code | known gaps and supports | full loss over wide gaps, none over solid or narrow gaps, none over print supports | exact |
 | **T19** | Project settings | Validation, error messages and translation to the engine | the settings definition | every bad value caught with its path | — |
 | **T20** | Command line end to end | `new → validate → run` on a synthetic beam | solid cantilever deflection | ~0.4 % (±10 % allowed); everything stays in the work folder | ±10 % |
@@ -72,7 +72,7 @@ generates the geometry and G-code it uses.
 - **T19–T22** check the user-facing layer: settings, command line, pre-checks and the interface. A
   wrong input must end in a clear message that names the setting, never in a traceback.
 
-The examples in [`examples/`](examples/) add a regression check on whole parts (`python regresion.py`):
+The examples in [`examples/`](examples/) add a regression check on whole parts (`python regression.py`):
 alignment, equilibrium, finite results, deposited mass, and drift against stored reference values.
 
 ## Conclusion
@@ -83,4 +83,4 @@ concentrations. The engine **solves the equations it sets up correctly**.
 
 What separates "mathematically correct" from "predicts reality" is the **material calibration** (the
 moduli, strengths and infill laws against physical tests of a specific material and printer). See
-[VALIDATION.md](VALIDATION.md) and `calibrar.py`.
+[VALIDATION.md](VALIDATION.md) and `calibrate.py`.

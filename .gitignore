@@ -1,10 +1,6 @@
 # Everything LAMINAX writes while running lives here (meshes, cache, results, JIT cache)
-.trabajo/
+.work/
 
-# Legacy output folders (until the code writes only to .trabajo/)
-CACHE/
-RESULTADOS/
-CASOS/
 
 # Python and OS clutter
 __pycache__/
@@ -27,5 +23,5 @@ _skipped.node
 # Local editor/assistant settings
 .claude/
 
-# Your calibration tests (calibrar.py)
-CALIBRACION/
+# Your calibration tests (calibrate.py)
+calibration/

@@ -18,27 +18,27 @@ If the part is confidential, a simplified shape that still fails is just as usef
 ```bash
 conda env create -f environment.yml
 conda activate laminax
-python verificacion/run_all.py T1 T3 T19 T20      # quick check, ~2 min
+python verification/run_all.py T1 T3 T19 T20      # quick check, ~2 min
 ```
 
-`python verificacion/run_all.py` with no arguments runs the whole bench (over half an hour). CI runs the
+`python verification/run_all.py` with no arguments runs the whole bench (over half an hour). CI runs the
 subset in `.github/workflows/tests.yml` on Linux and macOS for every pull request.
 
 ## Ground rules for changes
 
 - **Physics changes need evidence.** A change to the solver, the material map or the infill laws must keep
   the verification bench green and, if it changes results, say by how much and why, ideally against an
-  analytical solution or a published test (see [VALIDATION.md](VALIDATION.md)). `python regresion.py`
+  analytical solution or a published test (see [VALIDATION.md](VALIDATION.md)). `python regression.py`
   checks the examples against `examples/reference.json`; if your change moves them on purpose, run
-  `python galeria.py` to update the reference and the table in `examples/README.md`, and explain the change
+  `python gallery.py` to update the reference and the table in `examples/README.md`, and explain the change
   in the pull request.
-- **Every new setting goes in `ajustes.py`** with its type, unit, default, range, level and help text; then
+- **Every new setting goes in `settings.py`** with its type, unit, default, range, level and help text; then
   run `python laminax.py settings --write-docs`. Never read settings from environment variables or
   hard-code them.
 - **Errors are for users**: a clear message saying what is wrong and how to fix it, never a traceback.
 - **No test depends on files that are not in the repository.** Generate the geometry and G-code inside the
-  test (see `verificacion/test_material.py::_gcode_bloque`).
-- Everything the program writes goes through `rutas.py` (the work folder), never next to the code.
+  test (see `verification/test_material.py::_gcode_bloque`).
+- Everything the program writes goes through `paths.py` (the work folder), never next to the code.
 - Language: the code, comments and commit messages may be in Spanish or English; anything a user sees
   (interface, messages, settings, docs) is in English.
 

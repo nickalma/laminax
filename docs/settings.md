@@ -5,7 +5,7 @@ an empty (`null`) value means *automatic*. Basic settings are shown by default i
 advanced ones appear with the **Advanced** toggle. `python laminax.py validate` checks a project and
 lists every problem at once.
 
-<!-- The table is generated from ajustes.py (`python laminax.py settings --write-docs`). Do not edit it by hand. -->
+<!-- The table is generated from settings.py (`python laminax.py settings --write-docs`). Do not edit it by hand. -->
 | Setting | Level | Type | Default | Unit | Description |
 |---|---|---|---|---|---|
 | `geometry.stl` | basic | path | required |  | Part geometry (STL). Its shape is meshed as is. |
@@ -20,7 +20,7 @@ lists every problem at once.
 | `print.bridge_skin_law` | advanced | vector3 | [0.6, 1.3, 23.0] | mm | Bridging law [a0, a1, a_r]: no loss below a half-span a0, full loss above a1; layers above recover with a_r. |
 | `print.treat_as_solid` | advanced | bool | false |  | Ignore the G-code structure and treat the part as fully solid (what a conventional FEA does). For comparison only. |
 | `print.infill_stiffness_scale` | advanced | float | 1.0 |  | Multiplier on the infill stiffness. For sensitivity studies; leave at 1. |
-| `material.name` | basic | text | "pla" |  | Material from the library (MATERIALES/<name>.json) or a path to a material file. |
+| `material.name` | basic | text | "pla" |  | Material from the library (materials/<name>.json) or a path to a material file. |
 | `mesh.level` | basic | enum (coarse / normal / fine / custom) | "normal" |  | Mesh density. 'custom' uses the edge size below. |
 | `mesh.element_order` | advanced | int (1 / 2) | 2 |  | 2 = quadratic elements (accurate in bending). 1 = linear (fast preview, too stiff in bending). |
 | `mesh.surface_edge_mm` | advanced | float | auto | mm | Target element edge on the surface. Used only with level 'custom'. |
@@ -37,7 +37,7 @@ lists every problem at once.
 | `results.pdf_report` | basic | bool | true |  | Write a PDF report. |
 | `results.report_title` | advanced | text | "" |  | Title on the PDF report. Empty = project name. |
 | `results.report_author` | advanced | text | "" |  | Author on the PDF report. |
-| `results.output_dir` | advanced | path | auto |  | Folder for results. Empty = LAMINAX work folder (.trabajo/projects/<name>). |
+| `results.output_dir` | advanced | path | auto |  | Folder for results. Empty = LAMINAX work folder (.work/projects/<name>). |
 <!-- end of generated table -->
 
 ## Boundary conditions

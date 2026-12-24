@@ -25,7 +25,7 @@ def clasificar_tipo(comentario, con_soportes=False):
     material y la anchura de cordón. Casi todo G-code real lleva falda o brim.
     Puentes y rellenos de hueco son material MACIZO aunque el nombre diga "infill"/"fill" ('Bridge
     infill', 'Gap infill'): van antes que FILL. Antes 'Bridge' de Orca quedaba sin tipo y se perdía
-    (hasta un 11 % del material). La usan el lector y las comprobaciones previas (comprobaciones.py)."""
+    (hasta un 11 % del material). La usan el lector y las comprobaciones previas (checks.py)."""
     t = comentario.upper()
     if con_soportes and 'SUPPORT' in t:
         return -2                                   # no es la pieza, pero la sostiene al imprimir

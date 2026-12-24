@@ -115,8 +115,8 @@ PIEZAS = {
 
 
 def _orca(stl, gcode, ajustes):
-    sys.path.insert(0, os.path.join(os.path.dirname(AQUI), "verificacion"))
-    from test_lector import orca
+    sys.path.insert(0, os.path.join(os.path.dirname(AQUI), "verification"))
+    from test_reader import orca
     with tempfile.TemporaryDirectory() as t:
         g = orca(stl, t, **ajustes)
         if g is None:
@@ -125,7 +125,7 @@ def _orca(stl, gcode, ajustes):
 
 
 def _cura(stl, gcode, ajustes):
-    from laminar import CURA, laminar
+    from slice_part import CURA, laminar
     if not CURA:
         raise SystemExit("CuraEngine not found (set LAMINAX_CURAENGINE)")
     laminar(stl, gcode, **ajustes)

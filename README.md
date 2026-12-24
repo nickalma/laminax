@@ -47,7 +47,7 @@ Try one of the bundled [examples](examples/) first:
 python laminax.py run examples/wall_hook/wall_hook.laminax.json
 ```
 
-The PDF report and the results land in `.trabajo/projects/wall_hook/`. Then your own part:
+The PDF report and the results land in `.work/projects/wall_hook/`. Then your own part:
 
 ```bash
 python laminax.py new bracket --stl bracket.stl --gcode bracket.gcode
@@ -67,7 +67,7 @@ are detected automatically.
 `python laminax.py gui` (on macOS you can double-click `LAMINAX.command`) and open
 <http://127.0.0.1:8765>. It only listens on your own computer.
 
-- Each case is a normal project: a folder `.trabajo/projects/gui/<name>/` with `project.laminax.json`
+- Each case is a normal project: a folder `.work/projects/gui/<name>/` with `project.laminax.json`
   and the uploaded `part.stl` and `part.gcode`. You can open that file with the command line too.
 - The settings follow the project sections (Geometry → Print → Material → Mesh → Boundary conditions →
   Solver → Results). Each field shows its unit, help on the **?** and a **↺** to restore the default.
@@ -77,7 +77,7 @@ are detected automatically.
   filtered by the direction the face looks at. Joints can be ideal, adhesive or bolted, and a temperature
   change can be added.
 - Before running it shows the memory the analysis needs against your RAM. The engine output streams into
-  a log panel; errors never show a Python traceback (details go to `.trabajo/last_error.log`).
+  a log panel; errors never show a Python traceback (details go to `.work/last_error.log`).
 - Results are shown in 3D (FoS, stresses, displacement, the material read from the G-code) with the PDF
   report, a ParaView file and a CSV to download.
 
@@ -119,15 +119,15 @@ Compared with published tests from three laboratories (details in [`VALIDATION.m
 
 **Stiffness can be predicted from the G-code. Strength cannot without data for your filament on your
 printer**: the weak point is the bond between layers, which depends on the printing process. Until the
-material is calibrated with a few specimens (`calibrar.py`), treat the safety factor as indicative —
+material is calibrated with a few specimens (`calibrate.py`), treat the safety factor as indicative —
 the report and the interface say so.
 
 The solver itself is checked against analytical solutions (tension, bending without locking,
 rotated orthotropy, thermal strain, a manufactured solution, the Kirsch plate…):
 
 ```bash
-python verificacion/run_all.py T1 T3 T4 T7-T12 T14-T16 T18-T22   # ~10 min; all of it takes longer
-python regresion.py                                              # the examples against their reference
+python verification/run_all.py T1 T3 T4 T7-T12 T14-T16 T18-T22   # ~10 min; all of it takes longer
+python regression.py                                              # the examples against their reference
 ```
 
 See [`VERIFICATION.md`](VERIFICATION.md) for what each test checks.
@@ -154,7 +154,7 @@ are looked for).
 ## Disk use
 
 Everything LAMINAX generates (meshes, the case cache capped at 2 GB, results, compiled kernels) goes to
-`.trabajo/` inside the repository, or to `$LAMINAX_WORKDIR`. `python laminax.py clean` empties it.
+`.work/` inside the repository, or to `$LAMINAX_WORKDIR`. `python laminax.py clean` empties it.
 
 ## Repository layout
 
@@ -163,15 +163,15 @@ The code is written in Spanish; everything you see (interface, messages, setting
 | | |
 |---|---|
 | `laminax.py` | command line |
-| `ajustes.py` | every project setting, defined once: validation, help, defaults |
-| `prepara_pieza.py`, `mallador.py` | STL → mesh, G-code → material map |
-| `gcode.py`, `material.py`, `relleno.py`, `homogeneizar.py` | G-code reader, material map, infill laws |
-| `resuelve.py`, `constitutivo.py`, `fallo.py` | FEM solve, orthotropic constitutive model, failure |
-| `informe.py`, `checklist.py` | PDF report, result sanity checklist |
-| `interfaz/` | local web interface (Python `http.server` + three.js) |
-| `MATERIALES/` | material library |
-| `verificacion/`, `validacion/` | analytical tests and validation against published tests |
-| `examples/`, `galeria.py`, `regresion.py` | example parts, their results table and the regression check |
+| `settings.py` | every project setting, defined once: validation, help, defaults |
+| `prepare_part.py`, `mesher.py` | STL → mesh, G-code → material map |
+| `gcode.py`, `material.py`, `infill.py`, `homogenize.py` | G-code reader, material map, infill laws |
+| `solve.py`, `constitutive.py`, `failure.py` | FEM solve, orthotropic constitutive model, failure |
+| `report.py`, `checklist.py` | PDF report, result sanity checklist |
+| `gui/` | local web interface (Python `http.server` + three.js) |
+| `materials/` | material library |
+| `verification/`, `validation/` | analytical tests and validation against published tests |
+| `examples/`, `gallery.py`, `regression.py` | example parts, their results table and the regression check |
 
 ## Disclaimer
 

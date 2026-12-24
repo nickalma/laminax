@@ -1,9 +1,0 @@
-# Se guardan config, reporte y medido.json; lo pesado se regenera con literatura.py
-!casos/
-casos/*/resultados.*
-casos/*/resultados_web.bin
-casos/*/render/
-casos/*/probeta.gcode
-casos/*/log*.txt
-casos/*/informe.pdf
-casos/*/convergencia_malla.json

@@ -13,7 +13,7 @@ body:
     id: log
     attributes:
       label: Console output
-      description: The full output of `python laminax.py run …` (or of the interface's log panel), and `.trabajo/last_error.log` if there is one.
+      description: The full output of `python laminax.py run …` (or of the interface's log panel), and `.work/last_error.log` if there is one.
       render: text
   - type: textarea
     id: files

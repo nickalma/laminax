@@ -1,0 +1,215 @@
+{
+    "status": "success",
+    "pieza": "probeta_iso527.stl",
+    "motor": {
+        "version": "0.11.0",
+        "huella_entradas": {
+            "stl": "79eed7d9c2c6",
+            "gcode": "3a393ebbd838",
+            "material": "a0554f5cae99"
+        }
+    },
+    "resultados": {
+        "desplazamiento_total_max_mm": 1.0409,
+        "indice_tsai_wu_maximo": 0.2145,
+        "indice_tsai_wu_estructural_p99": 0.1611,
+        "factor_seguridad_minimo": 2.43,
+        "factor_seguridad_estructural": 2.43,
+        "factor_seguridad_paredes_pieles": 3.2897,
+        "factor_seguridad_relleno": 2.43,
+        "factor_seguridad_pico_local": 2.0619,
+        "factor_seguridad_zona_apoyos": 4.0875,
+        "radio_critico_mm": 0.865,
+        "radio_apoyo_mm": 3.0,
+        "factor_seguridad_saturado": false,
+        "densidad_material_punto_critico": 0.548,
+        "tension_von_mises_max_MPa": 22.6,
+        "tension_von_mises_estructural_p99_MPa": 18.76,
+        "carga_rotura_estimada_N": 972.0,
+        "carga_rotura_paredes_pieles_N": 1315.9,
+        "carga_primer_dano_relleno_N": 972.0,
+        "fuerza_exterior_para_rotura_por_Tsai_Wu": "Multiplicar la fuerza aplicada actualmente x 2.43"
+    },
+    "modelo": {
+        "n_elementos": 105964,
+        "tipo_elemento": "Tetraedro Lagrange orden 2 (cuadrático, anti-locking)",
+        "tamano_elemento_mm": 0.43,
+        "escala_homogenizacion_mm": 3.0,
+        "densidad_referencia_macizo": 0.973,
+        "material_calibrado": false,
+        "bbox_pieza_mm": [
+            154.65,
+            19.65,
+            3.75
+        ],
+        "alineacion_stl_gcode": {
+            "rotacion_deg": 0.0,
+            "error_medio_mm": 0.413,
+            "ambiguedad_simetria": true
+        },
+        "calidad_malla": {
+            "jacobiano_escalado_min": 0.02,
+            "jacobiano_escalado_media": 0.642,
+            "pct_tets_pobres": 0.1
+        },
+        "fidelidad_malla": {
+            "desviacion_max_mm": 0.005,
+            "volumen_malla_sobre_stl": 1.00004,
+            "arista_objetivo_mm": 0.7
+        }
+    },
+    "caso_carga": {
+        "anclajes": [
+            {
+                "nombre": "Mordaza fija",
+                "tipo_union": "ideal",
+                "tipo": "end",
+                "cara": "X_min",
+                "coords": null,
+                "triangulos": null,
+                "stl": "validation/cases/probeta_iso527.stl",
+                "marco_stl": {
+                    "escala_stl": 1.0,
+                    "ctr_escala": [
+                        77.29762506076949,
+                        9.995415404682417,
+                        2.0001060801426105
+                    ],
+                    "R_orientacion": [
+                        [
+                            1.0,
+                            0.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            1.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    ],
+                    "c_orientacion": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                }
+            }
+        ],
+        "fuerzas": [
+            {
+                "nombre": "Tracción",
+                "vector_N": [
+                    400.0,
+                    0.0,
+                    0.0
+                ],
+                "magnitud_N": 400.0,
+                "area_aplicacion_mm2": 80.0,
+                "presion_MPa": 5.0,
+                "tipo": "end",
+                "cara": "X_max",
+                "coords": null,
+                "normal": null,
+                "triangulos": null,
+                "stl": "validation/cases/probeta_iso527.stl",
+                "marco_stl": {
+                    "escala_stl": 1.0,
+                    "ctr_escala": [
+                        77.29762506076949,
+                        9.995415404682417,
+                        2.0001060801426105
+                    ],
+                    "R_orientacion": [
+                        [
+                            1.0,
+                            0.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            1.0,
+                            0.0
+                        ],
+                        [
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    ],
+                    "c_orientacion": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                }
+            }
+        ]
+    },
+    "solver": {
+        "metodo": "Iterativo (CG + GAMG)",
+        "iteraciones_cg": 132,
+        "tolerancia_rtol": 1e-08,
+        "formulacion": "Elementos finitos en desplazamientos (Galerkin)",
+        "precondicionador": "Multigrid algebraico (GAMG) con espacio nulo de cuerpo rígido",
+        "convergido": true,
+        "carga_termica_activa": false,
+        "patron_infill": "triangles",
+        "patron_fuente": "G-code",
+        "celda_relleno": "triangles",
+        "angulo_relleno_deg": 0.2
+    },
+    "estadisticas_campo": {
+        "von_mises_MPa": {
+            "min": 1.24,
+            "media": 9.8,
+            "max": 22.6
+        },
+        "tsai_wu": {
+            "min": 0.002,
+            "media": 0.088,
+            "max": 0.215
+        }
+    },
+    "verificacion_equilibrio": {
+        "carga_aplicada_N": 400.0,
+        "reaccion_total_N": 400.0,
+        "residuo_N": 0.0,
+        "error_relativo_pct": 0.0,
+        "equilibrio_ok": true
+    },
+    "analisis_punto_critico": {
+        "coordenadas_xyz_mm": {
+            "X": 94.75,
+            "Y": 9.3,
+            "Z": 1.95
+        },
+        "valores_hashin_en_este_punto": {
+            "hashin_rotura_hilo": 0.1149,
+            "hashin_despegue_capas": 0.0056
+        },
+        "diagnostico_forense": "Ninguno (La pieza resiste perfectamente)"
+    },
+    "auditoria_uniones": [
+        {
+            "anclaje": "Mordaza fija",
+            "tipo": "ideal",
+            "area_mm2": 80.0,
+            "reaccion_N": {
+                "Fx": -400.0,
+                "Fy": -0.0,
+                "Fz": 0.0,
+                "Total": 400.0
+            },
+            "estado": "OK",
+            "detalle": "Resistencia teórica infinita"
+        }
+    ],
+    "alertas": [
+        "AVISO (MATERIAL SIN CALIBRAR): las resistencias son de literatura, no del filamento y la impresora con que se imprime. Frente a ensayos publicados, la rigidez sale a ±8 %, pero la carga de rotura entre el 48 % y el 120 % de la medida: el FoS es orientativo y puede ser optimista hasta un 20 %. Para usar el FoS como dato de diseño, calibra el material con 3-5 probetas (calibrate.py)."
+    ]
+}

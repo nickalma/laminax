@@ -72,7 +72,7 @@ python laminax.py run  my_part.laminax.json
 interface before setting up the load case. The mesh and the material are cached, so changing only
 the loads re-runs in seconds.
 
-Results go to `.trabajo/projects/<name>/` (or `results.output_dir`):
+Results go to `.work/projects/<name>/` (or `results.output_dir`):
 
 | File | What it is |
 |---|---|
@@ -118,26 +118,26 @@ The weak point of a printed part, the bond between layers, depends on your filam
 settings. A few tensile coupons of your own fix that:
 
 ```bash
-python calibrar.py --plantilla                         # writes CALIBRACION/ensayos.json to fill in
-python calibrar.py --ensayos CALIBRACION/ensayos.json  # fits the strengths and writes a material
+python calibrate.py --plantilla                         # writes calibration/ensayos.json to fill in
+python calibrate.py --ensayos calibration/ensayos.json  # fits the strengths and writes a material
 ```
 
 Coupons printed flat set the in-plane strengths; coupons printed standing set the strengths between
 layers. Each coupon is simulated with its own STL and G-code, so the walls, skins and radii of a real
 coupon are accounted for. Each coupon entry points to the `engine_config.json` that `laminax.py run`
 writes in the coupon project's results folder. The calibrated material drops the "uncalibrated"
-warning. Your test files stay in `CALIBRACION/`, which git ignores.
+warning. Your test files stay in `calibration/`, which git ignores.
 
 ## 8. Finding the lightest infill
 
-Once a part works, `optimizar.py` sweeps the infill density without re-slicing (walls and skin stay
+Once a part works, `optimize.py` sweeps the infill density without re-slicing (walls and skin stay
 as printed) and finds the lightest infill that still meets the target FoS:
 
 ```bash
-python optimizar.py --config .trabajo/projects/my_part/engine_config.json --mat MATERIALES/pla.json --fos 2.0
+python optimize.py --config .work/projects/my_part/engine_config.json --mat materials/pla.json --fos 2.0
 ```
 
-It writes a chart and a short PDF to `.trabajo/results/`. Very low densities do not print reliably,
+It writes a chart and a short PDF to `.work/results/`. Very low densities do not print reliably,
 so the recommendation never goes below `--relleno-recomendado-pct` (10 % by default; Grid needs about
 15 %). Re-slice at the recommended density and run the part again to confirm.
 
@@ -147,12 +147,12 @@ so the recommendation never goes below `--relleno-recomendado-pct` (10 % by defa
 RAM. The mesh size is capped per level (`coarse` 60 k, `normal` 150 k, `fine` 450 k tetrahedra); a
 normal run of a palm-sized part takes 1–2.5 GB and under a minute.
 
-Everything LAMINAX writes is in `.trabajo/` (or `$LAMINAX_WORKDIR`); the cache is capped at 2 GB.
+Everything LAMINAX writes is in `.work/` (or `$LAMINAX_WORKDIR`); the cache is capped at 2 GB.
 `python laminax.py clean` empties it.
 
 ## 10. When something goes wrong
 
-- Errors are messages, never Python tracebacks; the details go to `.trabajo/last_error.log`. Please
+- Errors are messages, never Python tracebacks; the details go to `.work/last_error.log`. Please
   attach that file when you report a bug.
 - **"High alignment error"** between STL and G-code: they are probably not the same part, or the STL is
   in other units (inches).
