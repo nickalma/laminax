@@ -26,8 +26,8 @@ Qué se compara y por qué así:
 
 Uso:
   python validation/literature.py                 # todos los casos
-  python validation/literature.py --casos A100 A20
-  python validation/literature.py --tabla         # solo rehace la tabla con lo ya calculado
+  python validation/literature.py --cases A100 A20
+  python validation/literature.py --table         # solo rehace la tabla con lo ya calculado
 """
 import argparse
 import json
@@ -128,7 +128,7 @@ def probeta_stl(ruta, geom="iso527"):
     solido = cara.extrude((0, 0, g["espesor"]), capping=True).triangulate().clean()
     solido = solido.translate((L / 2, b2 / 2, 0))      # todo en coordenadas positivas, como un CAD
     if solido.n_open_edges:
-        raise RuntimeError(f"La probeta no es cerrada ({solido.n_open_edges} aristas abiertas).")
+        raise RuntimeError(f"The coupon is not watertight ({solido.n_open_edges} open edges).")
     solido.save(ruta, binary=True)
     return solido.volume
 
@@ -237,7 +237,7 @@ def correr(clave):
     geom = c.get("geom", "iso527")
     stl = os.path.join(TRABAJO, f"probeta_{geom}.stl")
     if not os.path.exists(stl):
-        print(f"   probeta: {probeta_stl(stl, geom):.1f} mm³")
+        print(f"   coupon: {probeta_stl(stl, geom):.1f} mm³")
     gcode = os.path.join(carpeta, "probeta.gcode")
     laminar_caso(c, stl, gcode)
     cfg = config_caso(clave, c, stl, gcode, carpeta)
@@ -246,7 +246,7 @@ def correr(clave):
         r = subprocess.run([PY, "analyze.py", "--config", os.path.relpath(cfg, MOTOR), "--mat", MAT],
                            cwd=MOTOR, stdout=log, stderr=subprocess.STDOUT)
     if r.returncode != 0:
-        raise SystemExit(f"❌ {clave}: falló el análisis (ver {carpeta}/log.txt)")
+        raise SystemExit(f"❌ {clave}: the analysis failed (see {carpeta}/log.txt)")
     m = medir(carpeta, geom) | {"segundos": round(time.perf_counter() - t)}
     with open(os.path.join(carpeta, "measured.json"), "w") as f:
         json.dump(m, f, indent=2)
@@ -289,8 +289,8 @@ def filas_comparacion(casos, res, ref_de, modulo, tension):
 
 
 def imprimir(filas):
-    print(f"\n{'caso':7} {'rell.':>5} {'patrón':10} | {'E med':>5} {'pred':>5} {'err':>5} {'rel.err':>7} | "
-          f"{'Rm med':>6} {'pred':>5} {'err':>5} | {'calibr.':>7} {'err':>5} | {'daño rell.':>10}")
+    print(f"\n{'case':7} {'inf.':>5} {'pattern':10} | {'E exp':>5} {'pred':>5} {'err':>5} {'rel.err':>7} | "
+          f"{'Rm exp':>6} {'pred':>5} {'err':>5} | {'calibr.':>7} {'err':>5} | {'infill dmg':>10}")
     for f in filas:
         v = lambda clave, fmt: (fmt % f[clave]) if f.get(clave) is not None else "—"
         print(f"{f['caso']:7} {f['relleno']:>4}% {f['patron']:10} | {f['E_medido']:>5.2f} {f['E_pred']:>5.2f} "
@@ -324,18 +324,18 @@ def figura(filas):
     series = (("A", (20, 60, 80, 100), "[P21a] Sarajevo, Tough PLA", "#2b6cb0"),
               ("G", (25, 50, 75, 100), "[G20] Newcastle, PLA", "#c05621"))
     fig, ejes = plt.subplots(1, 2, figsize=(9, 3.6), constrained_layout=True)
-    for ax, (clave, titulo) in zip(ejes, (("E", "Rigidez relativa  E / E(100 %)"),
-                                         ("Rm", "Resistencia relativa  Rm / Rm(100 %)"))):
+    for ax, (clave, titulo) in zip(ejes, (("E", "Relative stiffness  E / E(100 %)"),
+                                         ("Rm", "Relative strength  Rm / Rm(100 %)"))):
         for pre, rel, etiqueta, color in series:
             ks = [f"{pre}{r}" for r in rel]
             if not all(k in por and f"{clave}_rel_pred" in por[k] for k in ks):
                 continue
             ax.plot(rel, [por[k][f"{clave}_rel_medido"] for k in ks], "o-", color=color,
-                    label=f"{etiqueta}, medido")
+                    label=f"{etiqueta}, measured")
             ax.plot(rel, [por[k][f"{clave}_rel_pred"] for k in ks], "s--", color=color, alpha=0.7,
                     label=f"{etiqueta}, LAMINAX")
         ax.set_title(titulo, fontsize=10)
-        ax.set_xlabel("Relleno (%)")
+        ax.set_xlabel("Infill (%)")
         ax.set_xticks((20, 40, 60, 80, 100))
         ax.set_ylim(0.6, 1.05)
         ax.grid(alpha=0.3)
@@ -346,15 +346,15 @@ def figura(filas):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
-    ap.add_argument("--casos", nargs="*", default=list(CASOS))
-    ap.add_argument("--tabla", action="store_true")
+    ap = argparse.ArgumentParser(description="LAMINAX against published tension tests")
+    ap.add_argument("--cases", nargs="*", default=list(CASOS))
+    ap.add_argument("--table", action="store_true")
     args = ap.parse_args()
-    if not args.tabla:
-        for k in args.casos:
+    if not args.table:
+        for k in args.cases:
             print(f"▶ {k}")
             correr(k)
-    print(f"\nFigura: {figura(tabla())}")
+    print(f"\nFigure: {figura(tabla())}")
 
 
 if __name__ == "__main__":

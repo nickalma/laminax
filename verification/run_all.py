@@ -33,32 +33,32 @@ import test_server
 
 if __name__ == "__main__":
     print("\n" + "#" * 70)
-    print("#  BANCO DE VERIFICACIÓN LAMINAX  —  motor vs soluciones analíticas")
+    print("#  LAMINAX VERIFICATION BENCH  —  engine vs analytical solutions")
     print("#" * 70)
 
     pruebas = [
-        ("T1 Tracción (exactitud)", test_engine.test_traccion),
-        ("T2 Cantilever (locking)", test_engine.test_cantilever),
-        ("T3 Rotación C16/C26/C36", test_rotation.test),
-        ("T4 Termoelasticidad", test_thermal.test),
-        ("T5 Solución manufacturada (MMS ortótropo)", test_advanced.test_mms),
-        ("T6 Fuera de eje (acoplamiento)", test_advanced.test_offaxis),
-        ("T7 Placa con agujero (Kirsch Kt≈3)", test_kirsch.test_kirsch),
-        ("T8 Mapa de material y ley de rigidez", test_material.test_t8),
-        ("T9 G-code -> desplazamiento", test_material.test_t9),
-        ("T10 Factor de seguridad de la pieza", test_failure.test),
-        ("T11 Leyes de relleno calculadas", test_infill.test),
-        ("T12 Regiones elegidas sobre el STL", test_regions.test),
-        ("T13 Lector de G-code frente al slicer", test_reader.test),
-        ("T14 Formato del visor de la interfaz", test_viewer.test),
-        ("T15 Pieles alternas como laminado de dos capas", test_layers.test),
-        ("T16 La malla de volumen reproduce el STL", test_mesh.test),
-        ("T17 Calibración inversa de las resistencias", test_calibration.test),
-        ("T18 Piel impresa en puente", test_bridges.test),
-        ("T19 Ajustes del proyecto", test_settings.test),
-        ("T20 Línea de comandos de principio a fin", test_cli.test),
-        ("T21 Comprobaciones previas y errores sin traceback", test_checks.test),
-        ("T22 Servidor de la interfaz", test_server.test),
+        ("T1 Bar in uniaxial tension", test_engine.test_traccion),
+        ("T2 Cantilever beam (bending)", test_engine.test_cantilever),
+        ("T3 Rotation of the stiffness C", test_rotation.test),
+        ("T4 Thermoelasticity", test_thermal.test),
+        ("T5 Manufactured solution (MMS)", test_advanced.test_mms),
+        ("T6 Off-axis tension", test_advanced.test_offaxis),
+        ("T7 Plate with a hole (Kirsch)", test_kirsch.test_kirsch),
+        ("T8 Material map and stiffness law", test_material.test_t8),
+        ("T9 G-code → displacement", test_material.test_t9),
+        ("T10 Part safety factor", test_failure.test),
+        ("T11 Computed infill laws", test_infill.test),
+        ("T12 Regions picked on the STL", test_regions.test),
+        ("T13 G-code reader against the slicer", test_reader.test),
+        ("T14 Interface viewer format", test_viewer.test),
+        ("T15 Alternating skins as a two-ply laminate", test_layers.test),
+        ("T16 Volume mesh reproduces the STL", test_mesh.test),
+        ("T17 Inverse calibration of strengths", test_calibration.test),
+        ("T18 Bridged skin", test_bridges.test),
+        ("T19 Project settings", test_settings.test),
+        ("T20 Command line end to end", test_cli.test),
+        ("T21 Bad files and projects", test_checks.test),
+        ("T22 Interface server", test_server.test),
     ]
 
     def _elegidas(args):
@@ -83,13 +83,13 @@ if __name__ == "__main__":
                 resultados[nombre] = False
 
     print("\n" + "#" * 70)
-    print("#  RESUMEN GLOBAL")
+    print("#  OVERALL SUMMARY")
     print("#" * 70)
     todos = True
     for nombre, ok in resultados.items():
-        print(f"   {'✅ PASA' if ok else '❌ FALLA'}   {nombre}")
+        print(f"   {'✅ PASS' if ok else '❌ FAIL'}   {nombre}")
         todos &= ok
     print("#" * 70)
-    print(f"#  {'TODO VERDE ✅' if todos else 'HAY FALLOS ❌'}")
+    print(f"#  {'ALL GREEN ✅' if todos else 'FAILURES ❌'}")
     print("#" * 70)
     sys.exit(0 if todos else 1)

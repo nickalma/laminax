@@ -34,7 +34,7 @@ def _mallar(stl, objetivo, salida):
 
 
 def test():
-    print("=" * 70 + "\nT16 La malla de volumen reproduce el STL\n" + "=" * 70)
+    print("=" * 70 + "\nT16 Volume mesh reproduces the STL\n" + "=" * 70)
     import pyvista as pv
     from literature import probeta_stl
     from mesher import fidelidad
@@ -50,16 +50,16 @@ def test():
         probeta_stl(stl, "iso527")
         npz = os.path.join(tmp, "m.npz")
         r, f = _mallar(stl, 0.7, npz)
-        comprobar(r.returncode == 0 and os.path.exists(npz), "la probeta ISO 527 se malla")
-        comprobar("MeshFix" not in r.stdout, "sin reparación de emergencia (MeshFix)")
-        comprobar(f.get("max_dev", 9) < 0.05, f"desviación máxima {f.get('max_dev', float('nan')):.4f} mm (< 0,05)")
-        comprobar(abs(f.get("vol_rel", 0) - 1) < 0.002, f"volumen malla/STL {f.get('vol_rel', float('nan')):.5f} (±0,2 %)")
+        comprobar(r.returncode == 0 and os.path.exists(npz), "the ISO 527 coupon can be meshed")
+        comprobar("MeshFix" not in r.stdout, "no emergency repair (MeshFix)")
+        comprobar(f.get("max_dev", 9) < 0.05, f"maximum deviation {f.get('max_dev', float('nan')):.4f} mm (< 0.05)")
+        comprobar(abs(f.get("vol_rel", 0) - 1) < 0.002, f"mesh/STL volume {f.get('vol_rel', float('nan')):.5f} (±0.2 %)")
         d = np.load(npz)
         grid = pv.UnstructuredGrid({pv.CellType.TETRA: d["cells"]}, d["points"])
         piel = grid.extract_surface()
         borde = [piel.slice(normal="x", origin=(x + 0.013, 0, 0)).points[:, 1].max() for x in np.arange(42, 114, 2.0)]
         comprobar(max(abs(np.array(borde) - 15.0)) < 0.02,
-                  f"borde recto del tramo: y = 15 ± {max(abs(np.array(borde) - 15.0)):.4f} mm (la muesca era de 0,46)")
+                  f"straight edge of the gauge section: y = 15 ± {max(abs(np.array(borde) - 15.0)):.4f} mm (the notch was 0.46)")
 
         # La medida detecta material que falta: malla de una caja de 10 mm frente a un STL de 10,5
         caja = os.path.join(tmp, "caja.stl")
@@ -71,8 +71,8 @@ def test():
         ref.save(ancha)
         desv, vol = fidelidad(pv.UnstructuredGrid({pv.CellType.TETRA: d2["cells"]}, d2["points"]), ancha, ref.points)
         comprobar(abs(desv - 0.5) < 0.02 and abs(vol - 10 / 10.5) < 0.002,
-                  f"frente a un STL 0,5 mm más ancho: desviación {desv:.3f} mm, volumen {vol:.4f}")
-    print(f"\n   {'✅ PASA' if ok else '❌ FALLA'}")
+                  f"against an STL 0.5 mm wider: deviation {desv:.3f} mm, volume {vol:.4f}")
+    print(f"\n   {'✅ PASS' if ok else '❌ FAIL'}")
     return ok
 
 

@@ -39,7 +39,7 @@ def _capas(*mascaras):
 
 
 def test():
-    print("=" * 70 + "\nT18 Piel impresa en puente\n" + "=" * 70)
+    print("=" * 70 + "\nT18 Bridged skin\n" + "=" * 70)
     from material import PUENTE_A0_MM, PUENTE_A1_MM, PUENTE_AR_MM, _perdida_por_puentes
     ley = (PUENTE_A0_MM, PUENTE_A1_MM, PUENTE_AR_MM)
     ok = True
@@ -65,23 +65,23 @@ def test():
 
     # 1) Capa sobre capa maciza
     c = perdida(lleno, lleno, lleno)
-    comprobar(max(x.max() for x in c) == 0.0, "sobre capas macizas no se pierde nada")
+    comprobar(max(x.max() for x in c) == 0.0, "nothing is lost over solid layers")
 
     # 2) Hueco ancho: marco macizo con un hueco de 10 mm (media luz 5 mm)
     marco = lleno.copy()
     marco[60:100, 60:100] = False
     c = perdida(lleno, marco, lleno, lleno)
-    comprobar(c[2][centro].min() > 0.99, f"hueco de 10 mm: la primera capa se pierde ({c[2][centro].mean():.2f})")
+    comprobar(c[2][centro].min() > 0.99, f"10 mm gap: the first layer is lost ({c[2][centro].mean():.2f})")
     esperado = 5.0 / PUENTE_AR_MM
     comprobar(abs(c[3][centro].mean() - esperado) < 0.05,
-              f"la segunda capa hereda a / a_r = {esperado:.2f} ({c[3][centro].mean():.2f})")
-    comprobar(c[2][:40].max() == 0.0, "fuera del hueco la piel sigue buena")
+              f"the second layer inherits a / a_r = {esperado:.2f} ({c[3][centro].mean():.2f})")
+    comprobar(c[2][:40].max() == 0.0, "outside the gap the skin is still good")
 
     # 3) Hueco estrecho: ranura de 1 mm (media luz 0,5 mm)
     ranura = lleno.copy()
     ranura[78:82, 20:140] = False
     c = perdida(lleno, ranura, lleno)
-    comprobar(c[2].max() < 0.05, f"una ranura de 1 mm se salva sin pérdida ({c[2].max():.2f})")
+    comprobar(c[2].max() < 0.05, f"a 1 mm slot is bridged without loss ({c[2].max():.2f})")
 
     # 4) Relleno ralo: pared de 2 mm alrededor y líneas de 0,5 mm cada 5 mm en las dos direcciones
     relleno = np.zeros((NX, NY), dtype=bool)
@@ -91,9 +91,9 @@ def test():
         relleno[:, i:i + 2] = True
     c = perdida(lleno, relleno, lleno)
     dentro = c[2][20:140, 20:140]
-    comprobar(dentro.mean() > 0.95, f"relleno cada 5 mm: la capa se pierde también sobre las líneas "
+    comprobar(dentro.mean() > 0.95, f"infill every 5 mm: the layer is lost over the lines too "
                                      f"({dentro.mean():.2f})")
-    comprobar(c[2][:5].max() == 0.0, "encima de la pared maciza la piel sigue buena")
+    comprobar(c[2][:5].max() == 0.0, "above the solid wall the skin is still good")
 
     # 5) Voladizo: columna de 20 mm y, encima, una losa que vuela 15 mm hacia un lado
     columna = np.zeros((NX, NY), dtype=bool)
@@ -102,13 +102,13 @@ def test():
     losa[20:160, 20:140] = True
     c = perdida(columna, columna, *[losa] * 7)
     vuelo = (slice(130, 158), slice(40, 120))
-    comprobar(c[2][vuelo].min() > 0.99, "voladizo sin soportes: la primera capa se pierde")
-    comprobar(c[8][vuelo].max() < 0.06, f"seis capas más arriba la losa ya trabaja ({c[8][vuelo].max():.2f})")
-    comprobar(c[2][30:90].max() == 0.0, "encima de la columna no se pierde nada")
+    comprobar(c[2][vuelo].min() > 0.99, "overhang without supports: the first layer is lost")
+    comprobar(c[8][vuelo].max() < 0.06, f"six layers up the slab already works ({c[8][vuelo].max():.2f})")
+    comprobar(c[2][30:90].max() == 0.0, "nothing is lost above the column")
     si, sj = np.nonzero(losa & ~columna)
     c = perdida(columna, columna, *[losa] * 3,
                 soporte=(si, sj, np.full(len(si), 1)))
-    comprobar(max(x.max() for x in c) == 0.0, "con soportes debajo no se pierde nada")
+    comprobar(max(x.max() for x in c) == 0.0, "nothing is lost with supports underneath")
 
     # 6) Diámetro de filamento no declarado
     import re
@@ -118,7 +118,7 @@ def test():
     with tempfile.TemporaryDirectory() as tmp:
         ruta = os.path.join(tmp, "sin_diametro.gcode")
         _gcode_bloque(ruta, 30.0, 20.0, 4.0, 1.0, tipo_relleno="SKIN")   # piel maciza, 1,75 mm sin declararlo
-        comprobar(gcode.detectar_diametro_filamento(ruta) == 1.75, "G-code de 1,75 mm sin declarar: 1,75")
+        comprobar(gcode.detectar_diametro_filamento(ruta) == 1.75, "1.75 mm G-code, not declared: 1.75")
         with open(ruta) as f:
             texto = f.read()
         k = (1.75 / 2.85) ** 2                                # la misma pieza con filamento de 2,85 mm
@@ -126,9 +126,9 @@ def test():
         with open(ruta2, "w") as f:
             f.write(re.sub(r"(?m)^(G[0123] [^;\n]*?E)(-?[0-9.]+)",
                            lambda m: f"{m.group(1)}{float(m.group(2)) * k:.5f}", texto))
-        comprobar(gcode.detectar_diametro_filamento(ruta2) == 2.85, "G-code de 2,85 mm sin declarar: 2,85")
+        comprobar(gcode.detectar_diametro_filamento(ruta2) == 2.85, "2.85 mm G-code, not declared: 2.85")
 
-    print(f"\n   {'✅ PASA' if ok else '❌ FALLA'}")
+    print(f"\n   {'✅ PASS' if ok else '❌ FAIL'}")
     return ok
 
 

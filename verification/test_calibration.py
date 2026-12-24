@@ -26,11 +26,11 @@ F_MEDIDA = 600.0
 
 
 def test():
-    print("=" * 70 + "\nT17 Calibración inversa de las resistencias\n" + "=" * 70)
+    print("=" * 70 + "\nT17 Inverse calibration of strengths\n" + "=" * 70)
     import literature as L
     from slice_part import CURA
     if not os.path.exists(CURA):
-        print("   (CuraEngine no está instalado: prueba omitida)")
+        print("   (CuraEngine is not installed: test skipped)")
         return True
     ok = True
 
@@ -58,7 +58,7 @@ def test():
             json.dump(plan, f)
         r = subprocess.run([sys.executable, "calibrate.py", "--tests", ensayos], cwd=MOTOR,
                            capture_output=True, text=True)
-        comprobar(r.returncode == 0, "calibrate.py termina" + ("" if r.returncode == 0 else f": {r.stdout[-300:]}{r.stderr[-300:]}"))
+        comprobar(r.returncode == 0, "calibrate.py finishes" + ("" if r.returncode == 0 else f": {r.stdout[-300:]}{r.stderr[-300:]}"))
         if r.returncode != 0:
             return False
         with open(os.path.join(MOTOR, L.MAT)) as f:
@@ -69,17 +69,17 @@ def test():
             rep = json.load(f)
         c = rep["fase_C"][0]
         comprobar(abs(c["error_pct"]) <= 1.0,
-                  f"rotura predicha con el material calibrado: {c['F_rotura_predicha_N']:.0f} N "
-                  f"(medida {F_MEDIDA:.0f} N, error {c['error_pct']:+.1f} %)")
+                  f"failure predicted with the calibrated material: {c['F_rotura_predicha_N']:.0f} N "
+                  f"(measured {F_MEDIDA:.0f} N, error {c['error_pct']:+.1f} %)")
         Rb, Rc = base["resistencias_rotura_MPa"], cal["resistencias_rotura_MPa"]
         ks = [Rc[k] / Rb[k] for k in ("X_T", "X_C", "Y_T", "Y_C", "S_XY")]
-        comprobar(max(ks) - min(ks) < 0.002 * max(ks), f"un solo factor en el plano: {ks[0]:.3f}")
-        comprobar(all(Rc[k] == Rb[k] for k in ("Z_T", "Z_C", "S_XZ", "S_YZ")), "las resistencias en Z no se tocan")
-        comprobar(cal["material_filamento"] == base["material_filamento"], "los módulos no se tocan")
-        comprobar(cal["_procedencia"]["metodo"] == "calibrado", "el material queda marcado como calibrado")
+        comprobar(max(ks) - min(ks) < 0.002 * max(ks), f"a single in-plane factor: {ks[0]:.3f}")
+        comprobar(all(Rc[k] == Rb[k] for k in ("Z_T", "Z_C", "S_XZ", "S_YZ")), "the Z strengths are left alone")
+        comprobar(cal["material_filamento"] == base["material_filamento"], "the moduli are left alone")
+        comprobar(cal["_procedencia"]["metodo"] == "calibrado", "the material is marked as calibrated")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    print(f"\n   {'✅ PASA' if ok else '❌ FALLA'}")
+    print(f"\n   {'✅ PASS' if ok else '❌ FAIL'}")
     return ok
 
 

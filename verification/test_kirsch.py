@@ -79,7 +79,7 @@ def _malla_placa_agujero(W, t, a):
             tet_nodes = np.array([idx[int(t_)] for t_ in en], dtype=np.int64).reshape(-1, 4)
     gmsh.finalize()
     if tet_nodes is None or len(tet_nodes) == 0:
-        raise RuntimeError("gmsh no generó tetraedros")
+        raise RuntimeError("gmsh generated no tetrahedra")
 
     c_el = basix.ufl.element("Lagrange", "tetrahedron", 1, shape=(3,))
     domain = dmesh.create_mesh(MPI.COMM_WORLD, tet_nodes, ufl.Mesh(c_el), coords)
@@ -88,7 +88,7 @@ def _malla_placa_agujero(W, t, a):
 
 def test_kirsch():
     print("\n" + "=" * 70)
-    print("T7  PLACA CON AGUJERO (concentración de Kirsch, Kt ≈ 3)")
+    print("T7  PLATE WITH A HOLE (Kirsch concentration, Kt ≈ 3)")
     print("=" * 70)
     W, t, a = 80.0, 4.0, 6.0          # placa 80x80x4, agujero r=6 (W/a≈13 → far-field limpio)
     E, nu = 3000.0, 0.35
@@ -97,10 +97,10 @@ def test_kirsch():
     try:
         domain = _malla_placa_agujero(W, t, a)
     except Exception as e:
-        print(f"  ⚠️  no se pudo generar la malla con gmsh: {e}")
+        print(f"  ⚠️  gmsh could not generate the mesh: {e}")
         return False
     ncel = domain.topology.index_map(domain.topology.dim).size_local
-    print(f"  malla: {ncel} tetraedros (refinada junto al agujero)")
+    print(f"  mesh: {ncel} tetrahedra (refined near the hole)")
 
     V = fem.functionspace(domain, ("Lagrange", 2, (3,)))
     C = material_isotropo(E, nu)
@@ -142,12 +142,12 @@ def test_kirsch():
     pico = float(np.max(vals[r < 1.8 * a]))                 # junto al agujero
     kt = pico / nominal
     err = abs(kt - KT_TEORICO) / KT_TEORICO
-    print(f"  σ nominal (lejos) = {nominal:.3f} MPa   σ pico (borde agujero) = {pico:.3f} MPa")
-    print(f"  Kt calculado = {kt:.2f}   (teórico {KT_TEORICO})   error {100*err:.1f}%   {veredicto(err, TOL_REL)}")
+    print(f"  nominal σ (far field) = {nominal:.3f} MPa   peak σ (hole edge) = {pico:.3f} MPa")
+    print(f"  computed Kt = {kt:.2f}   (theory {KT_TEORICO})   error {100*err:.1f}%   {veredicto(err, TOL_REL)}")
     return err <= TOL_REL
 
 
 if __name__ == "__main__":
     ok = test_kirsch()
-    print(f"\nRESULTADO: {'PASA' if ok else 'FALLA'}")
+    print(f"\nRESULT: {'PASS' if ok else 'FAIL'}")
     sys.exit(0 if ok else 1)

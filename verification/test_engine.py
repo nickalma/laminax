@@ -94,7 +94,7 @@ def medida_cara(domain, eje, valor):
 
 
 def veredicto(err, tol):
-    return "PASA ✅" if err <= tol else "FALLA ❌"
+    return "PASS ✅" if err <= tol else "FAIL ❌"
 
 
 # =============================================================================
@@ -102,7 +102,7 @@ def veredicto(err, tol):
 # =============================================================================
 def test_traccion():
     print("\n" + "=" * 70)
-    print("T1  BARRA A TRACCIÓN UNIAXIAL  (esperado: error ~1e-10, patch test)")
+    print("T1  BAR IN UNIAXIAL TENSION  (expected: error ~1e-10, patch test)")
     print("=" * 70)
     E, nu = 3000.0, 0.35
     Lx, Ly, Lz = 40.0, 8.0, 8.0
@@ -131,8 +131,8 @@ def test_traccion():
     sxx_fem = float(np.mean(sarr[:, 0, 0]))
     err_s = abs(sxx_fem - sigma_aplicada) / sigma_aplicada
 
-    print(f"  Desplazamiento axial  u_x : FEM={u_x_fem:.6e}  teórico={u_x_teorico:.6e}  err={err_u:.2e}  {veredicto(err_u,1e-6)}")
-    print(f"  Tensión axial        σ_xx : FEM={sxx_fem:.6e}  teórico={sigma_aplicada:.6e}  err={err_s:.2e}  {veredicto(err_s,1e-6)}")
+    print(f"  Axial displacement  u_x : FEM={u_x_fem:.6e}  theory={u_x_teorico:.6e}  err={err_u:.2e}  {veredicto(err_u,1e-6)}")
+    print(f"  Axial stress       σ_xx : FEM={sxx_fem:.6e}  theory={sigma_aplicada:.6e}  err={err_s:.2e}  {veredicto(err_s,1e-6)}")
     return err_u <= 1e-6 and err_s <= 1e-6
 
 
@@ -141,7 +141,7 @@ def test_traccion():
 # =============================================================================
 def test_cantilever():
     print("\n" + "=" * 70)
-    print("T2  VIGA CANTILEVER A FLEXIÓN  (cuantifica SHEAR LOCKING del hex lineal)")
+    print("T2  CANTILEVER BEAM IN BENDING  (measures SHEAR LOCKING of the linear hex)")
     print("=" * 70)
     E, nu = 3000.0, 0.35
     G = E / (2.0 * (1.0 + nu))
@@ -154,9 +154,9 @@ def test_cantilever():
     k = 5.0 / 6.0
     w_T = w_EB + P * Lx / (k * G * A)                        # Timoshenko (incluye cortante)
 
-    print(f"  Teórico Euler-Bernoulli : w = {w_EB:.5f} mm")
-    print(f"  Teórico Timoshenko      : w = {w_T:.5f} mm  (referencia 3D realista)")
-    print(f"  {'malla (nx,ny,nz)':<22}{'elem/espesor':<14}{'w_FEM (mm)':<14}{'w_FEM/w_T':<12}{'rigidez extra'}")
+    print(f"  Euler-Bernoulli theory : w = {w_EB:.5f} mm")
+    print(f"  Timoshenko theory      : w = {w_T:.5f} mm  (realistic 3D reference)")
+    print(f"  {'mesh (nx,ny,nz)':<22}{'elem/thick.':<14}{'w_FEM (mm)':<14}{'w_FEM/w_T':<12}{'extra stiffness'}")
 
     C = material_isotropo(E, nu)
     resultados = []
@@ -183,22 +183,22 @@ def test_cantilever():
         ratio = w_fem / w_T
         extra = (1.0 / ratio - 1.0) * 100.0
         print(f"  ({nx},{ny},{nz})".ljust(22) + f"{nz}".ljust(14) +
-              f"{w_fem:.5f}".ljust(14) + f"{ratio:.3f}".ljust(12) + f"+{extra:.0f}% más rígida")
+              f"{w_fem:.5f}".ljust(14) + f"{ratio:.3f}".ljust(12) + f"+{extra:.0f}% stiffer")
         resultados.append((nz, w_fem, ratio))
 
     mejor = resultados[-1][2]
-    print(f"\n  Diagnóstico: con 1 elem/espesor la viga es ~{(1/resultados[0][2]-1)*100:.0f}% demasiado rígida (locking).")
-    print(f"  Con 8 elem/espesor converge a {mejor*100:.0f}% de Timoshenko.")
+    print(f"\n  Diagnosis: with 1 element through the thickness the beam is ~{(1/resultados[0][2]-1)*100:.0f}% too stiff (locking).")
+    print(f"  With 8 elements through the thickness it converges to {mejor*100:.0f}% of Timoshenko.")
     # El test "pasa" si CONVERGE al refinar (no si acierta a la primera)
     convergencia_ok = resultados[-1][2] > resultados[0][2] and abs(mejor - 1.0) < 0.15
-    print(f"  Convergencia al refinar: {veredicto(0 if convergencia_ok else 1, 0)}")
+    print(f"  Convergence on refinement: {veredicto(0 if convergencia_ok else 1, 0)}")
     return convergencia_ok
 
 
 if __name__ == "__main__":
-    print("\n############  BANCO DE VERIFICACIÓN LAMINAX  ############")
+    print("\n############  LAMINAX VERIFICATION BENCH  ############")
     r1 = test_traccion()
     r2 = test_cantilever()
     print("\n" + "=" * 70)
-    print(f"RESUMEN:  T1 tracción = {'PASA' if r1 else 'FALLA'}   |   T2 cantilever/locking = {'PASA' if r2 else 'FALLA'}")
+    print(f"SUMMARY:  T1 tension = {'PASS' if r1 else 'FAIL'}   |   T2 cantilever/locking = {'PASS' if r2 else 'FAIL'}")
     print("=" * 70)

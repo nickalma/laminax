@@ -70,7 +70,7 @@ def _stl_caja_fina(ruta, a, b, c, paso=2.0, escala=1.0):
 
 
 def test():
-    print("=" * 70 + "\nT12  Regiones elegidas sobre el STL\n" + "=" * 70)
+    print("=" * 70 + "\nT12  Regions picked on the STL\n" + "=" * 70)
     ok = True
 
     def comprobar(cond, texto):
@@ -105,21 +105,21 @@ def test():
     tri, apoyo, fuerza = seleccion(stl, 1.0)
     a_f = float(area_triangulos(tri[fuerza]).sum())
     comprobar(abs(a_f - 100.0) < 0.01 and len(fuerza) > 20,
-              f"índices del STL: {len(fuerza)} triángulos, {a_f:.2f} mm² (esperado 100.00)")
+              f"STL indices: {len(fuerza)} triangles, {a_f:.2f} mm² (expected 100.00)")
 
     d, fos = {}, {}
-    for nombre, malla in (("nivel 3", {}), ("malla fina", {"objetivo_malla_mm": 1.2})):
+    for nombre, malla in (("level 3", {}), ("fine mesh", {"objetivo_malla_mm": 1.2})):
         area, rep = _corre(caso(stl, apoyo, fuerza, **malla))
         d[nombre] = rep["resultados"]["desplazamiento_total_max_mm"]
         fos[nombre] = rep["resultados"]["factor_seguridad_minimo"]
-        comprobar(abs(area / a_f - 1) < 0.05, f"{nombre}: {area:.1f} mm² de {a_f:.1f} (±5 %)")
+        comprobar(abs(area / a_f - 1) < 0.05, f"{nombre}: {area:.1f} mm² of {a_f:.1f} (±5 %)")
         comprobar(abs(rep["auditoria_uniones"][0]["area_mm2"] / (Ly * Lz) - 1) < 0.05,
-                  f"{nombre}: apoyo de {rep['auditoria_uniones'][0]['area_mm2']:.1f} mm² (esperado {Ly * Lz:.0f})")
-        comprobar(rep["verificacion_equilibrio"]["error_relativo_pct"] < 0.1, f"{nombre}: reacción = carga")
-    comprobar(abs(d["nivel 3"] / d["malla fina"] - 1) < 0.04,
-              f"flecha: {d['nivel 3']:.3f} y {d['malla fina']:.3f} mm (±4 %)")
-    comprobar(abs(fos["nivel 3"] / fos["malla fina"] - 1) < 0.03,
-              f"FoS: {fos['nivel 3']:.3f} y {fos['malla fina']:.3f} (±3 %)")
+                  f"{nombre}: support of {rep['auditoria_uniones'][0]['area_mm2']:.1f} mm² (expected {Ly * Lz:.0f})")
+        comprobar(rep["verificacion_equilibrio"]["error_relativo_pct"] < 0.1, f"{nombre}: reaction = load")
+    comprobar(abs(d["level 3"] / d["fine mesh"] - 1) < 0.04,
+              f"deflection: {d['level 3']:.3f} and {d['fine mesh']:.3f} mm (±4 %)")
+    comprobar(abs(fos["level 3"] / fos["fine mesh"] - 1) < 0.03,
+              f"FoS: {fos['level 3']:.3f} and {fos['fine mesh']:.3f} (±3 %)")
 
     # STL a otra escala (el slicer lo reescaló): la misma selección debe seguir encontrando su cara
     k = 0.5
@@ -128,9 +128,9 @@ def test():
     tri2, apoyo2, fuerza2 = seleccion(stl2, k)
     area, rep = _corre(caso(stl2, apoyo2, fuerza2))
     esperado = float(area_triangulos(tri2[fuerza2]).sum()) / k ** 2
-    comprobar(abs(area / esperado - 1) < 0.10, f"STL a escala ×{k}: {area:.1f} mm², esperado {esperado:.1f} (±10 %)")
-    comprobar(abs(rep["resultados"]["desplazamiento_total_max_mm"] / d["nivel 3"] - 1) < 0.05,
-              "misma flecha que con el STL a tamaño real (±5 %)")
+    comprobar(abs(area / esperado - 1) < 0.10, f"STL at scale ×{k}: {area:.1f} mm², expected {esperado:.1f} (±10 %)")
+    comprobar(abs(rep["resultados"]["desplazamiento_total_max_mm"] / d["level 3"] - 1) < 0.05,
+              "same deflection as with the full-size STL (±5 %)")
     shutil.rmtree(tmp, ignore_errors=True)
     return ok
 

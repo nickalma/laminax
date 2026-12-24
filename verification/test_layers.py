@@ -51,7 +51,7 @@ def _C16_medio(t1, t2):
 
 
 def test():
-    print("=" * 70 + "\nT15 Pieles alternas como laminado de dos capas\n" + "=" * 70)
+    print("=" * 70 + "\nT15 Alternating skins as a two-ply laminate\n" + "=" * 70)
     ok = True
 
     def comprobar(cond, texto):
@@ -59,19 +59,19 @@ def test():
         ok &= bool(cond)
         print(f"   {'✅' if cond else '❌'} {texto}")
 
-    comprobar(_par([30] * 8, (30, 30)), "pared a 30°: dos capas a 30°")
-    comprobar(_par([45, -45] * 4, (45, -45)), "piel alterna ±45°: capas a +45 y -45 (antes salía 0°)")
-    comprobar(_par([0, 90] * 4, (0, 90)), "piel alterna 0/90°: capas a 0 y 90")
-    comprobar(_par([10, 70] * 4, (10, 70)), "piel alterna 10/70°: capas a 10 y 70")
+    comprobar(_par([30] * 8, (30, 30)), "wall at 30°: two plies at 30°")
+    comprobar(_par([45, -45] * 4, (45, -45)), "alternating skin ±45°: plies at +45 and -45 (it used to give 0°)")
+    comprobar(_par([0, 90] * 4, (0, 90)), "alternating skin 0/90°: plies at 0 and 90")
+    comprobar(_par([10, 70] * 4, (10, 70)), "alternating skin 10/70°: plies at 10 and 70")
     # Una celda que coge 3 capas a +45 y 2 a -45 sigue siendo casi un ±45
     a, b = (float(v[0]) for v in capas_cordon(*_momentos([45, -45, 45, -45, 45])))
-    comprobar(abs(abs(np.degrees(a - b)) - 90) < 25, f"3 capas +45 y 2 -45: capas separadas "
-              f"{abs(np.degrees(a - b)):.0f}° (cerca de 90)")
+    comprobar(abs(abs(np.degrees(a - b)) - 90) < 25, f"3 layers at +45 and 2 at -45: plies "
+              f"{abs(np.degrees(a - b)):.0f}° apart (close to 90)")
     c_lam, c_capa = _C16_medio(np.radians(45), np.radians(-45))
     comprobar(abs(c_lam) < 1e-9 and abs(c_capa) > 1.0,
-              f"C16 del laminado ±45: {c_lam:.1e} (una capa sola: {c_capa:.0f} MPa)")
+              f"C16 of the ±45 laminate: {c_lam:.1e} (a single ply: {c_capa:.0f} MPa)")
     vacio = capas_cordon(*(np.zeros(1) for _ in range(5)))
-    comprobar(np.allclose(vacio, 0.0), "celda sin cordón: 0°, sin NaN")
+    comprobar(np.allclose(vacio, 0.0), "cell with no bead: 0°, no NaN")
 
     rng = np.random.default_rng(1)
     n = 2000
@@ -79,10 +79,10 @@ def test():
     vs = np.zeros(n)
     vi = np.where(vw > 0, 0.0, 0.2)
     rho = densidad_macizo(vw, vs, vi)
-    comprobar(abs(rho - 0.93) < 1e-9, f"densidad de macizo: {rho:.3f} (esperado 0,930)")
+    comprobar(abs(rho - 0.93) < 1e-9, f"solid density: {rho:.3f} (expected 0.930)")
     comprobar(densidad_macizo(np.zeros(10), np.zeros(10), np.full(10, 0.2)) == 1.0,
-              "sin zonas macizas: referencia 1 (no se toca nada)")
-    print(f"\n   {'✅ PASA' if ok else '❌ FALLA'}")
+              "no solid zones: reference 1 (nothing is changed)")
+    print(f"\n   {'✅ PASS' if ok else '❌ FAIL'}")
     return ok
 
 

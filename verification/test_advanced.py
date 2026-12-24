@@ -49,7 +49,7 @@ def _material_ortotropo():
 # ----------------------------------------------------------------------------
 def test_mms():
     print("\n" + "=" * 70)
-    print("T5  SOLUCIÓN MANUFACTURADA (MMS) — operador ortótropo rotado, orden 2")
+    print("T5  MANUFACTURED SOLUTION (MMS) — rotated orthotropic operator, order 2")
     print("=" * 70)
     L = 10.0
     domain = mesh.create_box(MPI.COMM_WORLD, [np.zeros(3), np.array([L, L, L])],
@@ -90,7 +90,7 @@ def test_mms():
     err = np.sqrt(domain.comm.allreduce(assemble_scalar(form(ufl.inner(uh - u_ex, uh - u_ex) * ufl.dx)), op=MPI.SUM))
     nrm = np.sqrt(domain.comm.allreduce(assemble_scalar(form(ufl.inner(u_ex, u_ex) * ufl.dx)), op=MPI.SUM))
     err_rel = err / nrm
-    print(f"  error L2 relativo FE vs campo manufacturado = {err_rel:.2e}   {veredicto(err_rel, TOL_MMS)}")
+    print(f"  relative L2 error, FE vs manufactured field = {err_rel:.2e}   {veredicto(err_rel, TOL_MMS)}")
     return err_rel <= TOL_MMS
 
 
@@ -117,7 +117,7 @@ def _C_dict_a_tensor(C):
 
 def test_offaxis():
     print("\n" + "=" * 70)
-    print("T6  FUERA DE EJE (patch test) — acoplamiento cortante-extensión a θ=30°")
+    print("T6  OFF-AXIS TENSION (patch test) — shear-extension coupling at θ=30°")
     print("=" * 70)
     L = 4.0
     domain = mesh.create_box(MPI.COMM_WORLD, [np.zeros(3), np.array([L, L, L])],
@@ -165,12 +165,12 @@ def test_offaxis():
 
     err = np.linalg.norm(sig_fem - sig_ref) / np.linalg.norm(sig_ref)
     acopl = sig_fem[0, 1] / sig_fem[0, 0]     # σ_xy/σ_xx: el acoplamiento fuera de eje
-    print(f"  σ_xx={sig_fem[0,0]:.3f} MPa  σ_xy(acoplamiento)={sig_fem[0,1]:.3f} MPa  (σ_xy/σ_xx={acopl:.3f})")
-    print(f"  error FE vs rotación 4º-orden independiente = {err:.2e}   {veredicto(err, TOL_PATCH)}")
+    print(f"  σ_xx={sig_fem[0,0]:.3f} MPa  σ_xy(coupling)={sig_fem[0,1]:.3f} MPa  (σ_xy/σ_xx={acopl:.3f})")
+    print(f"  error, FE vs independent 4th-order rotation = {err:.2e}   {veredicto(err, TOL_PATCH)}")
     return err <= TOL_PATCH
 
 
 if __name__ == "__main__":
     ok = test_mms() and test_offaxis()
-    print(f"\nRESULTADO: {'PASA' if ok else 'FALLA'}")
+    print(f"\nRESULT: {'PASS' if ok else 'FAIL'}")
     sys.exit(0 if ok else 1)

@@ -39,7 +39,7 @@ def bc_punto_comp(V, comp, punto):
 
 def test():
     print("\n" + "=" * 70)
-    print("TEST TERMOELÁSTICO  —  bloque libre bajo gradiente, σ debe ser ≈ 0")
+    print("T4  THERMOELASTICITY  —  free block under a gradient, σ must be ≈ 0")
     print("=" * 70)
 
     Lx, Ly, Lz = 40.0, 20.0, 10.0
@@ -91,14 +91,14 @@ def test():
     s_buggy = max_sigma(calcular_esfuerzo(eps_tot, C_rot))                 # σ = C:ε   (MAL)
     s_ok = max_sigma(calcular_esfuerzo(eps_tot - eps_term, C_rot))         # σ = C:(ε-ε_th) (BIEN)
 
-    print(f"  Tensión característica (escala)         : {sigma_escala:.2f} MPa")
-    print(f"  σ_max fórmula VIEJA  C:ε                : {s_buggy:.3f} MPa   (tensión FALSA, ~{s_buggy/sigma_escala*100:.0f}% de escala)")
-    print(f"  σ_max fórmula NUEVA  C:(ε−ε_térmica)    : {s_ok:.4f} MPa   ({s_ok/sigma_escala*100:.1f}% de escala; →0 al refinar, O(h))")
+    print(f"  Characteristic stress (scale)           : {sigma_escala:.2f} MPa")
+    print(f"  σ_max OLD formula  C:ε                  : {s_buggy:.3f} MPa   (FALSE stress, ~{s_buggy/sigma_escala*100:.0f}% of scale)")
+    print(f"  σ_max NEW formula  C:(ε−ε_thermal)      : {s_ok:.4f} MPa   ({s_ok/sigma_escala*100:.1f}% of scale; →0 on refinement, O(h))")
     # La fórmula correcta deja solo error de discretización (pequeño y convergente a 0);
     # la vieja deja una tensión falsa del orden de la escala característica.
     ok = (s_ok < 0.05 * sigma_escala) and (s_ok < 0.1 * s_buggy)
     print("-" * 70)
-    print(f"  {'PASA ✅  (la corrección elimina la tensión falsa)' if ok else 'FALLA ❌'}")
+    print(f"  {'PASS ✅  (the correction removes the false stress)' if ok else 'FAIL ❌'}")
     return ok
 
 

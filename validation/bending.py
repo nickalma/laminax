@@ -23,8 +23,8 @@ dirección, las convierte en medio empotramiento: la barra sale casi el doble de
 
 Uso:
   python validation/bending.py
-  python validation/bending.py --casos F100 F_TR20
-  python validation/bending.py --tabla
+  python validation/bending.py --cases F100 F_TR20
+  python validation/bending.py --table
 """
 import argparse
 import json
@@ -96,7 +96,7 @@ def barra_stl(ruta):
     # volumen con signo: comprueba que las normales salen hacia fuera
     vol = np.einsum("ij,ij->i", T[:, 0], np.cross(T[:, 1], T[:, 2])).sum() / 6
     if abs(vol - L_BARRA * B * H) > 1e-3:
-        raise RuntimeError(f"La barra sale con volumen {vol:.3f} (esperado {L_BARRA * B * H}).")
+        raise RuntimeError(f"The bar has volume {vol:.3f} (expected {L_BARRA * B * H}).")
     return region
 
 
@@ -177,7 +177,7 @@ def correr(clave):
         r = subprocess.run([PY, "analyze.py", "--config", os.path.relpath(cfg, MOTOR), "--mat", MAT],
                            cwd=MOTOR, stdout=log, stderr=subprocess.STDOUT)
     if r.returncode != 0:
-        raise SystemExit(f"❌ {clave}: falló el análisis (ver {carpeta}/log.txt)")
+        raise SystemExit(f"❌ {clave}: the analysis failed (see {carpeta}/log.txt)")
     m = medir(carpeta) | {"segundos": round(time.perf_counter() - t)}
     with open(os.path.join(carpeta, "measured.json"), "w") as f:
         json.dump(m, f, indent=2)
@@ -209,15 +209,15 @@ def figura(filas):
     por = {f["caso"]: f for f in filas}
     colores = {"TR": "#2b6cb0", "GR": "#c05621", "GY": "#2f855a"}
     fig, ejes = plt.subplots(1, 2, figsize=(9, 3.6), constrained_layout=True)
-    for ax, (clave, titulo) in zip(ejes, (("E", "Flexión: E_f / E_f(100 %)"), ("Rm", "Flexión: σ_f / σ_f(100 %)"))):
+    for ax, (clave, titulo) in zip(ejes, (("E", "Bending: E_f / E_f(100 %)"), ("Rm", "Bending: σ_f / σ_f(100 %)"))):
         rel = [20, 40, 60, 80, 100]
         for p, col in colores.items():
             ks = [f"F_{p}{r}" for r in rel[:-1]] + ["F100"]
-            ax.plot(rel, [por[k][f"{clave}_rel_medido"] for k in ks], "o-", color=col, label=f"{p} medido")
+            ax.plot(rel, [por[k][f"{clave}_rel_medido"] for k in ks], "o-", color=col, label=f"{p} measured")
             ax.plot(rel, [por[k][f"{clave}_rel_pred"] for k in ks], "s--", color=col, alpha=0.7,
                     label=f"{p} LAMINAX")
         ax.set_title(titulo, fontsize=10)
-        ax.set_xlabel("Relleno (%)")
+        ax.set_xlabel("Infill (%)")
         ax.set_xticks(rel)
         ax.set_ylim(0.6, 1.05)
         ax.grid(alpha=0.3)
@@ -228,15 +228,15 @@ def figura(filas):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
-    ap.add_argument("--casos", nargs="*", default=list(CASOS))
-    ap.add_argument("--tabla", action="store_true")
+    ap = argparse.ArgumentParser(description="LAMINAX against published bending tests (ISO 178)")
+    ap.add_argument("--cases", nargs="*", default=list(CASOS))
+    ap.add_argument("--table", action="store_true")
     args = ap.parse_args()
-    if not args.tabla:
-        for k in args.casos:
+    if not args.table:
+        for k in args.cases:
             print(f"▶ {k}")
             correr(k)
-    print(f"\nFigura: {figura(tabla())}")
+    print(f"\nFigure: {figura(tabla())}")
 
 
 if __name__ == "__main__":

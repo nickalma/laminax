@@ -63,7 +63,7 @@ def orca(stl, carpeta, **proceso):
                         "--outputdir", salida] + stls, capture_output=True, text=True, timeout=300)
     g = os.path.join(salida, "plate_1.gcode")
     if r.returncode != 0 or not os.path.exists(g):
-        raise RuntimeError("OrcaSlicer falló:\n" + (r.stdout + r.stderr)[-500:])
+        raise RuntimeError("OrcaSlicer failed:\n" + (r.stdout + r.stderr)[-500:])
     return g
 
 
@@ -122,7 +122,7 @@ def _balance_relleno(g):
 
 
 def test():
-    print("=" * 70 + "\nT13  Lector de G-code frente a los ajustes del slicer\n" + "=" * 70)
+    print("=" * 70 + "\nT13  G-code reader against the slicer settings\n" + "=" * 70)
     ok = True
 
     def comprobar(cond, texto):
@@ -136,7 +136,7 @@ def test():
     try:
         # ---------- OrcaSlicer: estructura ----------
         if ORCA and PERFILES:
-            print("-- OrcaSlicer: paredes, pieles, densidad, ángulo y dirección")
+            print("-- OrcaSlicer: walls, skins, density, angle and direction")
             for loops, capas, dens, ang in ((2, 3, 15, 45), (4, 6, 40, 0)):
                 g = orca(caja, tmp, wall_loops=loops, top_shell_layers=capas, bottom_shell_layers=capas,
                          sparse_infill_density=f"{dens}%", sparse_infill_pattern="grid", infill_direction=ang)
@@ -147,64 +147,64 @@ def test():
                 # sección real del cordón: rectángulo con extremos redondeados, w·h − (1−π/4)·h²
                 esperado = sum((ws[0] if i == 0 else ws[1]) - (1 - np.pi / 4) * r["h"] for i in range(loops))
                 comprobar(abs(r["pared"] / esperado - 1) < 0.12,
-                          f"{loops} perímetros: pared {r['pared']:.2f} mm, esperado {esperado:.2f} (±12 %)")
+                          f"{loops} perimeters: wall {r['pared']:.2f} mm, expected {esperado:.2f} (±12 %)")
                 comprobar(abs(r["abajo"] - capas * r["h"]) <= 0.6 * r["h"] + 0.05 and abs(r["arriba"] - capas * r["h"]) <= 0.6 * r["h"] + 0.05,
-                          f"{capas}+{capas} capas macizas: {r['abajo']:.2f} / {r['arriba']:.2f} mm, esperado {capas * r['h']:.2f}")
+                          f"{capas}+{capas} solid layers: {r['abajo']:.2f} / {r['arriba']:.2f} mm, expected {capas * r['h']:.2f}")
                 bal = _balance_relleno(g)
                 comprobar(abs(r["rho"] / bal - 1) < 0.08,
-                          f"relleno {dens} %: leído {r['rho']:.3f}, balance de masa {bal:.3f} (±8 %)")
+                          f"infill {dens} %: read {r['rho']:.3f}, mass balance {bal:.3f} (±8 %)")
                 d = abs(((r["angulo_relleno"] - ang) + 45) % 90 - 45)
-                comprobar(d < 5, f"ángulo del relleno {r['angulo_relleno']:.0f}°, pedido {ang}° (±5°, módulo 90)")
-                comprobar(abs(abs(r["angulo_pared"]) - 90) < 10, f"pared en la cara X: dirección {r['angulo_pared']:.0f}° (esperado ±90°)")
-            print("-- OrcaSlicer: patrones (declarado y deducido de las trayectorias)")
+                comprobar(d < 5, f"infill angle {r['angulo_relleno']:.0f}°, requested {ang}° (±5°, modulo 90)")
+                comprobar(abs(abs(r["angulo_pared"]) - 90) < 10, f"wall on the X face: direction {r['angulo_pared']:.0f}° (expected ±90°)")
+            print("-- OrcaSlicer: patterns (declared, and inferred from the toolpaths)")
             for pat in ("grid", "rectilinear", "triangles", "cubic", "gyroid", "honeycomb", "crosshatch", "tri-hexagon"):
                 g = orca(caja, tmp, wall_loops=2, sparse_infill_density="20%", sparse_infill_pattern=pat)
                 r = leer(g)
                 esperado, _ = normalizar_patron(pat)
-                comprobar(r["declarado"] == pat, f"{pat}: declarado en el G-code '{r['declarado']}'")
-                comprobar(r["detectado"] == esperado, f"{pat}: deducido de las trayectorias '{r['detectado']}' (esperado '{esperado}')")
+                comprobar(r["declarado"] == pat, f"{pat}: declared in the G-code '{r['declarado']}'")
+                comprobar(r["detectado"] == esperado, f"{pat}: inferred from the toolpaths '{r['detectado']}' (expected '{esperado}')")
             # Limitación conocida: en una caja, los anillos de concentric tienen las mismas dos
             # direcciones que una rejilla. Solo importa si el G-code no declara el patrón.
             g = orca(caja, tmp, wall_loops=2, sparse_infill_density="20%", sparse_infill_pattern="concentric")
-            print(f"   ⚠ concentric: deducido '{leer(g)['detectado']}' (limitación conocida, no cuenta)")
-            print("-- OrcaSlicer: casos especiales")
+            print(f"   ⚠ concentric: inferred '{leer(g)['detectado']}' (known limitation, not counted)")
+            print("-- OrcaSlicer: special cases")
             g0 = orca(caja, tmp, wall_loops=2, sparse_infill_density="20%")
             r0 = leer(g0)
             g1 = orca(caja, tmp, wall_loops=2, sparse_infill_density="20%", enable_arc_fitting=1)
             n_arcos = sum(1 for l in open(g1, errors="ignore") if l.startswith(("G2 ", "G3 ")))
             r1 = leer(g1)
             comprobar(n_arcos > 0 and abs(r1["masa"] / r0["masa"] - 1) < 0.02 and abs(r1["rho"] / r0["rho"] - 1) < 0.03,
-                      f"arcos G2/G3 ({n_arcos}): masa {r1['masa']:.3f} frente a {r0['masa']:.3f} sin arcos")
+                      f"G2/G3 arcs ({n_arcos}): mass {r1['masa']:.3f} against {r0['masa']:.3f} without arcs")
             caja2 = os.path.join(tmp, "caja2.stl")
             shutil.copy(caja, caja2)
             try:
                 g2 = orca([caja, caja2], tmp, wall_loops=2, sparse_infill_density="20%")
                 campo_material_gcode(g2)
-                comprobar(False, "varias piezas en la cama: no se detectó")
+                comprobar(False, "several parts on the bed: not detected")
             except ValueError as e:
-                comprobar("separate parts" in str(e), "varias piezas en la cama: se rechaza con un mensaje claro")
+                comprobar("separate parts" in str(e), "several parts on the bed: rejected with a clear message")
             vaso = os.path.join(tmp, "vaso.stl")
             _stl(vaso, "vaso")
             gv = orca(vaso, tmp, spiral_mode=1)
             cv = campo_material_gcode(gv)
             comprobar(0.15 < cv["h_capa"] < 0.25 and 0.3 < cv["w_cordon"] < 0.6,
-                      f"modo jarrón: capa {cv['h_capa']:.2f} mm y cordón {cv['w_cordon']:.2f} mm")
+                      f"vase mode: layer {cv['h_capa']:.2f} mm and bead {cv['w_cordon']:.2f} mm")
         else:
-            print("   -- OrcaSlicer no está instalado: se salta")
+            print("   -- OrcaSlicer is not installed: skipped")
 
         # ---------- CuraEngine ----------
         if cura(caja, tmp, relleno=20, patron="grid", perimetros=2) is not None:
-            print("-- CuraEngine: paredes y patrones")
+            print("-- CuraEngine: walls and patterns")
             for per in (2, 4):
                 g = cura(caja, tmp, relleno=20, patron="grid", perimetros=per)
                 r = leer(g)
-                comprobar(abs(r["pared"] / (per * 0.4) - 1) < 0.12, f"{per} perímetros: pared {r['pared']:.2f} mm, esperado {per * 0.4:.2f}")
+                comprobar(abs(r["pared"] / (per * 0.4) - 1) < 0.12, f"{per} perimeters: wall {r['pared']:.2f} mm, expected {per * 0.4:.2f}")
             for pat in ("grid", "lines", "triangles", "cubic", "gyroid", "zigzag", "trihexagon"):
                 g = cura(caja, tmp, relleno=20, patron=pat, perimetros=2)
                 r = leer(g)
                 esperado, _ = normalizar_patron(pat)
-                comprobar(r["declarado"] == pat, f"{pat}: declarado '{r['declarado']}'")
-                comprobar(r["detectado"] == esperado, f"{pat}: deducido '{r['detectado']}' (esperado '{esperado}')")
+                comprobar(r["declarado"] == pat, f"{pat}: declared '{r['declarado']}'")
+                comprobar(r["detectado"] == esperado, f"{pat}: inferred '{r['detectado']}' (expected '{esperado}')")
             esfera = os.path.join(tmp, "esfera.stl")
             _stl(esfera, "esfera")
             g = cura(esfera, tmp, relleno=100, patron="grid", perimetros=2,
@@ -230,10 +230,10 @@ def test():
             # rebanada de la rejilla había bandas enteras al 80 %.
             p1 = float(np.percentile(dens, 1))
             comprobar(p1 > 0.95 and dens.min() > 0.92 and abs(info["densidad_pieza"] - 1) < 0.03,
-                      f"capa adaptativa ({alturas.min():.2f}-{alturas.max():.2f} mm), esfera maciza: densidad "
-                      f"percentil 1 {p1:.3f} (≥0.95), mínima {dens.min():.3f} (≥0.92), masa {info['densidad_pieza']:.3f}")
+                      f"adaptive layers ({alturas.min():.2f}-{alturas.max():.2f} mm), solid sphere: density "
+                      f"1st percentile {p1:.3f} (≥0.95), minimum {dens.min():.3f} (≥0.92), mass {info['densidad_pieza']:.3f}")
         else:
-            print("   -- CuraEngine no está instalado: se salta")
+            print("   -- CuraEngine is not installed: skipped")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return ok

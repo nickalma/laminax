@@ -24,7 +24,7 @@ def _cli(*args, cwd):
 
 
 def test():
-    print("\n" + "=" * 70 + "\nT20: LÍNEA DE COMANDOS DE PRINCIPIO A FIN\n" + "=" * 70)
+    print("\n" + "=" * 70 + "\nT20: COMMAND LINE END TO END\n" + "=" * 70)
     ok = True
 
     def comprueba(cond, txt):
@@ -40,7 +40,7 @@ def test():
     _gcode_bloque(os.path.join(tmp, "viga.gcode"), L, B, Hh, rho=1.0, tipo_relleno="FILL", paredes=2)
 
     r = _cli("new", "viga", "--stl", "viga.stl", "--gcode", "viga.gcode", cwd=tmp)
-    comprueba(r.returncode == 0, "new crea el proyecto")
+    comprueba(r.returncode == 0, "new creates the project")
     ruta = os.path.join(tmp, "viga.laminax.json")
     with open(ruta) as f:
         p = json.load(f)
@@ -52,30 +52,30 @@ def test():
         json.dump(p, f)
 
     r = _cli("validate", "viga.laminax.json", cwd=tmp)
-    comprueba(r.returncode == 0 and "is valid" in r.stdout, "validate acepta el proyecto")
+    comprueba(r.returncode == 0 and "is valid" in r.stdout, "validate accepts the project")
     malo = dict(p, mesh={"level": "ultra"})
     with open(os.path.join(tmp, "malo.laminax.json"), "w") as f:
         json.dump(malo, f)
     r = _cli("validate", "malo.laminax.json", cwd=tmp)
     comprueba(r.returncode == 2 and "mesh.level" in r.stderr and "Traceback" not in r.stderr,
-              "validate rechaza un proyecto malo con un mensaje, sin traceback")
+              "validate rejects a bad project with a message, no traceback")
 
     r = _cli("run", "viga.laminax.json", cwd=tmp)
     if r.returncode != 0:
         print((r.stdout + r.stderr)[-2000:])
-    comprueba(r.returncode == 0, "run termina sin errores")
+    comprueba(r.returncode == 0, "run finishes without errors")
     rep = os.path.join(tmp, "resultados", "reporte_resultados.json")
-    comprueba(os.path.isfile(rep), "el reporte queda en results.output_dir")
+    comprueba(os.path.isfile(rep), "the report is written to results.output_dir")
     if os.path.isfile(rep):
         with open(rep) as f:
             d = json.load(f)["resultados"]["desplazamiento_total_max_mm"]
         E = 1350.0
         teo = F * L ** 3 / (3 * E * B * Hh ** 3 / 12)
-        comprueba(0.9 < d / teo < 1.1, f"flecha {d:.3f} mm frente a viga de Euler {teo:.3f} mm (±10 %)")
+        comprueba(0.9 < d / teo < 1.1, f"deflection {d:.3f} mm against Euler beam {teo:.3f} mm (±10 %)")
     comprueba(not os.path.exists(os.path.join(MOTOR, "CACHE")) and not os.path.exists(os.path.join(MOTOR, "RESULTADOS")),
-              "nada se escribe fuera de la carpeta de trabajo")
+              "nothing is written outside the work folder")
     shutil.rmtree(tmp, ignore_errors=True)
-    print(f"\n   {'✅ PASA' if ok else '❌ FALLA'} T20")
+    print(f"\n   {'✅ PASS' if ok else '❌ FAIL'} T20")
     return ok
 
 

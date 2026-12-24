@@ -68,7 +68,7 @@ def _caja_tets(lx, ly, lz, n=8):
 
 
 def test_t8():
-    print("=" * 70 + "\nT8  Mapa de material y ley de rigidez (sintético)\n" + "=" * 70)
+    print("=" * 70 + "\nT8  Material map and stiffness law (synthetic)\n" + "=" * 70)
     ok = True
 
     def comprobar(cond, texto):
@@ -86,24 +86,24 @@ def test_t8():
             muestrear, info = mapa_material(p, V, T, W, H)
             esperada = (p[:, 4].sum()) / (lx * ly * lz)
             comprobar(abs(info["rho_relleno"] / rho - 1) < 0.05,
-                      f"rho={rho:.0%}: leído {info['rho_relleno']:.3f} (±5 %)")
+                      f"rho={rho:.0%}: read {info['rho_relleno']:.3f} (±5 %)")
             comprobar(abs(info["densidad_pieza"] / esperada - 1) < 0.02,
-                      f"rho={rho:.0%}: masa {info['densidad_pieza']:.3f} frente a {esperada:.3f} (±2 %)")
+                      f"rho={rho:.0%}: mass {info['densidad_pieza']:.3f} against {esperada:.3f} (±2 %)")
             X = np.array([[0.05, 15.0, 6.0], [0.2, 0.2, 6.0], [15.0, 0.05, 6.0]])
             w_, s_, i_ = muestrear(X)[:3]
-            comprobar((w_ + s_ + i_).min() > 0.9, f"rho={rho:.0%}: el borde no se diluye "
-                      f"(densidad en superficie {(w_ + s_ + i_).min():.2f})")
+            comprobar((w_ + s_ + i_).min() > 0.9, f"rho={rho:.0%}: the edge is not diluted "
+                      f"(density at the surface {(w_ + s_ + i_).min():.2f})")
             if rho == 1.0:
                 X = np.random.default_rng(0).uniform([1, 1, 1], [lx - 1, ly - 1, lz - 1], (3000, 3))
                 w_, s_, i_ = muestrear(X)[:3]
                 t = w_ + s_ + i_
                 comprobar(t.mean() >= 0.99 and t.min() >= 0.95,
-                          f"macizo: densidad media {t.mean():.3f} (≥0.99), mínima {t.min():.3f} (≥0.95)")
+                          f"solid: mean density {t.mean():.3f} (≥0.99), minimum {t.min():.3f} (≥0.95)")
         # Resultado independiente de la rejilla del material
         _gcode_bloque(ruta, lx, ly, lz, 0.2)
         p = read_gcode_path_dense(ruta, resolution=0.2)
         r = [mapa_material(p, V, T, W, H, res_mm=d)[1]["rho_relleno"] for d in (0.2, 0.3, 0.5)]
-        comprobar(max(r) / min(r) - 1 < 0.05, f"rho estable con la rejilla: {np.round(r, 3).tolist()}")
+        comprobar(max(r) / min(r) - 1 < 0.05, f"rho stable with the grid size: {np.round(r, 3).tolist()}")
         # Clasificación de trayectorias: puente y hueco son macizos
         tipos = {"Bridge": 2, "Internal Bridge": 2, "Bridge infill": 2, "Gap infill": 2,
                  "Sparse infill": 3, "Internal solid infill": 2, "Overhang wall": 1, "Skirt": -1}
@@ -111,11 +111,11 @@ def test_t8():
             _gcode_bloque(ruta, 8, 8, 0.4, 0.5, tipo_relleno=nombre, paredes=0)
             p = read_gcode_path_dense(ruta, resolution=1.0)
             got = int(p[0, 3]) if len(p) else -1
-            comprobar(got == esperado, f"';TYPE:{nombre}' -> tipo {got}")
+            comprobar(got == esperado, f"';TYPE:{nombre}' -> type {got}")
         # Coordenadas negativas (origen centrado)
         with open(ruta, "w") as f:
             f.write("G90\nM82\nG92 E0\nG0 Z0.2\n;TYPE:FILL\nG0 X-20 Y-20\nG1 X-10 Y-20 E1\n")
-        comprobar(len(read_gcode_path_dense(ruta)) > 0, "lee coordenadas negativas")
+        comprobar(len(read_gcode_path_dense(ruta)) > 0, "reads negative coordinates")
 
     mat = json.load(open(os.path.join(MOTOR, "materials", "pla.json")))
     f = mat["material_filamento"]
@@ -125,11 +125,11 @@ def test_t8():
     for nombre in ("grid", "triangles", "honeycomb", "rectilinear", "gyroid", "cubic"):
         F = factores(nombre, rhos)
         en_1 = [F[k][-1] for k in ("E_xy", "E_z", "G_z", "G_xy")]
-        comprobar(np.allclose(en_1, 1.0), f"{nombre}: 100 % de relleno = macizo")
+        comprobar(np.allclose(en_1, 1.0), f"{nombre}: 100 % infill = solid")
         for i_ in range(len(rhos)):
             lam_min = min(lam_min, np.linalg.eigvalsh(matriz_6x6(escalar_rigidez(
                 C, F["E_xy"][i_], F["E_z"][i_], F["G_z"][i_], np.sqrt, F["G_xy"][i_]))).min())
-    comprobar(lam_min > 0, f"rigidez definida positiva en todo el rango (λmin={lam_min:.2f})")
+    comprobar(lam_min > 0, f"stiffness positive definite over the whole range (λmin={lam_min:.2f})")
     return ok
 
 
@@ -168,7 +168,7 @@ def _corre(cfg, mat, env=None, **cambios):
 
 
 def test_t9():
-    print("=" * 70 + "\nT9  G-code -> desplazamiento (viga sintética, FEM)\n" + "=" * 70)
+    print("=" * 70 + "\nT9  G-code → displacement (synthetic beam, FEM)\n" + "=" * 70)
     ok = True
 
     def comprobar(cond, texto):
@@ -192,22 +192,22 @@ def test_t9():
 
     d_g, _, _ = _corre(cfg(1.0), MAT)
     d_f, _, _ = _corre(cfg(1.0), MAT, env={"LAMINAX_FORCE_SOLID": "1"})
-    comprobar(abs(d_g / d_f - 1) < 0.01, f"G-code 100 %: {d_g:.4f} mm, macizo forzado {d_f:.4f} mm (±1 %)")
+    comprobar(abs(d_g / d_f - 1) < 0.01, f"G-code 100 %: {d_g:.4f} mm, forced solid {d_f:.4f} mm (±1 %)")
 
     res = {}
     for rho in (0.1, 0.2, 0.4):
         d, rho_leido, _ = _corre(cfg(rho), MAT)
         res[rho] = d
         comprobar(abs(rho_leido / rho - 1) < 0.05,
-                  f"relleno {int(100 * rho)} %: rho leído {rho_leido:.3f} (±5 %), despl {d:.3f} mm")
-    comprobar(d_g < res[0.4] < res[0.2] < res[0.1], "más relleno = más rígido (macizo < 40 < 20 < 10)")
-    comprobar(res[0.1] / d_g > 1.5, f"distingue macizo de 10 %: factor {res[0.1] / d_g:.2f}")
+                  f"infill {int(100 * rho)} %: rho read {rho_leido:.3f} (±5 %), disp {d:.3f} mm")
+    comprobar(d_g < res[0.4] < res[0.2] < res[0.1], "more infill = stiffer (solid < 40 < 20 < 10)")
+    comprobar(res[0.1] / d_g > 1.5, f"tells solid from 10 %: factor {res[0.1] / d_g:.2f}")
 
     ds = [_corre(cfg(0.2), MAT, objetivo_malla_mm=h)[0] for h in (1.4, 1.0, 0.8)]
-    comprobar(max(ds) / min(ds) - 1 < 0.04, f"estable con la malla: {np.round(ds, 3).tolist()} mm (±2 %)")
+    comprobar(max(ds) / min(ds) - 1 < 0.04, f"stable with the mesh: {np.round(ds, 3).tolist()} mm (±2 %)")
     ds = [_corre(cfg(0.2), MAT, res_campo_mm=r)[0] for r in (0.2, 0.3)]
     comprobar(abs(ds[0] / ds[1] - 1) < 0.02,
-              f"estable con la rejilla del material: {np.round(ds, 3).tolist()} mm (±2 %)")
+              f"stable with the material grid: {np.round(ds, 3).tolist()} mm (±2 %)")
     import shutil
     shutil.rmtree(tmp, ignore_errors=True)
     return ok
@@ -215,5 +215,5 @@ def test_t9():
 
 if __name__ == "__main__":
     a = test_t8()
-    b = test_t9() if "--rapido" not in sys.argv else True
+    b = test_t9() if "--quick" not in sys.argv else True
     sys.exit(0 if a and b else 1)

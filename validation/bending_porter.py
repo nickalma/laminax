@@ -16,8 +16,8 @@ puntos: 20 % y 100 % salen del texto y la tabla 3; el resto, leídos de la figur
 
 Uso:
   python validation/bending_porter.py
-  python validation/bending_porter.py --casos P0 P20 P100
-  python validation/bending_porter.py --tabla
+  python validation/bending_porter.py --cases P0 P20 P100
+  python validation/bending_porter.py --table
   python validation/bending_porter.py --mat materials/pla_polylite.json   # con el módulo del fabricante
 """
 import argparse
@@ -78,13 +78,13 @@ def correr(clave):
         r = subprocess.run([PY, "analyze.py", "--config", os.path.relpath(cfg, MOTOR), "--mat", MAT_USADO],
                            cwd=MOTOR, stdout=log, stderr=subprocess.STDOUT)
     if r.returncode != 0:
-        raise SystemExit(f"❌ {clave}: falló el análisis (ver {carpeta}/log.txt)")
+        raise SystemExit(f"❌ {clave}: the analysis failed (see {carpeta}/log.txt)")
     m = fx.medir(carpeta)
     m["EI_kNmm2"] = fx.LUZ ** 3 * fx.FUERZA_N / (48 * m["delta_mm"]) / 1000
     m["segundos"] = round(time.perf_counter() - t)
     with open(os.path.join(carpeta, "measured.json"), "w") as f:
         json.dump(m, f, indent=2)
-    print(f"   {clave}: EI {m['EI_kNmm2']:.1f} kN·mm² (medido {c['EI']:.1f}), {m['n_tets']:,} tets, {m['segundos']} s")
+    print(f"   {clave}: EI {m['EI_kNmm2']:.1f} kN·mm² (measured {c['EI']:.1f}), {m['n_tets']:,} tets, {m['segundos']} s")
     return m
 
 
@@ -97,7 +97,7 @@ def tabla():
                 filas.append({"caso": k, "relleno": c["relleno"], "EI_medido": c["EI"],
                               "EI_pred": json.load(f)["EI_kNmm2"]})
     ref = next((f for f in filas if f["caso"] == "P100"), None)
-    print(f"\n{'relleno':>8} {'EI med':>8} {'EI pred':>8} {'error':>7}   {'rel med':>8} {'rel pred':>8}")
+    print(f"\n{'infill':>8} {'EI exp':>8} {'EI pred':>8} {'error':>7}   {'rel exp':>8} {'rel pred':>8}")
     for f in filas:
         f["error_pct"] = 100 * (f["EI_pred"] / f["EI_medido"] - 1)
         if ref:
@@ -110,17 +110,17 @@ def tabla():
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
-    ap.add_argument("--casos", nargs="*", default=list(CASOS))
-    ap.add_argument("--tabla", action="store_true")
-    ap.add_argument("--mat", help="otro material (p. ej. materials/pla_polylite.json, el PLA del ensayo)")
+    ap = argparse.ArgumentParser(description="Bending stiffness against Porter et al. (2019)")
+    ap.add_argument("--cases", nargs="*", default=list(CASOS))
+    ap.add_argument("--table", action="store_true")
+    ap.add_argument("--mat", help="another material (e.g. materials/pla_polylite.json, the PLA of the test)")
     args = ap.parse_args()
     if args.mat:
         global MAT_USADO, SUFIJO
         MAT_USADO = args.mat
         SUFIJO = "_" + os.path.splitext(os.path.basename(args.mat))[0]
-    if not args.tabla:
-        for k in args.casos:
+    if not args.table:
+        for k in args.cases:
             print(f"▶ {k}")
             correr(k)
     tabla()

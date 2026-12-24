@@ -94,7 +94,7 @@ def sigma_motor(C_dict, theta, eps):
 
 def test():
     print("\n" + "=" * 70)
-    print("TEST ROTACIÓN  —  motor vs rotación tensorial independiente (einsum)")
+    print("T3  ROTATION OF THE STIFFNESS C  —  engine vs independent tensor rotation (einsum)")
     print("=" * 70)
 
     # Material ORTÓTROPO marcado (E1 != E2) para que la rotación sea no trivial
@@ -116,14 +116,14 @@ def test():
         err = np.max(np.abs(s_mot - s_ref)) / np.max(np.abs(s_ref))
         ok = err < 1e-10
         todos_ok &= ok
-        print(f"  θ={grados:5.1f}°   error_max(σ) = {err:.2e}   {'PASA ✅' if ok else 'FALLA ❌'}")
+        print(f"  θ={grados:5.1f}°   error_max(σ) = {err:.2e}   {'PASS ✅' if ok else 'FAIL ❌'}")
 
     print("-" * 70)
     if todos_ok:
-        print("  RESULTADO: rotar_matriz_C es CONSISTENTE con la rotación tensorial.")
-        print("  -> El signo de C16/C26/C36/C45 es correcto (autoconsistente). #6 cerrado.")
+        print("  RESULT: rotar_matriz_C is CONSISTENT with the tensor rotation.")
+        print("  -> The sign of C16/C26/C36/C45 is correct (self-consistent).")
     else:
-        print("  RESULTADO: ¡INCONSISTENCIA detectada en la rotación!  Revisar C16/C26.")
+        print("  RESULT: INCONSISTENCY found in the rotation!  Check C16/C26.")
     return todos_ok
 
 

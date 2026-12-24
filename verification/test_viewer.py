@@ -35,7 +35,7 @@ def _cubo(n=3, L=(2.0, 3.0, 4.0)):
 
 
 def test():
-    print("=" * 70 + "\nT14 Formato del visor de la interfaz\n" + "=" * 70)
+    print("=" * 70 + "\nT14 Interface viewer format\n" + "=" * 70)
     ok = True
 
     def comprobar(cond, texto):
@@ -55,18 +55,18 @@ def test():
     X = a["puntos"].reshape(-1, 3).astype(float)
     area = 0.5 * np.linalg.norm(np.cross(X[F[:, 1]] - X[F[:, 0]], X[F[:, 2]] - X[F[:, 0]]), axis=1).sum()
     vol = np.einsum("ij,ij->i", X[F[:, 0]], np.cross(X[F[:, 1]], X[F[:, 2]])).sum() / 6
-    comprobar(abs(area - 52) < 1e-4, f"área de la piel {area:.4f} mm² (esperado 52)")
-    comprobar(abs(vol - 24) < 1e-4, f"normales hacia fuera: volumen {vol:.4f} mm³ (esperado +24)")
+    comprobar(abs(area - 52) < 1e-4, f"skin area {area:.4f} mm² (expected 52)")
+    comprobar(abs(vol - 24) < 1e-4, f"normals point outwards: volume {vol:.4f} mm³ (expected +24)")
     V = a["vecinos"].astype(np.int64).reshape(-1, 4)
     piel = V == 0xFFFFFFFF
-    comprobar(piel.sum() == len(F), f"caras de piel: {piel.sum()} vecinos vacíos y {len(F)} caras")
+    comprobar(piel.sum() == len(F), f"skin faces: {piel.sum()} empty neighbours and {len(F)} faces")
     sim = all(t in V[V[t0, i]] for t0, i in zip(*np.nonzero(~piel)) for t in [t0])
-    comprobar(sim, "vecinos simétricos")
+    comprobar(sim, "symmetric neighbours")
     comprobar(np.allclose(a["campo:c"], campo) and np.allclose(a["campo:u"].reshape(-1, 3), u, atol=1e-7),
-              "los campos vuelven intactos")
+              "the fields come back intact")
     q = calidad_tets(P, T)
-    comprobar(0 < q.min() <= q.max() <= 1 + 1e-9, f"calidad entre 0 y 1 ({q.min():.2f}–{q.max():.2f})")
-    print(f"\n   {'✅ PASA' if ok else '❌ FALLA'}")
+    comprobar(0 < q.min() <= q.max() <= 1 + 1e-9, f"quality between 0 and 1 ({q.min():.2f}–{q.max():.2f})")
+    print(f"\n   {'✅ PASS' if ok else '❌ FAIL'}")
     return ok
 
 

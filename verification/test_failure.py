@@ -38,13 +38,13 @@ def test_criterio():
     C, V = _nube()
     no = np.zeros(len(C), bool)
     r = 1.0
-    comprobar(abs(fos_de_pieza(np.full(len(C), 3.0), V, C, r, no)["fos"] - 3.0) < 1e-9, "campo uniforme: FoS exacto")
+    comprobar(abs(fos_de_pieza(np.full(len(C), 3.0), V, C, r, no)["fos"] - 3.0) < 1e-9, "uniform field: exact FoS")
 
     # Concentrador real de 3 mm de radio, mayor que el radio crítico: no se puede esconder
     fos = np.full(len(C), 10.0)
     fos[np.linalg.norm(C - 10.0, axis=1) < 3.0] = 1.5
     base = fos_de_pieza(fos, V, C, r, no)["fos"]
-    comprobar(abs(base - 1.5) < 1e-6, f"el concentrador real manda: FoS {base:.3f}")
+    comprobar(abs(base - 1.5) < 1e-6, f"the real stress raiser governs: FoS {base:.3f}")
 
     # Invariancia al tamaño: añadir volumen sin carga, lejos
     for k in (1, 3, 9):
@@ -52,7 +52,7 @@ def test_criterio():
         f2 = np.r_[np.full(k * len(C), 15.0), fos]
         V2 = np.r_[np.tile(V, k), V]
         fk = fos_de_pieza(f2, V2, C2, r, np.zeros(len(C2), bool))["fos"]
-        comprobar(abs(fk - base) < 1e-9, f"+{k}x de volumen sin carga: FoS {fk:.3f} (igual)")
+        comprobar(abs(fk - base) < 1e-9, f"+{k}x unloaded volume: FoS {fk:.3f} (unchanged)")
 
     # Pico de un solo elemento: el promedio lo atenúa, y se informa como pico
     fos = np.full(len(C), 10.0)
@@ -60,7 +60,7 @@ def test_criterio():
     fos[i0] = 0.2
     res = fos_de_pieza(fos, V, C, r, no)
     comprobar(res["fos"] > 1.5 and abs(res["fos_pico"] - 0.2) < 1e-9,
-              f"pico de un elemento: FoS {res['fos']:.2f}, pico informado {res['fos_pico']:.2f}")
+              f"single-element peak: FoS {res['fos']:.2f}, reported peak {res['fos_pico']:.2f}")
 
     # Zona de apoyos: no manda, pero se informa
     fos = np.full(len(C), 10.0)
@@ -68,7 +68,7 @@ def test_criterio():
     fos[C[:, 0] < 1.0] = 0.5
     res = fos_de_pieza(fos, V, C, r, zona)
     comprobar(res["fos"] > 5.0 and res["fos_apoyo"] < 1.0,
-              f"apoyo apartado: FoS {res['fos']:.2f}, zona de apoyos {res['fos_apoyo']:.2f}")
+              f"support set aside: FoS {res['fos']:.2f}, support zone {res['fos_apoyo']:.2f}")
     return ok
 
 
@@ -119,9 +119,9 @@ def test_barra(comprobar, mat_ruta, ZT):
         z = m.cell_centers().points[:, 2]
         centro = float(np.median(np.asarray(m.cell_data["Factor_Seguridad"])[(z > 25) & (z < 35)]))
     esperado = ZT * a * a / F
-    comprobar(abs(centro / esperado - 1) < 0.02, f"barra, centro: FoS {centro:.3f}, analítico {esperado:.3f} (±2 %)")
+    comprobar(abs(centro / esperado - 1) < 0.02, f"bar, centre: FoS {centro:.3f}, analytical {esperado:.3f} (±2 %)")
     comprobar(0.8 * esperado < r["factor_seguridad_minimo"] <= 1.01 * esperado,
-              f"barra, pieza: FoS {r['factor_seguridad_minimo']:.3f}, no mayor que el analítico")
+              f"bar, part: FoS {r['factor_seguridad_minimo']:.3f}, not above the analytical value")
 
 
 def test_fem():
@@ -157,19 +157,19 @@ def test_fem():
     fos = {f"{int(100 * r)} %": viga(r) for r in (1.0, 0.4, 0.2, 0.1)}
     v = list(fos.values())
     comprobar(v[0] > v[1] > v[2] > v[3],
-              "FoS baja con el relleno: " + ", ".join(f"{k} {x:.2f}" for k, x in fos.items()))
+              "FoS falls with the infill: " + ", ".join(f"{k} {x:.2f}" for k, x in fos.items()))
     for rho in (1.0, 0.2):
         v = [viga(rho, objetivo_malla_mm=h) for h in (2.5, 1.6, 1.2)]
         comprobar(max(v[1:]) / min(v[1:]) - 1 < 0.05,
-                  f"relleno {int(100 * rho)} %: FoS con la malla (2.5/1.6/1.2 mm) {np.round(v, 3).tolist()} "
-                  f"(±5 % en las finas)")
+                  f"infill {int(100 * rho)} %: FoS with the mesh (2.5/1.6/1.2 mm) {np.round(v, 3).tolist()} "
+                  f"(±5 % on the fine ones)")
     return ok
 
 
 def test():
-    print("=" * 70 + "\nT10  Factor de seguridad de la pieza\n" + "=" * 70)
+    print("=" * 70 + "\nT10  Part safety factor\n" + "=" * 70)
     a = test_criterio()
-    b = test_fem() if "--rapido" not in sys.argv else True
+    b = test_fem() if "--quick" not in sys.argv else True
     return a and b
 
 
