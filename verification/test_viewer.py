@@ -48,21 +48,21 @@ def test():
     u = P * 0.01
     with tempfile.TemporaryDirectory() as tmp:
         ruta = os.path.join(tmp, "v.bin")
-        escribir(ruta, P, T, [{"id": "c", "nombre": "c", "grupo": "g", "unidad": "", "donde": "celda", "datos": campo},
-                              {"id": "u", "nombre": "u", "grupo": "g", "unidad": "mm", "donde": "punto", "datos": u}])
+        escribir(ruta, P, T, [{"id": "c", "name": "c", "group": "g", "unit": "", "location": "cell", "data": campo},
+                              {"id": "u", "name": "u", "group": "g", "unit": "mm", "location": "point", "data": u}])
         cab, a = leer(ruta)
-    F = a["caras"].reshape(-1, 3).astype(int)
-    X = a["puntos"].reshape(-1, 3).astype(float)
+    F = a["faces"].reshape(-1, 3).astype(int)
+    X = a["points"].reshape(-1, 3).astype(float)
     area = 0.5 * np.linalg.norm(np.cross(X[F[:, 1]] - X[F[:, 0]], X[F[:, 2]] - X[F[:, 0]]), axis=1).sum()
     vol = np.einsum("ij,ij->i", X[F[:, 0]], np.cross(X[F[:, 1]], X[F[:, 2]])).sum() / 6
     comprobar(abs(area - 52) < 1e-4, f"skin area {area:.4f} mm² (expected 52)")
     comprobar(abs(vol - 24) < 1e-4, f"normals point outwards: volume {vol:.4f} mm³ (expected +24)")
-    V = a["vecinos"].astype(np.int64).reshape(-1, 4)
+    V = a["neighbours"].astype(np.int64).reshape(-1, 4)
     piel = V == 0xFFFFFFFF
     comprobar(piel.sum() == len(F), f"skin faces: {piel.sum()} empty neighbours and {len(F)} faces")
     sim = all(t in V[V[t0, i]] for t0, i in zip(*np.nonzero(~piel)) for t in [t0])
     comprobar(sim, "symmetric neighbours")
-    comprobar(np.allclose(a["campo:c"], campo) and np.allclose(a["campo:u"].reshape(-1, 3), u, atol=1e-7),
+    comprobar(np.allclose(a["field:c"], campo) and np.allclose(a["field:u"].reshape(-1, 3), u, atol=1e-7),
               "the fields come back intact")
     q = calidad_tets(P, T)
     comprobar(0 < q.min() <= q.max() <= 1 + 1e-9, f"quality between 0 and 1 ({q.min():.2f}–{q.max():.2f})")

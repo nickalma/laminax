@@ -99,10 +99,10 @@ def mallar_stl(stl_path, surface_mm, bbox_gcode=None, carpeta="CACHE"):
     resultado en dolfinx. surface_mm = tamaño de arista en la SUPERFICIE; el INTERIOR lo
     gradúa tetgen solo (más grueso hacia dentro), así que el infill homogeneizado sale grueso
     sin coste extra. Si bbox_gcode (dimensiones de lo impreso) revela otra escala, se ESCALA
-    al tamaño real impreso. Devuelve (domain, h_final, escala_aplicada, calidad_malla, centro_de_escala)."""
+    al tamaño real impreso. Devuelve (domain, h_final, escala_aplicada, mesh_quality, centro_de_escala)."""
     aqui = os.path.dirname(os.path.abspath(__file__))
     os.makedirs(carpeta, exist_ok=True)
-    out = os.path.join(carpeta, "_malla.npz")
+    out = os.path.join(carpeta, "_mesh.npz")
     if os.path.exists(out):
         os.remove(out)
     env = dict(os.environ, KMP_DUPLICATE_LIB_OK="TRUE")   # evita el choque de OpenMP en Mac
@@ -113,15 +113,13 @@ def mallar_stl(stl_path, surface_mm, bbox_gcode=None, carpeta="CACHE"):
     # AUNQUE el mallado tenga éxito; antes solo se veían si fallaba. Y capturar la línea
     # MESH_QUALITY (parseable) para persistirla en el caché y que checklist.py la lea
     # sin tener que re-mallar.
-    calidad = {"min": None, "media": None, "pct_mala": None, "desv_max": None, "vol_rel": None, "objetivo": None}
-    nombres = {"mean": "media", "poor_pct": "pct_mala", "max_dev": "desv_max", "target": "objetivo"}
+    calidad = {"min": None, "mean": None, "poor_pct": None, "max_dev": None, "vol_rel": None, "target": None}
     for linea in (r.stdout or "").splitlines():
         if linea.startswith("WARNING:"):
             print(f"   ⚠ {linea[len('WARNING:'):].strip()}")
         elif linea.startswith(("MESH_QUALITY", "FIDELITY")):
             for campo in linea.split()[1:]:
                 k, _, v = campo.partition("=")
-                k = nombres.get(k, k)
                 if k in calidad:
                     try:
                         calidad[k] = float(v)
@@ -138,8 +136,8 @@ def mallar_stl(stl_path, surface_mm, bbox_gcode=None, carpeta="CACHE"):
                       f"the mesher ended with exit code {r.returncode} and gave no details."
         raise RuntimeError("The STL could not be meshed. " + detalle)
 
-    if calidad["desv_max"] is not None:
-        print(f"   Mesh fidelity: departs at most {calidad['desv_max']:.3f} mm from the STL"
+    if calidad["max_dev"] is not None:
+        print(f"   Mesh fidelity: departs at most {calidad['max_dev']:.3f} mm from the STL"
               + (f", volume {100 * (calidad['vol_rel'] - 1):+.2f} %" if calidad["vol_rel"] == calidad["vol_rel"] else ""))
     d = np.load(out)
     points = d["points"].astype(np.float64)          # (N, 3)
@@ -199,30 +197,30 @@ def main():
     with open(args.config) as f:
         config = json.load(f)
 
-    gcode = config["archivos"]["input_gcode"]
-    stl = config["archivos"]["input_stl"]
-    # Parámetros de malla: bloque único "malla" (nuevo) o el viejo "malla_stl" (compat).
-    par = {**config.get("malla", {}), **config.get("malla_stl", {})}
-    res_mat = float(par.get("res_material_mm", 1.0))
-    esc = float(par.get("escala_homogenizacion_mm", 3.0))
-    # nivel_malla (1-6) = dial nuevo recomendado. objetivo_malla_mm = override manual EXPLÍCITO
+    gcode = config["files"]["input_gcode"]
+    stl = config["files"]["input_stl"]
+    # Parámetros de malla: bloque único "mesh" (nuevo) o el viejo "mesh_stl" (compat).
+    par = {**config.get("mesh", {}), **config.get("mesh_stl", {})}
+    res_mat = float(par.get("material_resolution_mm", 1.0))
+    esc = float(par.get("homogenization_scale_mm", 3.0))
+    # mesh_level (1-6) = dial nuevo recomendado. surface_edge_mm = override manual EXPLÍCITO
     # (si está, manda y se usa malla UNIFORME al estilo viejo, byte-estable con configs antiguos).
-    nivel = int(par.get("nivel_malla", 3))
+    nivel = int(par.get("mesh_level", 3))
     nivel = min(6, max(1, nivel))
-    objetivo_override = par.get("objetivo_malla_mm", None)
+    objetivo_override = par.get("surface_edge_mm", None)
 
     print("LAMINAX — preparing the part (mesh from the STL + material from the G-code)")
     cache = dir_cache(config, crear=True)
 
     # Mapa de material del G-code (PRIMERO: su tamaño nos dice la escala real impresa,
     # que la malla del STL debe respetar; y la anchura de cordón w para dimensionar la malla).
-    # res_gcode_mm = paso al que se densifica la trayectoria del G-code. Por defecto 0.2 mm
+    # gcode_resolution_mm = paso al que se densifica la trayectoria del G-code. Por defecto 0.2 mm
     # (no se cambia: mantiene byte-estables los casos ya validados), pero en piezas GRANDES
     # densificar a 0.2 mm para rellenar una rejilla de material de 1.0 mm es tirar memoria:
     # un brazo de 242 mm genera 18,8 M de puntos (~5 GB). Subirlo a ~0.5-0.6 mm baja la RAM
     # varias veces sin perder fidelidad (el volumen depositado se conserva: se reparte entre
     # menos puntos, y la rejilla de material sigue siendo la que manda).
-    scan_res = float(par.get("res_gcode_mm", 0.2))
+    scan_res = float(par.get("gcode_resolution_mm", 0.2))
     print(f"   Material from {os.path.basename(gcode)} (homogenisation {esc} mm"
           + (f", G-code step {scan_res} mm" if scan_res != 0.2 else "") + ")...")
     campo = campo_material_gcode(gcode, res_fondo=res_mat, scan_res=scan_res)
@@ -243,7 +241,7 @@ def main():
         surface_mm = NIVELES_MALLA[nivel] * w
         # Pieza grande: arista inicial acorde al presupuesto ANTES de mallar. Remallar después no
         # evita el pico de memoria de una primera malla de millones de elementos.
-        _presup = int(par.get("presupuesto_tets", 150000))
+        _presup = int(par.get("max_tets", 150000))
         if _presup > 0:
             import pyvista as pv
             _vol = abs(pv.read(os.path.expanduser(stl)).triangulate().volume)
@@ -279,16 +277,16 @@ def main():
     ncel = domain.topology.index_map(3).size_local
 
     # PRESUPUESTO DE TETRAEDROS (control de coste real).
-    # `nivel_malla` fija el tamaño de elemento como múltiplo de la ANCHURA DE CORDÓN, que es una
+    # `mesh_level` fija el tamaño de elemento como múltiplo de la ANCHURA DE CORDÓN, que es una
     # magnitud de impresión (~0.4 mm) y NO sabe nada del tamaño de la pieza: el mismo nivel da
     # 4 mm de arista tanto en un perfil de 15 mm como en un brazo de 242 mm, y en el grande la
     # malla se dispara (medido: 374.000 tets y ~5 GB de RAM en un caso que se resuelve igual de
     # bien con 60.000). Aquí se mide lo que ha salido y, si supera el presupuesto, se re-malla UNA
     # vez con la arista engordada por (n/presupuesto)^(1/3) (relación volumen-arista).
-    # No se aplica con `objetivo_malla_mm` explícito: ahí manda el usuario (y lo usa
+    # No se aplica con `surface_edge_mm` explícito: ahí manda el usuario (y lo usa
     # convergence.py para forzar tamaños concretos).
     # Margen del 25%: re-mallar por un exceso pequeño cuesta más de lo que ahorra.
-    presupuesto = int(par.get("presupuesto_tets", 150000))
+    presupuesto = int(par.get("max_tets", 150000))
     if objetivo_override is None and not afinado and presupuesto > 0 and ncel > 1.25 * presupuesto:
         factor = (ncel / float(presupuesto)) ** (1.0 / 3.0)
         surface_nuevo = surface_mm * factor
@@ -313,8 +311,8 @@ def main():
     if abs(escala - 1.0) > 1e-6:        # escalar las muestras EXACTAMENTE igual que la malla
         S_superficie = ctr_escala + escala * (S_superficie - ctr_escala)
     # Override manual opcional: si el usuario sabe cómo colocó la pieza (giro en Z),
-    # lo fija con malla_stl.rotacion_z_deg y nos saltamos la detección automática.
-    rot_z = par.get("rotacion_z_deg", None)
+    # lo fija con mesh_stl.rotation_z_deg y nos saltamos la detección automática.
+    rot_z = par.get("rotation_z_deg", None)
     override_R = None
     if rot_z is not None:
         a = np.deg2rad(float(rot_z))
@@ -325,13 +323,13 @@ def main():
     ang = np.rad2deg(np.arctan2(R[1, 0], R[0, 0]))
     desviacion = float(np.rad2deg(np.arccos(np.clip((np.trace(R) - 1.0) / 2.0, -1.0, 1.0))))
 
-    # Opción "orientar_como_impresion": re-orienta la malla a la orientación de IMPRESIÓN (la del
+    # Opción "orient_as_printed": re-orienta la malla a la orientación de IMPRESIÓN (la del
     # slicer), de modo que las CC se definan con caras limpias (X_max, etc.) en el marco que el
     # usuario ve. ÚTIL solo si el STL se modeló girado respecto a como se imprime. Por defecto OFF:
     # la malla se queda en el marco del STL (no se toca nada de lo ya configurado). Tras re-orientar,
     # el mapeo malla->G-code es una simple traslación (matemática: girar sobre el centro c).
     c_orient = np.zeros(3)
-    if bool(par.get("orientar_como_impresion", False)):
+    if bool(par.get("orient_as_printed", False)):
         c = domain.geometry.x.mean(axis=0)
         c_orient = c.copy()
         domain.geometry.x[:] = (R @ (domain.geometry.x - c).T).T + c
@@ -365,7 +363,7 @@ def main():
               f"set geometry.rotation_z_deg.")
 
     # Ángulo de la celda de relleno en el marco de la malla: R lleva malla -> G-code.
-    _R_malla = np.eye(3) if bool(par.get("orientar_como_impresion", False)) else R
+    _R_malla = np.eye(3) if bool(par.get("orient_as_printed", False)) else R
     al_gcode_angulo = campo["theta_relleno"] - float(np.arctan2(_R_malla[1, 0], _R_malla[0, 0]))
 
     # MATERIAL: fracciones del volumen depositado, promediadas en cada tetraedro (centroide + 4
@@ -374,7 +372,7 @@ def main():
     h_mat = campo.get("h_capa") or 0.2
     verts = domain.geometry.x
     tets = domain.geometry.dofmap
-    res_campo = par.get("res_campo_mm", None)
+    res_campo = par.get("field_resolution_mm", None)
     # Patrón: el que declara el G-code o, si no, el deducido de las trayectorias (fija la ventana
     # con la que se mide la densidad del relleno).
     patron_gcode = str(detectar_patron(gcode) or "")
@@ -385,7 +383,7 @@ def main():
                                         soportes=campo.get("puntos_soporte"), config=config,
                                         escala_homogenizacion_mm=esc,
                                         res_mm=float(res_campo) if res_campo else None,
-                                        max_celdas=int(par.get("max_celdas_campo", 16_000_000)))
+                                        max_celdas=int(par.get("max_field_cells", 16_000_000)))
     centros = verts[tets].mean(axis=1)
     if centros.shape[0] != centroides.shape[0] or not np.allclose(centros, centroides, atol=1e-8):
         raise RuntimeError("The tetrahedron order does not match the DG0 data.")
@@ -393,13 +391,13 @@ def main():
     for i in range(4):
         muestras.append(muestrear(al_gcode(0.5 * (centros + verts[tets[:, i]]))))
     a_wall, a_skin, a_infill, a_skin_util = [np.mean([m[k] for m in muestras], axis=0) for k in range(4)]
-    print(f"   Material: {100*info_mat['densidad_pieza']:.1f}% of the part volume deposited "
-          f"| infill density {100*info_mat['rho_relleno']:.1f}% "
+    print(f"   Material: {100*info_mat['part_density']:.1f}% of the part volume deposited "
+          f"| infill density {100*info_mat['infill_density']:.1f}% "
           f"(window {info_mat['ventana_relleno_mm']:.1f} mm, grid {info_mat['res_mm']:.2f} mm)")
     if info_mat["piel_en_puente"] > 0.005:
         print(f"   Bridging: {100*info_mat['piel_en_puente']:.1f}% of the skin was printed with nothing below "
               f"and counts as skin that carries no load")
-    if info_mat["densidad_pieza"] > 1.15:
+    if info_mat["part_density"] > 1.15:
         print(f"   ⚠ More material is deposited than the part volume: check the flow, the "
               f"filament diameter, or that the STL and G-code are the same part.")
 
@@ -421,7 +419,7 @@ def main():
     for fn in (vf_wall, vf_skin, vf_infill, theta, theta_b):
         fn.x.scatter_forward()
 
-    with io.XDMFFile(MPI.COMM_WORLD, os.path.join(cache, "geometria_laminada.xdmf"), "w") as xdmf:
+    with io.XDMFFile(MPI.COMM_WORLD, os.path.join(cache, "material_mesh.xdmf"), "w") as xdmf:
         xdmf.write_mesh(domain)
         xdmf.write_function(vf_wall)
         xdmf.write_function(vf_skin)
@@ -432,53 +430,53 @@ def main():
     # Metadatos de preparación (para el informe del PASO 3): tamaño y nº de malla,
     # y la calidad de la alineación STL<->G-code. Se imprimían pero no se guardaban.
     bbox_pieza = (campo["part_max"] - campo["part_min"]).astype(float)
-    np.savez(os.path.join(cache, "funciones_datos.npz"),
+    np.savez(os.path.join(cache, "material_fields.npz"),
              coords=coords_cache,
              vf_wall=vf_wall.x.array, vf_skin=vf_skin.x.array,
              vf_infill=vf_infill.x.array, theta_func=theta.x.array, theta_func_b=theta_b.x.array,
              calidad_piel=np.clip(a_skin_util / np.maximum(a_skin, 1e-6), 0.0, 1.0),
              voxel_size_usado=float(h_final), scan_res_usado=float(res_mat),
              huella_caso=huella_caso(config),
-             escala_stl=float(escala), ctr_escala=ctr_escala,
-             R_orientacion=R if bool(par.get("orientar_como_impresion", False)) else np.eye(3),
-             c_orientacion=c_orient,
-             densidad_pieza=float(info_mat["densidad_pieza"]),
+             stl_scale=float(escala), scale_center=ctr_escala,
+             R_orientation=R if bool(par.get("orient_as_printed", False)) else np.eye(3),
+             orientation_center=c_orient,
+             part_density=float(info_mat["part_density"]),
              w_cordon=float(w_mat),
              theta_relleno=float(al_gcode_angulo),
              patron_gcode=patron_gcode,
              patron_deducido=patron_deducido,
-             rho_relleno=float(info_mat["rho_relleno"]),
+             infill_density=float(info_mat["infill_density"]),
              piel_en_puente=float(info_mat.get("piel_en_puente", 0.0)),
              n_tetraedros=int(ncel), align_ang_deg=float(ang), align_err_mm=float(err),
              align_ambiguo=int(bool(ambiguo)), escala_homog_mm=float(esc),
-             bbox_pieza_mm=bbox_pieza,
+             part_bbox_mm=bbox_pieza,
              calidad_malla_min=calidad_malla["min"] if calidad_malla["min"] is not None else np.nan,
-             calidad_malla_media=calidad_malla["media"] if calidad_malla["media"] is not None else np.nan,
-             calidad_malla_pct_mala=calidad_malla["pct_mala"] if calidad_malla["pct_mala"] is not None else np.nan,
+             calidad_malla_media=calidad_malla["mean"] if calidad_malla["mean"] is not None else np.nan,
+             calidad_malla_pct_mala=calidad_malla["poor_pct"] if calidad_malla["poor_pct"] is not None else np.nan,
              # Fidelidad de la malla respecto al STL, en mm de la pieza impresa (mallador.fidelidad)
-             fidelidad_desv_mm=(calidad_malla["desv_max"] * escala) if calidad_malla["desv_max"] is not None else np.nan,
+             fidelidad_desv_mm=(calidad_malla["max_dev"] * escala) if calidad_malla["max_dev"] is not None else np.nan,
              fidelidad_vol_rel=calidad_malla["vol_rel"] if calidad_malla["vol_rel"] is not None else np.nan,
-             fidelidad_objetivo_mm=(calidad_malla["objetivo"] * escala) if calidad_malla["objetivo"] is not None else np.nan)
+             fidelidad_objetivo_mm=(calidad_malla["target"] * escala) if calidad_malla["target"] is not None else np.nan)
 
     # Malla para el visor de la interfaz, en el marco del STL.
     from web_export import calidad_tets, campos_material, escribir
     from regions import MarcoSTL
-    marco = MarcoSTL.desde_dict({"escala_stl": float(escala), "ctr_escala": ctr_escala,
-                                 "R_orientacion": R if bool(par.get("orientar_como_impresion", False)) else np.eye(3),
-                                 "c_orientacion": c_orient})
+    marco = MarcoSTL.desde_dict({"stl_scale": float(escala), "scale_center": ctr_escala,
+                                 "R_orientation": R if bool(par.get("orient_as_printed", False)) else np.eye(3),
+                                 "orientation_center": c_orient})
     calidad = calidad_tets(verts, tets)
-    escribir(os.path.join(cache, "malla_web.bin"), marco.puntos(verts), tets,
+    escribir(os.path.join(cache, "mesh_web.bin"), marco.puntos(verts), tets,
              campos_material(vf_wall.x.array, vf_skin.x.array, vf_infill.x.array, theta.x.array)
-             + [{"id": "calidad", "nombre": "Element quality", "grupo": "Mesh", "unidad": "",
-                 "donde": "celda", "datos": calidad}],
-             meta={"n_tets": int(ncel), "h_mm": float(h_final), "arista_superficie_mm": float(surface_mm),
-                   "nivel": None if objetivo_override is not None else nivel,
-                   "orden_elemento": int(par.get("orden_elemento", 2)),
-                   "calidad_min": float(calidad.min()), "calidad_media": float(calidad.mean()),
-                   "pct_calidad_baja": float(100 * np.mean(calidad < 0.2)),
-                   "escala_stl": float(escala), "alineacion_mm": float(err), "alineacion_deg": float(ang),
-                   "alineacion_ambigua": bool(ambiguo), "densidad_pieza": float(info_mat["densidad_pieza"]),
-                   "rho_relleno": float(info_mat["rho_relleno"]), "w_cordon_mm": float(w_mat)})
+             + [{"id": "quality", "name": "Element quality", "group": "Mesh", "unit": "",
+                 "location": "cell", "data": calidad}],
+             meta={"n_tets": int(ncel), "h_mm": float(h_final), "surface_edge_mm": float(surface_mm),
+                   "level": None if objetivo_override is not None else nivel,
+                   "element_order": int(par.get("element_order", 2)),
+                   "min_quality": float(calidad.min()), "mean_quality": float(calidad.mean()),
+                   "low_quality_pct": float(100 * np.mean(calidad < 0.2)),
+                   "stl_scale": float(escala), "alignment_mm": float(err), "alignment_deg": float(ang),
+                   "alignment_ambiguous": bool(ambiguo), "part_density": float(info_mat["part_density"]),
+                   "infill_density": float(info_mat["infill_density"]), "bead_width_mm": float(w_mat)})
 
     limpiar(conservar=cache)
     print(f"✓ Part prepared: {ncel} tetrahedra.")

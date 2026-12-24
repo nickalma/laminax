@@ -85,9 +85,9 @@ def cmd_validate(a):
     print(f"   results:   {carpeta_salida(p, a.project)}")
     s_mm, g_mm = info.get("stl_mm"), info.get("gcode_mm")
     if s_mm is not None and g_mm is not None:
-        print(f"   STL:       {info['stl_triangulos']:,} triangles, {' × '.join(f'{v:.1f}' for v in s_mm)} mm")
-        print(f"   G-code:    {info['gcode_capas']} layers, printed {' × '.join(f'{v:.1f}' for v in g_mm)} mm")
-    print(f"   memory:    up to {_gb(info['memoria_max'])} (meshing {_gb(info.get('memoria_malla', 0))}, solving {_gb(info['memoria_solve'])} at the mesh limit)")
+        print(f"   STL:       {info['stl_triangles']:,} triangles, {' × '.join(f'{v:.1f}' for v in s_mm)} mm")
+        print(f"   G-code:    {info['gcode_layers']} layers, printed {' × '.join(f'{v:.1f}' for v in g_mm)} mm")
+    print(f"   memory:    up to {_gb(info['memory_max'])} (meshing {_gb(info.get('memory_mesh', 0))}, solving {_gb(info['memory_solve'])} at the mesh limit)")
 
 
 def preparar(ruta, solo_malla=False):
@@ -123,7 +123,7 @@ def cmd_mesh(a):
 
 
 def cmd_gui(a):
-    env = dict(os.environ, LAMINAX_PUERTO=str(a.port))
+    env = dict(os.environ, LAMINAX_PORT=str(a.port))
     print(f"LAMINAX running at http://127.0.0.1:{a.port}  (Ctrl+C to stop)")
     try:
         subprocess.run([sys.executable, os.path.join(AQUI, "gui", "server.py")], cwd=AQUI, env=env)
@@ -165,7 +165,7 @@ def cmd_settings(a):
 def cmd_materials(a):
     for n in settings.materiales_disponibles():
         with open(os.path.join(AQUI, "materials", n + ".json"), encoding="utf-8") as f:
-            print(f"  {n:<20} {json.load(f).get('nombre', '')}")
+            print(f"  {n:<20} {json.load(f).get('name', '')}")
 
 
 def cmd_clean(a):

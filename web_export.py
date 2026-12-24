@@ -66,7 +66,7 @@ def calidad_tets(puntos, tets):
 
 
 def escribir(ruta, puntos, tets, campos, meta=None):
-    """campos: lista de dicts {id, nombre, grupo, unidad, donde: "punto"|"celda", datos}.
+    """campos: lista de dicts {id, name, group, unit, location: "point"|"cell", data}.
     Los datos vectoriales van como (n, 3) y los escalares como (n,)."""
     puntos = np.asarray(puntos, np.float64)
     tets = np.asarray(tets, np.int64)
@@ -79,34 +79,34 @@ def escribir(ruta, puntos, tets, campos, meta=None):
         arr = np.ascontiguousarray(arr, dtype="<f4" if tipo == "f32" else "<u4")
         bloques.append((nombre, tipo, arr))
 
-    bloque("puntos", puntos, "f32")
+    bloque("points", puntos, "f32")
     bloque("tets", tets, "u32")
-    bloque("caras", caras, "u32")
-    bloque("cara_tet", duenio, "u32")
-    bloque("vecinos", vecinos_tets(tets), "u32")
+    bloque("faces", caras, "u32")
+    bloque("face_tet", duenio, "u32")
+    bloque("neighbours", vecinos_tets(tets), "u32")
     for c in campos:
-        d = np.asarray(c["datos"], np.float64)
-        n_esperado = len(puntos) if c["donde"] == "punto" else len(tets)
+        d = np.asarray(c["data"], np.float64)
+        n_esperado = len(puntos) if c["location"] == "point" else len(tets)
         if d.shape[0] != n_esperado:
             raise ValueError(f"Field {c['id']} has {d.shape[0]} values; {n_esperado} were expected.")
         comp = 1 if d.ndim == 1 else d.shape[1]
         fin = np.isfinite(d)
         d = np.where(fin, d, 0.0)
-        bloque(f"campo:{c['id']}", d, "f32")
-        cab_campos.append({k: c[k] for k in ("id", "nombre", "grupo", "unidad", "donde")}
+        bloque(f"field:{c['id']}", d, "f32")
+        cab_campos.append({k: c[k] for k in ("id", "name", "group", "unit", "location")}
                           | {"comp": comp, "min": float(d.min()), "max": float(d.max())}
-                          | ({"categorias": c["categorias"]} if "categorias" in c else {}))
+                          | ({"categories": c["categories"]} if "categories" in c else {}))
 
-    cab = {"n_puntos": len(puntos), "n_tets": len(tets), "n_caras": len(caras),
-           "campos": cab_campos, "meta": meta or {}, "bloques": []}
+    cab = {"n_points": len(puntos), "n_tets": len(tets), "n_faces": len(caras),
+           "fields": cab_campos, "meta": meta or {}, "blocks": []}
     # Dos pasadas: la longitud de la cabecera fija dónde empiezan los datos.
     for _ in range(2):
         texto = json.dumps(cab, ensure_ascii=False).encode()
         texto += b" " * (-len(texto) % 4)
         offset = 8 + len(texto)
-        cab["bloques"] = []
+        cab["blocks"] = []
         for nombre, tipo, arr in bloques:
-            cab["bloques"].append({"nombre": nombre, "tipo": tipo, "offset": offset, "n": int(arr.size)})
+            cab["blocks"].append({"name": nombre, "type": tipo, "offset": offset, "n": int(arr.size)})
             offset += arr.nbytes
     texto = json.dumps(cab, ensure_ascii=False).encode()
     texto += b" " * (-len(texto) % 4)
@@ -133,8 +133,8 @@ def leer(ruta):
         raise ValueError("Not a LAMINAX viewer file.")
     n = struct.unpack("<I", datos[4:8])[0]
     cab = json.loads(datos[8:8 + n])
-    arrs = {b["nombre"]: np.frombuffer(datos, "<f4" if b["tipo"] == "f32" else "<u4", b["n"], b["offset"])
-            for b in cab["bloques"]}
+    arrs = {b["name"]: np.frombuffer(datos, "<f4" if b["type"] == "f32" else "<u4", b["n"], b["offset"])
+            for b in cab["blocks"]}
     return cab, arrs
 
 
@@ -143,13 +143,13 @@ def campos_material(vf_wall, vf_skin, vf_infill, theta_rad):
     fr = np.stack([vf_wall, vf_skin, vf_infill], axis=1)
     fase = np.where(fr.sum(axis=1) < 0.02, 3, np.argmax(fr, axis=1))
     return [
-        {"id": "fase", "nombre": "Dominant phase", "grupo": "Material read", "unidad": "", "donde": "celda",
-         "datos": fase, "categorias": ["Wall", "Skin", "Infill", "Void"]},
-        {"id": "vf_pared", "nombre": "Wall fraction", "grupo": "Material read", "unidad": "", "donde": "celda", "datos": vf_wall},
-        {"id": "vf_piel", "nombre": "Skin fraction", "grupo": "Material read", "unidad": "", "donde": "celda", "datos": vf_skin},
-        {"id": "vf_relleno", "nombre": "Infill fraction", "grupo": "Material read", "unidad": "", "donde": "celda", "datos": vf_infill},
-        {"id": "material_total", "nombre": "Deposited material", "grupo": "Material read", "unidad": "",
-         "donde": "celda", "datos": fr.sum(axis=1)},
-        {"id": "theta", "nombre": "Bead direction", "grupo": "Material read", "unidad": "°", "donde": "celda",
-         "datos": np.degrees(theta_rad)},
+        {"id": "phase", "name": "Dominant phase", "group": "Material read", "unit": "", "location": "cell",
+         "data": fase, "categories": ["Wall", "Skin", "Infill", "Void"]},
+        {"id": "vf_wall", "name": "Wall fraction", "group": "Material read", "unit": "", "location": "cell", "data": vf_wall},
+        {"id": "vf_skin", "name": "Skin fraction", "group": "Material read", "unit": "", "location": "cell", "data": vf_skin},
+        {"id": "vf_infill", "name": "Infill fraction", "group": "Material read", "unit": "", "location": "cell", "data": vf_infill},
+        {"id": "material_total", "name": "Deposited material", "group": "Material read", "unit": "",
+         "location": "cell", "data": fr.sum(axis=1)},
+        {"id": "theta", "name": "Bead direction", "group": "Material read", "unit": "°", "location": "cell",
+         "data": np.degrees(theta_rad)},
     ]

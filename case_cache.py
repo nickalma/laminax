@@ -28,20 +28,21 @@ def _sha_fichero(ruta):
     return h.hexdigest()
 
 
-VERSION_MATERIAL = 7     # 2-4: piel en puente; 5: cada capa repartida según su altura real; 7: guarda la fracción en puente
+VERSION_MATERIAL = 8     # 2-4: piel en puente; 5: cada capa repartida según su altura real; 7: guarda la fracción en puente;
+                         # 8: nombres en inglés
 
 
 def huella_caso(config):
     """Huella del caso: mismo STL + mismo G-code + mismos parámetros de malla."""
     from settings import avanzado
-    par = {**config.get("malla", {}), **config.get("malla_stl", {})}
+    par = {**config.get("mesh", {}), **config.get("mesh_stl", {})}
     partes = {
-        "stl": _sha_fichero(config["archivos"]["input_stl"]),
-        "gcode": _sha_fichero(config["archivos"]["input_gcode"]),
-        "malla": par,
+        "stl": _sha_fichero(config["files"]["input_stl"]),
+        "gcode": _sha_fichero(config["files"]["input_gcode"]),
+        "mesh": par,
         # Lo que cambia el mapa de material sin cambiar los ficheros: la versión del lector y la
         # ley de puentes. Sin esto, una caché preparada con el lector anterior se daba por buena.
-        "material": [VERSION_MATERIAL, avanzado(config, "ley_puentes")],
+        "material": [VERSION_MATERIAL, avanzado(config, "bridge_skin_law")],
     }
     return hashlib.sha256(json.dumps(partes, sort_keys=True).encode()).hexdigest()
 
@@ -55,7 +56,7 @@ def dir_cache(config, crear=False):
 
 
 def ruta(config, nombre):
-    """Ruta de un fichero de la caché de este caso, p. ej. ruta(config, "funciones_datos.npz")."""
+    """Ruta de un fichero de la caché de este caso, p. ej. ruta(config, "material_fields.npz")."""
     return os.path.join(dir_cache(config), nombre)
 
 

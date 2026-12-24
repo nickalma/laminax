@@ -1,84 +1,84 @@
 {
     "status": "success",
-    "pieza": "barra_iso178.stl",
-    "motor": {
+    "part": "bar_iso178.stl",
+    "engine": {
         "version": "0.11.0",
-        "huella_entradas": {
+        "input_hashes": {
             "stl": "69e9dc6a3522",
             "gcode": "d8611e5e797d",
             "material": "a0554f5cae99"
         }
     },
-    "resultados": {
-        "desplazamiento_total_max_mm": 5.7,
-        "indice_tsai_wu_maximo": 3.4492,
-        "indice_tsai_wu_estructural_p99": 1.1115,
-        "factor_seguridad_minimo": 0.7752,
-        "factor_seguridad_estructural": 0.7752,
-        "factor_seguridad_paredes_pieles": 0.9366,
-        "factor_seguridad_relleno": 0.7752,
-        "factor_seguridad_pico_local": 0.5834,
-        "factor_seguridad_zona_apoyos": 0.5895,
-        "radio_critico_mm": 0.859,
-        "radio_apoyo_mm": 3.0,
-        "factor_seguridad_saturado": false,
-        "densidad_material_punto_critico": 0.879,
-        "tension_von_mises_max_MPa": 103.31,
-        "tension_von_mises_estructural_p99_MPa": 52.11,
-        "carga_rotura_estimada_N": 77.5,
-        "carga_rotura_paredes_pieles_N": 93.7,
-        "carga_primer_dano_relleno_N": 77.5,
-        "fuerza_exterior_para_rotura_por_Tsai_Wu": "Multiplicar la fuerza aplicada actualmente x 0.78"
+    "results": {
+        "max_displacement_mm": 5.7,
+        "tsai_wu_index_max": 3.4492,
+        "tsai_wu_index_p99": 1.1115,
+        "safety_factor_min": 0.7752,
+        "safety_factor_structural": 0.7752,
+        "safety_factor_walls_skins": 0.9366,
+        "safety_factor_infill": 0.7752,
+        "safety_factor_local_peak": 0.5834,
+        "safety_factor_near_supports": 0.5895,
+        "critical_radius_mm": 0.859,
+        "support_radius_mm": 3.0,
+        "safety_factor_saturated": false,
+        "critical_point_material_density": 0.879,
+        "von_mises_max_MPa": 103.31,
+        "von_mises_p99_MPa": 52.11,
+        "estimated_failure_load_N": 77.5,
+        "walls_skins_failure_load_N": 93.7,
+        "infill_first_damage_load_N": 77.5,
+        "external_load_for_tsai_wu_failure": "Multiply the applied load by 0.78"
     },
-    "modelo": {
-        "n_elementos": 42631,
-        "tipo_elemento": "Tetraedro Lagrange orden 2 (cuadrático, anti-locking)",
-        "tamano_elemento_mm": 0.422,
-        "escala_homogenizacion_mm": 3.0,
-        "densidad_referencia_macizo": 0.971,
-        "material_calibrado": false,
-        "bbox_pieza_mm": [
+    "model": {
+        "n_elements": 42631,
+        "element_type": "Lagrange tetrahedron, order 2 (quadratic, no locking)",
+        "element_size_mm": 0.422,
+        "homogenization_scale_mm": 3.0,
+        "solid_reference_density": 0.971,
+        "calibrated_material": false,
+        "part_bbox_mm": [
             79.65,
             9.65,
             3.75
         ],
-        "alineacion_stl_gcode": {
-            "rotacion_deg": -0.0,
-            "error_medio_mm": 0.309,
-            "ambiguedad_simetria": true
+        "stl_gcode_alignment": {
+            "rotation_deg": -0.0,
+            "mean_error_mm": 0.309,
+            "symmetry_ambiguity": true
         },
-        "calidad_malla": {
-            "jacobiano_escalado_min": 0.029,
-            "jacobiano_escalado_media": 0.642,
-            "pct_tets_pobres": 0.08
+        "mesh_quality": {
+            "min_scaled_jacobian": 0.029,
+            "mean_scaled_jacobian": 0.642,
+            "poor_tets_pct": 0.08
         },
-        "fidelidad_malla": {
-            "desviacion_max_mm": 0.0,
-            "volumen_malla_sobre_stl": 1.0,
-            "arista_objetivo_mm": 0.7
+        "mesh_fidelity": {
+            "max_deviation_mm": 0.0,
+            "mesh_to_stl_volume_ratio": 1.0,
+            "target_edge_mm": 0.7
         }
     },
-    "caso_carga": {
-        "anclajes": [
+    "load_case": {
+        "supports": [
             {
-                "nombre": "Punzón",
-                "tipo_union": "ideal",
-                "tipo": "region",
-                "cara": null,
+                "name": "Punch",
+                "joint_type": "ideal",
+                "type": "region",
+                "face": null,
                 "coords": null,
-                "triangulos": [
+                "triangles": [
                     26,
                     27
                 ],
-                "stl": "validation/cases/barra_iso178.stl",
-                "marco_stl": {
-                    "escala_stl": 1.0,
-                    "ctr_escala": [
+                "stl": "validation/cases/bar_iso178.stl",
+                "stl_frame": {
+                    "stl_scale": 1.0,
+                    "scale_center": [
                         39.720939382681664,
                         5.009954826293599,
                         2.0209647370483466
                     ],
-                    "R_orientacion": [
+                    "R_orientation": [
                         [
                             1.0,
                             0.0,
@@ -95,7 +95,7 @@
                             1.0
                         ]
                     ],
-                    "c_orientacion": [
+                    "orientation_center": [
                         0.0,
                         0.0,
                         0.0
@@ -103,34 +103,34 @@
                 }
             }
         ],
-        "fuerzas": [
+        "loads": [
             {
-                "nombre": "Apoyo izquierdo",
+                "name": "Left support",
                 "vector_N": [
                     0.0,
                     0.0,
                     50.0
                 ],
-                "magnitud_N": 50.0,
-                "area_aplicacion_mm2": 10.67,
-                "presion_MPa": 4.685,
-                "tipo": "region",
-                "cara": null,
+                "magnitude_N": 50.0,
+                "loaded_area_mm2": 10.67,
+                "pressure_MPa": 4.685,
+                "type": "region",
+                "face": null,
                 "coords": null,
                 "normal": null,
-                "triangulos": [
+                "triangles": [
                     8,
                     9
                 ],
-                "stl": "validation/cases/barra_iso178.stl",
-                "marco_stl": {
-                    "escala_stl": 1.0,
-                    "ctr_escala": [
+                "stl": "validation/cases/bar_iso178.stl",
+                "stl_frame": {
+                    "stl_scale": 1.0,
+                    "scale_center": [
                         39.720939382681664,
                         5.009954826293599,
                         2.0209647370483466
                     ],
-                    "R_orientacion": [
+                    "R_orientation": [
                         [
                             1.0,
                             0.0,
@@ -147,7 +147,7 @@
                             1.0
                         ]
                     ],
-                    "c_orientacion": [
+                    "orientation_center": [
                         0.0,
                         0.0,
                         0.0
@@ -155,32 +155,32 @@
                 }
             },
             {
-                "nombre": "Apoyo derecho",
+                "name": "Right support",
                 "vector_N": [
                     0.0,
                     0.0,
                     50.0
                 ],
-                "magnitud_N": 50.0,
-                "area_aplicacion_mm2": 11.13,
-                "presion_MPa": 4.492,
-                "tipo": "region",
-                "cara": null,
+                "magnitude_N": 50.0,
+                "loaded_area_mm2": 11.13,
+                "pressure_MPa": 4.492,
+                "type": "region",
+                "face": null,
                 "coords": null,
                 "normal": null,
-                "triangulos": [
+                "triangles": [
                     40,
                     41
                 ],
-                "stl": "validation/cases/barra_iso178.stl",
-                "marco_stl": {
-                    "escala_stl": 1.0,
-                    "ctr_escala": [
+                "stl": "validation/cases/bar_iso178.stl",
+                "stl_frame": {
+                    "stl_scale": 1.0,
+                    "scale_center": [
                         39.720939382681664,
                         5.009954826293599,
                         2.0209647370483466
                     ],
-                    "R_orientacion": [
+                    "R_orientation": [
                         [
                             1.0,
                             0.0,
@@ -197,7 +197,7 @@
                             1.0
                         ]
                     ],
-                    "c_orientacion": [
+                    "orientation_center": [
                         0.0,
                         0.0,
                         0.0
@@ -207,67 +207,67 @@
         ]
     },
     "solver": {
-        "metodo": "Iterativo (CG + GAMG)",
-        "iteraciones_cg": 94,
-        "tolerancia_rtol": 1e-08,
-        "formulacion": "Elementos finitos en desplazamientos (Galerkin)",
-        "precondicionador": "Multigrid algebraico (GAMG) con espacio nulo de cuerpo rígido",
-        "convergido": true,
-        "carga_termica_activa": false,
-        "patron_infill": "gyroid",
-        "patron_fuente": "G-code",
-        "celda_relleno": "gyroid",
-        "angulo_relleno_deg": -0.2
+        "method": "Iterative (CG + GAMG)",
+        "cg_iterations": 94,
+        "rtol": 1e-08,
+        "formulation": "Displacement-based finite elements (Galerkin)",
+        "preconditioner": "Algebraic multigrid (GAMG) with rigid-body near-null space",
+        "converged": true,
+        "thermal_load_active": false,
+        "infill_pattern": "gyroid",
+        "infill_pattern_source": "G-code",
+        "infill_cell": "gyroid",
+        "infill_angle_deg": -0.2
     },
-    "estadisticas_campo": {
+    "field_statistics": {
         "von_mises_MPa": {
             "min": 0.0,
-            "media": 16.69,
+            "mean": 16.69,
             "max": 103.31
         },
         "tsai_wu": {
             "min": -0.167,
-            "media": 0.178,
+            "mean": 0.178,
             "max": 3.449
         }
     },
-    "verificacion_equilibrio": {
-        "carga_aplicada_N": 100.0,
-        "reaccion_total_N": 100.0,
-        "residuo_N": 0.0,
-        "error_relativo_pct": 0.0,
-        "equilibrio_ok": true
+    "equilibrium_check": {
+        "applied_load_N": 100.0,
+        "total_reaction_N": 100.0,
+        "residual_N": 0.0,
+        "relative_error_pct": 0.0,
+        "equilibrium_ok": true
     },
-    "analisis_punto_critico": {
-        "coordenadas_xyz_mm": {
+    "critical_point_analysis": {
+        "coordinates_xyz_mm": {
             "X": 44.2,
             "Y": 6.56,
             "Z": 3.83
         },
-        "valores_hashin_en_este_punto": {
-            "hashin_rotura_hilo": 0.2597,
-            "hashin_despegue_capas": 0.505
+        "hashin_values_at_this_point": {
+            "hashin_bead_fracture": 0.2597,
+            "hashin_layer_separation": 0.505
         },
-        "diagnostico_forense": "DAÑO EN EL RELLENO (Rotura local de sus líneas; pared y piel siguen enteras)"
+        "failure_diagnosis": "Infill damage (its lines break locally; walls and skin stay whole)"
     },
-    "auditoria_uniones": [
+    "joint_check": [
         {
-            "anclaje": "Punzón",
-            "tipo": "ideal",
+            "support": "Punch",
+            "type": "ideal",
             "area_mm2": 20.95,
-            "reaccion_N": {
+            "reaction_N": {
                 "Fx": -0.0,
                 "Fy": 0.0,
                 "Fz": -100.0,
                 "Total": 100.0
             },
-            "estado": "OK",
-            "detalle": "Resistencia teórica infinita"
+            "status": "OK",
+            "detail": "Ideal joint: no strength limit"
         }
     ],
-    "alertas": [
-        "AVISO (MATERIAL SIN CALIBRAR): las resistencias son de literatura, no del filamento y la impresora con que se imprime. Frente a ensayos publicados, la rigidez sale a ±8 %, pero la carga de rotura entre el 48 % y el 120 % de la medida: el FoS es orientativo y puede ser optimista hasta un 20 %. Para usar el FoS como dato de diseño, calibra el material con 3-5 probetas (calibrate.py).",
-        "CRÍTICO (PIEZA): Rotura inminente en coordenadas (44.2, 6.56, 3.83) mm. El Factor de Seguridad de paredes y pieles ha caído a 0.94.",
-        "NOTA (APOYOS): a menos de 3.0 mm de los apoyos el FoS baja a 0.59. El apoyo se modela como perfectamente rígido, así que este valor no es fiable; revisa cómo se sujeta la pieza en la realidad."
+    "alerts": [
+        "WARNING (UNCALIBRATED MATERIAL): the strengths come from the literature, not from the filament and printer used. Against published tests, stiffness comes out within ±8 %, but the failure load between 48 % and 120 % of the measured one: the FoS is indicative and may be up to 20 % optimistic. To use the FoS as a design value, calibrate the material with 3-5 coupons (calibrate.py).",
+        "CRITICAL (PART): failure expected at (44.2, 6.56, 3.83) mm. The safety factor of walls and skins has dropped to 0.94.",
+        "NOTE (SUPPORTS): within 3.0 mm of the supports the FoS drops to 0.59. The support is modelled as perfectly rigid, so this value is not reliable; check how the part is really held."
     ]
 }

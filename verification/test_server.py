@@ -148,7 +148,7 @@ def test():
             comprueba(json.load(f)["mesh"]["level"] == "custom", "and the project is saved as it is, to be corrected")
 
         p["mesh"] = {"level": "coarse"}
-        st, r = pide("POST", "/api/save?name=viga_t22", {"project": p, "gui": {"anguloVecino": 20}})
+        st, r = pide("POST", "/api/save?name=viga_t22", {"project": p, "gui": {"neighbourAngle": 20}})
         comprueba(r["valid"] and r["errors"] == [], "once corrected, the project validates")
         comprueba(settings.cargar(os.path.join(d, "project.laminax.json"))["mesh"]["level"] == "coarse",
                   "and the command line reads it the same way (settings.cargar)")

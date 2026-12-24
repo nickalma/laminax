@@ -68,9 +68,9 @@ def correr(clave):
     carpeta = os.path.join(TRABAJO, clave + SUFIJO)
     os.makedirs(carpeta, exist_ok=True)
     fx.H = c["h"]
-    stl = os.path.join(TRABAJO, f"viga_porter_{c['h']}.stl")
+    stl = os.path.join(TRABAJO, f"beam_porter_{c['h']}.stl")
     region = fx.barra_stl(stl)
-    gcode = os.path.join(carpeta, "probeta.gcode")
+    gcode = os.path.join(carpeta, "coupon.gcode")
     laminar_caso(c, stl, gcode)
     cfg = fx.config_caso(clave, c, stl, gcode, carpeta, region)
     t = time.perf_counter()
@@ -81,31 +81,31 @@ def correr(clave):
         raise SystemExit(f"❌ {clave}: the analysis failed (see {carpeta}/log.txt)")
     m = fx.medir(carpeta)
     m["EI_kNmm2"] = fx.LUZ ** 3 * fx.FUERZA_N / (48 * m["delta_mm"]) / 1000
-    m["segundos"] = round(time.perf_counter() - t)
-    with open(os.path.join(carpeta, "measured.json"), "w") as f:
+    m["seconds"] = round(time.perf_counter() - t)
+    with open(os.path.join(carpeta, "predicted.json"), "w") as f:
         json.dump(m, f, indent=2)
-    print(f"   {clave}: EI {m['EI_kNmm2']:.1f} kN·mm² (measured {c['EI']:.1f}), {m['n_tets']:,} tets, {m['segundos']} s")
+    print(f"   {clave}: EI {m['EI_kNmm2']:.1f} kN·mm² (measured {c['EI']:.1f}), {m['n_tets']:,} tets, {m['seconds']} s")
     return m
 
 
 def tabla():
     filas = []
     for k, c in CASOS.items():
-        ruta = os.path.join(TRABAJO, k + SUFIJO, "measured.json")
+        ruta = os.path.join(TRABAJO, k + SUFIJO, "predicted.json")
         if os.path.exists(ruta):
             with open(ruta) as f:
-                filas.append({"caso": k, "relleno": c["relleno"], "EI_medido": c["EI"],
+                filas.append({"case": k, "infill_pct": c["relleno"], "EI_measured": c["EI"],
                               "EI_pred": json.load(f)["EI_kNmm2"]})
-    ref = next((f for f in filas if f["caso"] == "P100"), None)
+    ref = next((f for f in filas if f["case"] == "P100"), None)
     print(f"\n{'infill':>8} {'EI exp':>8} {'EI pred':>8} {'error':>7}   {'rel exp':>8} {'rel pred':>8}")
     for f in filas:
-        f["error_pct"] = 100 * (f["EI_pred"] / f["EI_medido"] - 1)
+        f["error_pct"] = 100 * (f["EI_pred"] / f["EI_measured"] - 1)
         if ref:
-            f["rel_medido"], f["rel_pred"] = f["EI_medido"] / ref["EI_medido"], f["EI_pred"] / ref["EI_pred"]
-        print(f"{f['relleno']:>7}% {f['EI_medido']:>8.1f} {f['EI_pred']:>8.1f} {f['error_pct']:>+6.0f}%   "
-              + (f"{f['rel_medido']:>8.3f} {f['rel_pred']:>8.3f}" if ref else ""))
+            f["rel_measured"], f["rel_pred"] = f["EI_measured"] / ref["EI_measured"], f["EI_pred"] / ref["EI_pred"]
+        print(f"{f['infill_pct']:>7}% {f['EI_measured']:>8.1f} {f['EI_pred']:>8.1f} {f['error_pct']:>+6.0f}%   "
+              + (f"{f['rel_measured']:>8.3f} {f['rel_pred']:>8.3f}" if ref else ""))
     with open(os.path.join(AQUI, f"results_bending_porter{SUFIJO}.json"), "w") as f:
-        json.dump({"fuente": "P19", "luz_mm": fx.LUZ, "material": MAT_USADO, "filas": filas}, f, indent=2)
+        json.dump({"source": "P19", "span_mm": fx.LUZ, "material": MAT_USADO, "rows": filas}, f, indent=2)
     return filas
 
 

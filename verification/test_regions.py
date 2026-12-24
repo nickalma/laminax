@@ -25,7 +25,7 @@ from test_material import _gcode_bloque  # noqa: E402
 def _corre(c):
     with tempfile.TemporaryDirectory(dir=paths.TRABAJO) as tmp:
         for k, n in (("output_report", "r.json"), ("output_xdmf", "r.xdmf"), ("output_pdf", "r.pdf")):
-            c["archivos"][k] = os.path.join(tmp, n)
+            c["files"][k] = os.path.join(tmp, n)
         ruta = os.path.join(tmp, "c.json")
         with open(ruta, "w") as f:
             json.dump(c, f)
@@ -35,7 +35,7 @@ def _corre(c):
         if r.returncode != 0:
             raise RuntimeError(r.stdout[-800:])
         area = float(re.search(r"spread over ([0-9.]+) mm²", r.stdout).group(1))
-        with open(c["archivos"]["output_report"]) as f:
+        with open(c["files"]["output_report"]) as f:
             return area, json.load(f)
 
 
@@ -92,12 +92,12 @@ def test():
         return tri, apoyo, fuerza
 
     def caso(stl, apoyo, fuerza, **malla):
-        return {"archivos": {"input_stl": stl, "input_gcode": gc},
-                "malla": {"orden_elemento": 2, "rotacion_z_deg": 0, **malla},
-                "condiciones_contorno": {
-                    "anclajes": [{"nombre": "A", "tipo": "region", "triangulos": apoyo.tolist(),
-                                  "union": {"tipo": "ideal"}}],
-                    "fuerzas": [{"nombre": "F", "tipo": "region", "triangulos": fuerza.tolist(),
+        return {"files": {"input_stl": stl, "input_gcode": gc},
+                "mesh": {"element_order": 2, "rotation_z_deg": 0, **malla},
+                "boundary_conditions": {
+                    "supports": [{"name": "A", "type": "region", "triangles": apoyo.tolist(),
+                                  "joint": {"type": "ideal"}}],
+                    "loads": [{"name": "F", "type": "region", "triangles": fuerza.tolist(),
                                  "vector_N": [0, 0, -50]}]}}
 
     stl = os.path.join(tmp, "viga.stl")
@@ -108,14 +108,14 @@ def test():
               f"STL indices: {len(fuerza)} triangles, {a_f:.2f} mm² (expected 100.00)")
 
     d, fos = {}, {}
-    for nombre, malla in (("level 3", {}), ("fine mesh", {"objetivo_malla_mm": 1.2})):
+    for nombre, malla in (("level 3", {}), ("fine mesh", {"surface_edge_mm": 1.2})):
         area, rep = _corre(caso(stl, apoyo, fuerza, **malla))
-        d[nombre] = rep["resultados"]["desplazamiento_total_max_mm"]
-        fos[nombre] = rep["resultados"]["factor_seguridad_minimo"]
+        d[nombre] = rep["results"]["max_displacement_mm"]
+        fos[nombre] = rep["results"]["safety_factor_min"]
         comprobar(abs(area / a_f - 1) < 0.05, f"{nombre}: {area:.1f} mm² of {a_f:.1f} (±5 %)")
-        comprobar(abs(rep["auditoria_uniones"][0]["area_mm2"] / (Ly * Lz) - 1) < 0.05,
-                  f"{nombre}: support of {rep['auditoria_uniones'][0]['area_mm2']:.1f} mm² (expected {Ly * Lz:.0f})")
-        comprobar(rep["verificacion_equilibrio"]["error_relativo_pct"] < 0.1, f"{nombre}: reaction = load")
+        comprobar(abs(rep["joint_check"][0]["area_mm2"] / (Ly * Lz) - 1) < 0.05,
+                  f"{nombre}: support of {rep['joint_check'][0]['area_mm2']:.1f} mm² (expected {Ly * Lz:.0f})")
+        comprobar(rep["equilibrium_check"]["relative_error_pct"] < 0.1, f"{nombre}: reaction = load")
     comprobar(abs(d["level 3"] / d["fine mesh"] - 1) < 0.04,
               f"deflection: {d['level 3']:.3f} and {d['fine mesh']:.3f} mm (±4 %)")
     comprobar(abs(fos["level 3"] / fos["fine mesh"] - 1) < 0.03,
@@ -129,7 +129,7 @@ def test():
     area, rep = _corre(caso(stl2, apoyo2, fuerza2))
     esperado = float(area_triangulos(tri2[fuerza2]).sum()) / k ** 2
     comprobar(abs(area / esperado - 1) < 0.10, f"STL at scale ×{k}: {area:.1f} mm², expected {esperado:.1f} (±10 %)")
-    comprobar(abs(rep["resultados"]["desplazamiento_total_max_mm"] / d["level 3"] - 1) < 0.05,
+    comprobar(abs(rep["results"]["max_displacement_mm"] / d["level 3"] - 1) < 0.05,
               "same deflection as with the full-size STL (±5 %)")
     shutil.rmtree(tmp, ignore_errors=True)
     return ok

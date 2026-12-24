@@ -1,7 +1,7 @@
 {
-  "nombre": "PLA PolyLite (Polymaker)",
-  "densidad_g_cm3": 1.24,
-  "material_filamento": {
+  "name": "PLA PolyLite (Polymaker)",
+  "density_g_cm3": 1.24,
+  "filament": {
     "E_xyz": [
       3135,
       2993,
@@ -23,7 +23,7 @@
       0.0001
     ]
   },
-  "resistencias_rotura_MPa": {
+  "strengths_MPa": {
     "X_T": 46.6,
     "X_C": 60.6,
     "Y_T": 35.1,
@@ -34,12 +34,12 @@
     "S_YZ": 18.0,
     "S_XZ": 18.0
   },
-  "_procedencia": {
-    "metodo": "literatura + ficha del fabricante",
-    "fuente_principal": "pla.json con los módulos escalados x1.162",
-    "por_que": "El fabricante da 3283 +/- 132 MPa de módulo a flexión para PolyLite PLA (citado en Porter et al. 2019). Con pla.json, una viga maciza impresa a +/-45 grados equivale en LAMINAX a 2824 MPa a flexión: se escalan E y G por 3283/2824 para que la viga maciza reproduzca el dato del fabricante.",
-    "avisos": [
-      "Solo vale para comparar rigidez con [P19] (validation/bending_porter.py --mat). Las resistencias son las de pla.json, sin tocar."
+  "_provenance": {
+    "method": "literature + manufacturer data sheet",
+    "main_source": "pla.json with the moduli scaled x1.162",
+    "why": "The manufacturer gives a flexural modulus of 3283 +/- 132 MPa for PolyLite PLA (cited in Porter et al. 2019). With pla.json, a solid beam printed at +/-45 degrees is equivalent in LAMINAX to 2824 MPa in bending: E and G are scaled by 3283/2824 so that the solid beam reproduces the manufacturer's value.",
+    "warnings": [
+      "Only valid to compare stiffness with [P19] (validation/bending_porter.py --mat). The strengths are those of pla.json, unchanged."
     ]
   }
 }

@@ -169,27 +169,27 @@ def laminar_caso(c, stl, gcode):
 def config_caso(clave, c, stl, gcode, carpeta):
     rel = lambda r: os.path.relpath(r, MOTOR)
     cfg = {
-        "archivos": {
+        "files": {
             "input_gcode": rel(gcode), "input_stl": rel(stl),
-            "output_xdmf": rel(os.path.join(carpeta, "resultados.xdmf")),
-            "output_report": rel(os.path.join(carpeta, "reporte.json")),
-            "output_pdf": rel(os.path.join(carpeta, "informe.pdf")),
+            "output_xdmf": rel(os.path.join(carpeta, "results.xdmf")),
+            "output_report": rel(os.path.join(carpeta, "report.json")),
+            "output_pdf": rel(os.path.join(carpeta, "report.pdf")),
         },
-        "fabricacion": {"densidad_g_cm3": 1.24, "precio_filamento_eur_kg": 20.0, "coste_maquina_eur_h": 0.5,
-                        "coste_fijo_eur": 0.0, "margen": 0.0},
-        "informe": {"empresa": "LAMINAX", "cliente": "Validación", "proyecto": f"Probeta ISO 527-2 {clave}",
-                    "referencia": f"VAL-{clave}", "revision": "A", "ingeniero": "", "logo_path": "",
-                    "fos_objetivo": 1.0},
+        "manufacturing": {"density_g_cm3": 1.24, "filament_price_eur_kg": 20.0, "machine_cost_eur_h": 0.5,
+                        "fixed_cost_eur": 0.0, "margin": 0.0},
+        "report": {"company": "LAMINAX", "client": "Validation", "project": f"ISO 527-2 coupon {clave}",
+                    "reference": f"VAL-{clave}", "revision": "A", "engineer": "", "logo_path": "",
+                    "target_fos": 1.0},
         # Paredes de 0,8 mm y pieles de 1 mm en 4 mm de espesor: hace falta un elemento del orden
         # del cordón, no el nivel por defecto (2,5 w), o las pieles se emborronan con el relleno.
-        "malla": {"orden_elemento": 2, "objetivo_malla_mm": 0.7, "res_material_mm": 0.5,
-                  "escala_homogenizacion_mm": 3.0, "suavizado_material_mm": 0.0, "presupuesto_tets": 400000},
-        "condiciones_impresion": {"patron_infill": c["patron"]},
-        "condiciones_contorno": {
-            "anclajes": [{"nombre": "Mordaza fija", "tipo": "end", "cara": "X_min", "union": {"tipo": "ideal"}}],
-            "fuerzas": [{"nombre": "Tracción", "tipo": "end", "cara": "X_max", "vector_N": [c_fuerza(c.get("geom", "iso527")), 0.0, 0.0]}],
+        "mesh": {"element_order": 2, "surface_edge_mm": 0.7, "material_resolution_mm": 0.5,
+                  "homogenization_scale_mm": 3.0, "material_smoothing_mm": 0.0, "max_tets": 400000},
+        "print_settings": {"infill_pattern": c["patron"]},
+        "boundary_conditions": {
+            "supports": [{"name": "Fixed grip", "type": "end", "face": "X_min", "joint": {"type": "ideal"}}],
+            "loads": [{"name": "Tension", "type": "end", "face": "X_max", "vector_N": [c_fuerza(c.get("geom", "iso527")), 0.0, 0.0]}],
         },
-        "carga_termica": {"activar": False, "delta_T_Celsius": 0.0},
+        "thermal_load": {"enabled": False, "delta_T_C": 0.0},
     }
     ruta = os.path.join(carpeta, "config.json")
     with open(ruta, "w") as f:
@@ -200,11 +200,11 @@ def config_caso(clave, c, stl, gcode, carpeta):
 def medir(carpeta, geom="iso527"):
     """E aparente (extensómetro y mordazas) y Rm predicha a partir de lo que deja el solver."""
     from web_export import leer
-    with open(os.path.join(carpeta, "reporte.json")) as f:
+    with open(os.path.join(carpeta, "report.json")) as f:
         rep = json.load(f)
-    cab, a = leer(os.path.join(carpeta, "resultados_web.bin"))
-    X = a["puntos"].reshape(-1, 3).astype(float)
-    u = a["campo:u"].reshape(-1, 3).astype(float)
+    cab, a = leer(os.path.join(carpeta, "results_web.bin"))
+    X = a["points"].reshape(-1, 3).astype(float)
+    u = a["field:u"].reshape(-1, 3).astype(float)
     xc = 0.5 * (X[:, 0].min() + X[:, 0].max())
 
     def ux_medio(x):
@@ -218,15 +218,15 @@ def medir(carpeta, geom="iso527"):
     # mordazas: el tramo libre entre cabezas (108,5 mm) es lo que mide el travesaño
     lm = g["entre_cabezas"]
     eps_mor = (ux_medio(xc + lm / 2) - ux_medio(xc - lm / 2)) / lm
-    r = rep["resultados"]
+    r = rep["results"]
     return {
-        "E_ext_GPa": sigma / eps_ext / 1000, "E_mordazas_GPa": sigma / eps_mor / 1000,
-        "fos": r["factor_seguridad_estructural"], "Rm_MPa": sigma * r["factor_seguridad_estructural"],
-        "fos_paredes": r.get("factor_seguridad_paredes_pieles"), "fos_relleno": r.get("factor_seguridad_relleno"),
-        "masa_g": rep.get("fabricacion", {}).get("masa_g"),
-        "n_tets": rep["modelo"]["n_elementos"], "h_mm": rep["modelo"]["tamano_elemento_mm"],
-        "equilibrio_pct": rep["verificacion_equilibrio"]["error_relativo_pct"],
-        "densidad_pieza": rep["modelo"].get("densidad_pieza"),
+        "E_ext_GPa": sigma / eps_ext / 1000, "E_grips_GPa": sigma / eps_mor / 1000,
+        "fos": r["safety_factor_structural"], "Rm_MPa": sigma * r["safety_factor_structural"],
+        "fos_walls": r.get("safety_factor_walls_skins"), "fos_infill": r.get("safety_factor_infill"),
+        "mass_g": rep.get("manufacturing", {}).get("mass_g"),
+        "n_tets": rep["model"]["n_elements"], "h_mm": rep["model"]["element_size_mm"],
+        "equilibrium_error_pct": rep["equilibrium_check"]["relative_error_pct"],
+        "part_density": rep["model"].get("part_density"),
     }
 
 
@@ -235,10 +235,10 @@ def correr(clave):
     carpeta = os.path.join(TRABAJO, clave)
     os.makedirs(carpeta, exist_ok=True)
     geom = c.get("geom", "iso527")
-    stl = os.path.join(TRABAJO, f"probeta_{geom}.stl")
+    stl = os.path.join(TRABAJO, f"coupon_{geom}.stl")
     if not os.path.exists(stl):
         print(f"   coupon: {probeta_stl(stl, geom):.1f} mm³")
-    gcode = os.path.join(carpeta, "probeta.gcode")
+    gcode = os.path.join(carpeta, "coupon.gcode")
     laminar_caso(c, stl, gcode)
     cfg = config_caso(clave, c, stl, gcode, carpeta)
     t = time.perf_counter()
@@ -247,11 +247,11 @@ def correr(clave):
                            cwd=MOTOR, stdout=log, stderr=subprocess.STDOUT)
     if r.returncode != 0:
         raise SystemExit(f"❌ {clave}: the analysis failed (see {carpeta}/log.txt)")
-    m = medir(carpeta, geom) | {"segundos": round(time.perf_counter() - t)}
-    with open(os.path.join(carpeta, "measured.json"), "w") as f:
+    m = medir(carpeta, geom) | {"seconds": round(time.perf_counter() - t)}
+    with open(os.path.join(carpeta, "predicted.json"), "w") as f:
         json.dump(m, f, indent=2)
     print(f"   {clave}: E {m['E_ext_GPa']:.2f} GPa, Rm {m['Rm_MPa']:.1f} MPa, "
-          f"{m['n_tets']:,} tets, {m['segundos']} s")
+          f"{m['n_tets']:,} tets, {m['seconds']} s")
     return m
 
 
@@ -266,22 +266,22 @@ def filas_comparacion(casos, res, ref_de, modulo, tension):
             continue
         m = res[k]
         s0 = tension(m)
-        dano = None if m["fos_relleno"] is None or m["fos_relleno"] >= 15 else round(s0 * m["fos_relleno"], 2)
-        fila = {"caso": k, "fuente": c.get("fuente"), "patron": c["patron"], "relleno": c["relleno"],
-                "E_medido": c["E"], "E_pred": round(modulo(m), 3),
-                "Rm_medido": c["Rm"], "Rm_pred": round(s0 * m["fos_paredes"], 2), "Rm_dano_relleno": dano}
+        dano = None if m["fos_infill"] is None or m["fos_infill"] >= 15 else round(s0 * m["fos_infill"], 2)
+        fila = {"case": k, "source": c.get("fuente"), "pattern": c["patron"], "infill_pct": c["relleno"],
+                "E_measured": c["E"], "E_pred": round(modulo(m), 3),
+                "Rm_measured": c["Rm"], "Rm_pred": round(s0 * m["fos_walls"], 2), "Rm_infill_damage": dano}
         ref = ref_de(c)
         if ref in res:
             cr, mr = casos[ref], res[ref]
-            k_cal = cr["Rm"] / (tension(mr) * mr["fos_paredes"])
-            fila |= {"referencia": ref,
-                     "E_rel_medido": round(c["E"] / cr["E"], 3), "E_rel_pred": round(modulo(m) / modulo(mr), 3),
-                     "Rm_rel_medido": round(c["Rm"] / cr["Rm"], 3),
-                     "Rm_rel_pred": round(m["fos_paredes"] * s0 / (mr["fos_paredes"] * tension(mr)), 3),
-                     "Rm_calibrado": round(k_cal * s0 * m["fos_paredes"], 2),
-                     "Rm_dano_calibrado": None if dano is None else round(k_cal * dano, 2)}
-            fila["error_E_rel_pct"] = round(100 * (fila["E_rel_pred"] / fila["E_rel_medido"] - 1), 1)
-            fila["error_Rm_calibrado_pct"] = round(100 * (fila["Rm_calibrado"] / c["Rm"] - 1), 1)
+            k_cal = cr["Rm"] / (tension(mr) * mr["fos_walls"])
+            fila |= {"reference": ref,
+                     "E_rel_measured": round(c["E"] / cr["E"], 3), "E_rel_pred": round(modulo(m) / modulo(mr), 3),
+                     "Rm_rel_measured": round(c["Rm"] / cr["Rm"], 3),
+                     "Rm_rel_pred": round(m["fos_walls"] * s0 / (mr["fos_walls"] * tension(mr)), 3),
+                     "Rm_calibrated": round(k_cal * s0 * m["fos_walls"], 2),
+                     "Rm_infill_damage_calibrated": None if dano is None else round(k_cal * dano, 2)}
+            fila["error_E_rel_pct"] = round(100 * (fila["E_rel_pred"] / fila["E_rel_measured"] - 1), 1)
+            fila["error_Rm_calibrated_pct"] = round(100 * (fila["Rm_calibrated"] / c["Rm"] - 1), 1)
         fila["error_E_abs_pct"] = round(100 * (fila["E_pred"] / c["E"] - 1), 1)
         fila["error_Rm_abs_pct"] = round(100 * (fila["Rm_pred"] / c["Rm"] - 1), 1)
         filas.append(fila)
@@ -293,24 +293,24 @@ def imprimir(filas):
           f"{'Rm exp':>6} {'pred':>5} {'err':>5} | {'calibr.':>7} {'err':>5} | {'infill dmg':>10}")
     for f in filas:
         v = lambda clave, fmt: (fmt % f[clave]) if f.get(clave) is not None else "—"
-        print(f"{f['caso']:7} {f['relleno']:>4}% {f['patron']:10} | {f['E_medido']:>5.2f} {f['E_pred']:>5.2f} "
+        print(f"{f['case']:7} {f['infill_pct']:>4}% {f['pattern']:10} | {f['E_measured']:>5.2f} {f['E_pred']:>5.2f} "
               f"{v('error_E_abs_pct', '%+.0f%%'):>5} {v('error_E_rel_pct', '%+.0f%%'):>7} | "
-              f"{f['Rm_medido']:>6.1f} {f['Rm_pred']:>5.1f} {v('error_Rm_abs_pct', '%+.0f%%'):>5} | "
-              f"{v('Rm_calibrado', '%.1f'):>7} {v('error_Rm_calibrado_pct', '%+.0f%%'):>5} | "
-              f"{v('Rm_dano_calibrado', '%.1f'):>10}")
+              f"{f['Rm_measured']:>6.1f} {f['Rm_pred']:>5.1f} {v('error_Rm_abs_pct', '%+.0f%%'):>5} | "
+              f"{v('Rm_calibrated', '%.1f'):>7} {v('error_Rm_calibrated_pct', '%+.0f%%'):>5} | "
+              f"{v('Rm_infill_damage_calibrated', '%.1f'):>10}")
 
 
 def tabla():
     res = {}
     for k in CASOS:
-        ruta = os.path.join(TRABAJO, k, "measured.json")
+        ruta = os.path.join(TRABAJO, k, "predicted.json")
         if os.path.exists(ruta):
             with open(ruta) as f:
                 res[k] = json.load(f)
     filas = filas_comparacion(CASOS, res, lambda c: c.get("ref", "A100" if c["fuente"] == "P21a" else "B_T"),
                               lambda m: m["E_ext_GPa"], lambda m: m["Rm_MPa"] / m["fos"])
     with open(os.path.join(AQUI, "results_literature.json"), "w") as f:
-        json.dump({"tension_nominal_MPa": TENSION_MPA, "material": MAT, "filas": filas}, f, indent=2, ensure_ascii=False)
+        json.dump({"nominal_stress_MPa": TENSION_MPA, "material": MAT, "rows": filas}, f, indent=2, ensure_ascii=False)
     imprimir(filas)
     return filas
 
@@ -320,7 +320,7 @@ def figura(filas):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    por = {f["caso"]: f for f in filas}
+    por = {f["case"]: f for f in filas}
     series = (("A", (20, 60, 80, 100), "[P21a] Sarajevo, Tough PLA", "#2b6cb0"),
               ("G", (25, 50, 75, 100), "[G20] Newcastle, PLA", "#c05621"))
     fig, ejes = plt.subplots(1, 2, figsize=(9, 3.6), constrained_layout=True)
@@ -330,7 +330,7 @@ def figura(filas):
             ks = [f"{pre}{r}" for r in rel]
             if not all(k in por and f"{clave}_rel_pred" in por[k] for k in ks):
                 continue
-            ax.plot(rel, [por[k][f"{clave}_rel_medido"] for k in ks], "o-", color=color,
+            ax.plot(rel, [por[k][f"{clave}_rel_measured"] for k in ks], "o-", color=color,
                     label=f"{etiqueta}, measured")
             ax.plot(rel, [por[k][f"{clave}_rel_pred"] for k in ks], "s--", color=color, alpha=0.7,
                     label=f"{etiqueta}, LAMINAX")

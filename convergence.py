@@ -5,7 +5,7 @@ Re-malla y re-resuelve la MISMA pieza a varios tamaños de elemento y tabula có
 varía el resultado (desplazamiento, FoS, Von Mises p99). Demuestra que la solución
 es independiente de la malla en el rango de validez del modelo.
 
-Genera RESULTADOS/convergencia.json, que report.py incorpora si existe. Al terminar
+Genera RESULTADOS/convergence.json, que report.py incorpora si existe. Al terminar
 RESTAURA el estado canónico (re-corre el caso por defecto) para no dejar el caché ni
 el reporte con la última malla del estudio.
 
@@ -48,13 +48,13 @@ def _run(cfg_path, mat, tolerar_fallo=False):
 def _resultado(report_path):
     with open(report_path) as f:
         r = json.load(f)
-    res, mod = r["resultados"], r.get("modelo", {})
+    res, mod = r["results"], r.get("model", {})
     return {
-        "n_elementos": mod.get("n_elementos", 0),
-        "tamano_mm": mod.get("tamano_elemento_mm", 0.0),
-        "desplazamiento_mm": res.get("desplazamiento_total_max_mm", 0.0),
-        "fos": res.get("factor_seguridad_minimo", 0.0),
-        "vm_p99_MPa": res.get("tension_von_mises_estructural_p99_MPa", 0.0),
+        "n_elements": mod.get("n_elements", 0),
+        "size_mm": mod.get("element_size_mm", 0.0),
+        "displacement_mm": res.get("max_displacement_mm", 0.0),
+        "fos": res.get("safety_factor_min", 0.0),
+        "vm_p99_MPa": res.get("von_mises_p99_MPa", 0.0),
     }
 
 
@@ -69,30 +69,30 @@ def main():
     with open(args.config) as f:
         config = json.load(f)
 
-    esc = float(config.get("malla_stl", {}).get("escala_homogenizacion_mm", 3.0))
+    esc = float(config.get("mesh_stl", {}).get("homogenization_scale_mm", 3.0))
     # Rango amplio (≈2× a 0.5× la escala de homogeneización) para obtener mallas
     # bien diferenciadas (grueso / trabajo / fino) y un estudio de convergencia claro.
     objetivos = args.objetivos or [round(esc * k, 2) for k in (2.0, 1.0, 0.5)]
     objetivos = sorted(set(objetivos), reverse=True)   # de grueso a fino
 
     # El estudio se guarda JUNTO AL REPORTE de esta pieza (report.py lo busca ahí). Si cada
-    # pieza escribe en su propia carpeta, un convergencia.json en RESULTADOS/ nunca se
+    # pieza escribe en su propia carpeta, un convergence.json en RESULTADOS/ nunca se
     # incorporaría al informe — y peor, podría leerse el de OTRA pieza.
-    out_dir = os.path.dirname(config["archivos"].get("output_report", "RESULTADOS/x")) or "RESULTADOS"
+    out_dir = os.path.dirname(config["files"].get("output_report", "RESULTADOS/x")) or "RESULTADOS"
     os.makedirs(out_dir, exist_ok=True)
     tmp_cfg = os.path.join(out_dir, "_conv_config.json")
     tmp_rep = os.path.join(out_dir, "_conv_report.json")
-    conv_json = os.path.join(out_dir, "convergencia.json")
+    conv_json = os.path.join(out_dir, "convergence.json")
 
     print("LAMINAX — mesh convergence study")
     print(f"   Target element sizes (mm): {objetivos}")
     serie = []
     for obj in objetivos:
         cfg = copy.deepcopy(config)
-        cfg.setdefault("malla_stl", {})["objetivo_malla_mm"] = obj
-        cfg["malla_stl"].pop("n_refinamientos", None)
-        cfg["archivos"] = dict(cfg["archivos"])
-        cfg["archivos"]["output_report"] = tmp_rep
+        cfg.setdefault("mesh_stl", {})["surface_edge_mm"] = obj
+        cfg["mesh_stl"].pop("n_refinements", None)
+        cfg["files"] = dict(cfg["files"])
+        cfg["files"]["output_report"] = tmp_rep
         with open(tmp_cfg, "w") as f:
             json.dump(cfg, f)
         ok, motivo = _run(tmp_cfg, args.mat, tolerar_fallo=True)
@@ -101,8 +101,8 @@ def main():
             continue
         r = _resultado(tmp_rep)
         serie.append(r)
-        print(f"   target {obj:>5} mm -> {r['n_elementos']:>6} elem, h={r['tamano_mm']:.2f} mm, "
-              f"displ={r['desplazamiento_mm']:.3f} mm, FoS={r['fos']:.3f}, VM_p99={r['vm_p99_MPa']:.2f}")
+        print(f"   target {obj:>5} mm -> {r['n_elements']:>6} elem, h={r['size_mm']:.2f} mm, "
+              f"displ={r['displacement_mm']:.3f} mm, FoS={r['fos']:.3f}, VM_p99={r['vm_p99_MPa']:.2f}")
 
     if len(serie) < 2:
         print("✗ Fewer than TWO meshes solved: convergence cannot be shown. "
@@ -111,19 +111,19 @@ def main():
         sys.exit(1)
 
     # Ordenar por nº de elementos (creciente) y deduplicar mallas idénticas
-    serie.sort(key=lambda r: r["n_elementos"])
+    serie.sort(key=lambda r: r["n_elements"])
     unicos = []
     for r in serie:
-        if not unicos or r["n_elementos"] != unicos[-1]["n_elementos"]:
+        if not unicos or r["n_elements"] != unicos[-1]["n_elements"]:
             unicos.append(r)
 
     # Cambio relativo del desplazamiento respecto a la malla más fina (referencia)
-    ref = unicos[-1]["desplazamiento_mm"] if unicos else 0.0
+    ref = unicos[-1]["displacement_mm"] if unicos else 0.0
     for r in unicos:
-        r["error_vs_fina_pct"] = round(100.0 * abs(r["desplazamiento_mm"] - ref) / max(ref, 1e-9), 2)
+        r["error_vs_finest_pct"] = round(100.0 * abs(r["displacement_mm"] - ref) / max(ref, 1e-9), 2)
 
-    salida = {"pieza": os.path.basename(config["archivos"]["input_stl"]),
-              "serie": unicos, "referencia_desplazamiento_mm": round(ref, 4)}
+    salida = {"part": os.path.basename(config["files"]["input_stl"]),
+              "series": unicos, "reference_displacement_mm": round(ref, 4)}
     with open(conv_json, "w") as f:
         json.dump(salida, f, indent=2, ensure_ascii=False)
     print(f"   -> Saved {conv_json} ({len(unicos)} meshes)")

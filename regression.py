@@ -70,20 +70,20 @@ def correr(proyecto, salida, **cambios):
                        timeout=TIMEOUT_S, env=env, cwd=AQUI)
     if r.returncode != 0:
         raise RuntimeError((r.stderr or r.stdout)[-800:])
-    with open(os.path.join(salida, "reporte_resultados.json")) as f:
+    with open(os.path.join(salida, "results_report.json")) as f:
         rep = json.load(f)
     with open(os.path.join(salida, "engine_config.json")) as f:
-        npz = np.load(ruta_cache(json.load(f), "funciones_datos.npz"))
+        npz = np.load(ruta_cache(json.load(f), "material_fields.npz"))
     return rep, npz
 
 
 def invariantes(rep, npz):
     fallos = []
-    al = rep["modelo"]["alineacion_stl_gcode"]["error_medio_mm"]
-    eq = rep["verificacion_equilibrio"]["error_relativo_pct"]
-    d = rep["resultados"].get("desplazamiento_total_max_mm")
-    fos = rep["resultados"].get("factor_seguridad_minimo")
-    dens = float(npz["densidad_pieza"])
+    al = rep["model"]["stl_gcode_alignment"]["mean_error_mm"]
+    eq = rep["equilibrium_check"]["relative_error_pct"]
+    d = rep["results"].get("max_displacement_mm")
+    fos = rep["results"].get("safety_factor_min")
+    dens = float(npz["part_density"])
     if al > UMBRAL_ALINEACION_MM:
         fallos.append(f"alignment {al:.2f} mm > {UMBRAL_ALINEACION_MM} mm")
     if eq > UMBRAL_EQUILIBRIO_PCT:
@@ -118,8 +118,8 @@ def main():
             ok = False
             continue
         fallos = invariantes(rep, npz)
-        r = rep["resultados"]
-        d, fos = r["desplazamiento_total_max_mm"], r["factor_seguridad_minimo"]
+        r = rep["results"]
+        d, fos = r["max_displacement_mm"], r["safety_factor_min"]
         if nombre in ref:
             dd, df = _deriva(d, ref[nombre]["displacement_mm"]), _deriva(fos, ref[nombre]["fos"])
             if dd > DERIVA_DESPL_PCT:
@@ -129,7 +129,7 @@ def main():
         else:
             fallos.append("no reference value (run gallery.py)")
         print(f"  {'❌' if fallos else '✅'} {nombre}: displacement {d:.3f} mm | FoS {fos:.2f} | "
-              f"equilibrium {rep['verificacion_equilibrio']['error_relativo_pct']:.2f} %")
+              f"equilibrium {rep['equilibrium_check']['relative_error_pct']:.2f} %")
         for f in fallos:
             print(f"       {f}")
         ok = ok and not fallos

@@ -42,7 +42,7 @@ import checks  # noqa: E402
 CASOS = os.path.join(paths.PROYECTOS, "gui")
 ESTATICO = os.path.join(AQUI, "static")
 FUENTES = os.path.join(os.path.dirname(AQUI), "assets", "fonts")   # IBM Plex (OFL), las del informe PDF
-PUERTO = int(os.environ.get("LAMINAX_PUERTO", "8765"))
+PUERTO = int(os.environ.get("LAMINAX_PORT", "8765"))
 PROYECTO = "project.laminax.json"
 ARCHIVO = {"stl": "part.stl", "gcode": "part.gcode"}
 MAX_SUBIDA = 512 * 1024 ** 2
@@ -188,12 +188,12 @@ def _comprobar(d):
         err, av, info = [], [f"Some pre-checks could not run ({type(e).__name__}); details in {paths.REGISTRO_ERROR}"], {}
     r["errors"], r["warnings"] = _con_ruta(err), _con_ruta(av)
     r["valid"] = not err
-    if "memoria_max" in info:
-        r["memory"] = {"bytes": info["memoria_max"], "dof": info["gdl_max"], "from_mesh": bool(tets),
+    if "memory_max" in info:
+        r["memory"] = {"bytes": info["memory_max"], "dof": info["dof_max"], "from_mesh": bool(tets),
                        "elements": tets or completo["mesh"]["max_elements"]
                        or settings.NIVELES_MALLA[completo["mesh"]["level"]][1],
                        "order": completo["mesh"]["element_order"]}
-    r["info"] = _json_seguro({k: v for k, v in info.items() if k not in ("memoria_max", "gdl_max")})
+    r["info"] = _json_seguro({k: v for k, v in info.items() if k not in ("memory_max", "dof_max")})
     return r
 
 
@@ -320,7 +320,7 @@ def _ruta_malla(d, completo=None):
         return None
     from case_cache import ruta
     try:
-        r = ruta(_config_motor(d, completo), "malla_web.bin")
+        r = ruta(_config_motor(d, completo), "mesh_web.bin")
     except (OSError, ValueError, KeyError):
         return None
     return r if os.path.exists(r) else None
@@ -347,7 +347,7 @@ def _lanzar(nombre, tipo):
                                f"({_trabajo['caso']}). Wait for it or cancel it.")
         salida = _salida(completo, d)
         if tipo == "run":
-            for f_ in ("reporte_resultados.json", "informe.pdf", "resultados_web.bin", "convergencia_malla.json"):
+            for f_ in ("results_report.json", "report.pdf", "results_web.bin", "mesh_convergence.json"):
                 if os.path.exists(os.path.join(salida, f_)):
                     os.remove(os.path.join(salida, f_))
             with open(os.path.join(d, "last_run.json"), "w", encoding="utf-8") as f:
@@ -440,7 +440,7 @@ def _resultado(nombre):
         salida = _salida(p, d) if completo else os.path.join(d, "results")
     except (KeyError, TypeError):
         salida = os.path.join(d, "results")
-    rep = os.path.join(salida, "reporte_resultados.json")
+    rep = os.path.join(salida, "results_report.json")
     if not os.path.exists(rep) or _ocupado() == os.path.basename(d):
         return None
     with open(rep, encoding="utf-8") as f:
@@ -461,53 +461,53 @@ def _url(n, nombre_fichero):
 
 def _resumen_resultado(n, salida, rj):
     from regions import MarcoSTL
-    x, m, cc = rj["resultados"], rj["modelo"], rj["caso_carga"]
+    x, m, cc = rj["results"], rj["model"], rj["load_case"]
     with open(os.path.join(salida, "engine_config.json"), encoding="utf-8") as f:
         cfg = json.load(f)
-    objetivo = float(cfg["informe"].get("fos_objetivo", 2.0))
-    estado, clase = _veredicto(x["factor_seguridad_paredes_pieles"], x["factor_seguridad_relleno"], objetivo)
-    crit = rj.get("analisis_punto_critico", {})
-    xyz = crit.get("coordenadas_xyz_mm")
+    objetivo = float(cfg["report"].get("target_fos", 2.0))
+    estado, clase = _veredicto(x["safety_factor_walls_skins"], x["safety_factor_infill"], objetivo)
+    crit = rj.get("critical_point_analysis", {})
+    xyz = crit.get("coordinates_xyz_mm")
     punto = None
-    marco = next((c["marco_stl"] for c in cc.get("anclajes", []) + cc.get("fuerzas", []) if c.get("marco_stl")), None)
+    marco = next((c["stl_frame"] for c in cc.get("supports", []) + cc.get("loads", []) if c.get("stl_frame")), None)
     if xyz and marco:
         punto = MarcoSTL.desde_dict(marco).puntos(np.array([[xyz["X"], xyz["Y"], xyz["Z"]]]))[0].round(2).tolist()
-    h = crit.get("valores_hashin_en_este_punto", {})
-    if x["factor_seguridad_relleno"] < x["factor_seguridad_paredes_pieles"]:
+    h = crit.get("hashin_values_at_this_point", {})
+    if x["safety_factor_infill"] < x["safety_factor_walls_skins"]:
         modo = "Infill damage: its lines break locally"
-    elif h.get("hashin_despegue_capas", 0) > h.get("hashin_rotura_hilo", 0):
+    elif h.get("hashin_layer_separation", 0) > h.get("hashin_bead_fracture", 0):
         modo = "Delamination: layers separate"
     else:
         modo = "Bead rupture: the deposited material breaks"
-    carga = sum(float(np.linalg.norm(f.get("vector_N", [0, 0, 0]))) for f in cc.get("fuerzas", []))
+    carga = sum(float(np.linalg.norm(f.get("vector_N", [0, 0, 0]))) for f in cc.get("loads", []))
     conv = None
-    if os.path.exists(os.path.join(salida, "convergencia_malla.json")):
-        with open(os.path.join(salida, "convergencia_malla.json")) as f:
+    if os.path.exists(os.path.join(salida, "mesh_convergence.json")):
+        with open(os.path.join(salida, "mesh_convergence.json")) as f:
             conv = json.load(f)
-    eq, sol, al = rj.get("verificacion_equilibrio", {}), rj["solver"], m.get("alineacion_stl_gcode", {})
+    eq, sol, al = rj.get("equilibrium_check", {}), rj["solver"], m.get("stl_gcode_alignment", {})
     existe = lambda f_: os.path.exists(os.path.join(salida, f_))
     pngs = [{"title": t, "url": _url(n, f"render/{f_}")} for f_, t in
             (("render_setup.png", "Load case"), ("render_vm_iso.png", "Stress"),
-             ("render_tw_iso.png", "Failure index"), ("render_u_iso.png", "Displacement")) if existe(f"render/{f_}")]
+             ("render_tw_iso.png", "Failure index"), ("render_displacement_iso.png", "Displacement")) if existe(f"render/{f_}")]
     return {
         "verdict": estado, "class": clase, "target": objetivo,
-        "fos": x["factor_seguridad_minimo"], "saturated": x["factor_seguridad_saturado"],
-        "fos_walls": x["factor_seguridad_paredes_pieles"], "fos_infill": x["factor_seguridad_relleno"],
-        "fos_supports": x["factor_seguridad_zona_apoyos"], "fos_peak": x.get("factor_seguridad_pico_local"),
-        "critical_radius_mm": x.get("radio_critico_mm"), "deflection_mm": x["desplazamiento_total_max_mm"],
-        "failure_load_N": x["carga_rotura_estimada_N"], "vm_max": x["tension_von_mises_max_MPa"],
-        "vm_p99": x.get("tension_von_mises_estructural_p99_MPa"), "load_N": round(carga, 1),
-        "stiffness_N_mm": round(carga / x["desplazamiento_total_max_mm"], 1) if x["desplazamiento_total_max_mm"] > 0 else None,
-        "failure_mode": modo, "critical_point": punto, "alerts": rj["alertas"], "images": pngs,
-        "pattern": sol["patron_infill"], "pattern_source": sol.get("patron_fuente"), "infill_angle": sol.get("angulo_relleno_deg"),
-        "elements": m["n_elementos"], "element_type": m.get("tipo_elemento"), "h_mm": m.get("tamano_elemento_mm"),
-        "mesh_quality": m.get("calidad_malla"), "alignment_mm": al.get("error_medio_mm"), "alignment_deg": al.get("rotacion_deg"),
-        "reaction_N": eq.get("reaccion_total_N"), "equilibrium_ok": eq.get("equilibrio_ok"),
-        "solver": {"method": sol.get("metodo"), "iterations": sol.get("iteraciones_cg"), "converged": sol.get("convergido")},
-        "convergence": conv, "version": rj["motor"]["version"],
-        "pdf": _url(n, "informe.pdf") if existe("informe.pdf") else None,
-        "web": _url(n, "resultados_web.bin") if existe("resultados_web.bin") else None,
-        "vtu": _url(n, "resultados.vtu") if existe("resultados.vtu") else None,
+        "fos": x["safety_factor_min"], "saturated": x["safety_factor_saturated"],
+        "fos_walls": x["safety_factor_walls_skins"], "fos_infill": x["safety_factor_infill"],
+        "fos_supports": x["safety_factor_near_supports"], "fos_peak": x.get("safety_factor_local_peak"),
+        "critical_radius_mm": x.get("critical_radius_mm"), "deflection_mm": x["max_displacement_mm"],
+        "failure_load_N": x["estimated_failure_load_N"], "vm_max": x["von_mises_max_MPa"],
+        "vm_p99": x.get("von_mises_p99_MPa"), "load_N": round(carga, 1),
+        "stiffness_N_mm": round(carga / x["max_displacement_mm"], 1) if x["max_displacement_mm"] > 0 else None,
+        "failure_mode": modo, "critical_point": punto, "alerts": rj["alerts"], "images": pngs,
+        "pattern": sol["infill_pattern"], "pattern_source": sol.get("infill_pattern_source"), "infill_angle": sol.get("infill_angle_deg"),
+        "elements": m["n_elements"], "element_type": m.get("element_type"), "h_mm": m.get("element_size_mm"),
+        "mesh_quality": m.get("mesh_quality"), "alignment_mm": al.get("mean_error_mm"), "alignment_deg": al.get("rotation_deg"),
+        "reaction_N": eq.get("total_reaction_N"), "equilibrium_ok": eq.get("equilibrium_ok"),
+        "solver": {"method": sol.get("method"), "iterations": sol.get("cg_iterations"), "converged": sol.get("converged")},
+        "convergence": conv, "version": rj["engine"]["version"],
+        "pdf": _url(n, "report.pdf") if existe("report.pdf") else None,
+        "web": _url(n, "results_web.bin") if existe("results_web.bin") else None,
+        "vtu": _url(n, "results.vtu") if existe("results.vtu") else None,
         "csv": f"/api/csv?name={n}",
     }
 
@@ -526,8 +526,8 @@ def _csv(nombre):
              ("infill_pattern", r["pattern"]), ("elements", r["elements"]), ("element_size_mm", r["h_mm"]),
              ("support_reaction_N", r["reaction_N"]), ("engine_version", r["version"])]
     if r["convergence"] and r["convergence"].get("ok"):
-        filas += [("mesh_x1.5_deflection_change_pct", r["convergence"]["variacion_despl_pct"]),
-                  ("mesh_x1.5_fos_change_pct", r["convergence"]["variacion_fos_pct"])]
+        filas += [("mesh_x1.5_deflection_change_pct", r["convergence"]["displacement_change_pct"]),
+                  ("mesh_x1.5_fos_change_pct", r["convergence"]["fos_change_pct"])]
     esc = lambda v: '"' + str(v).replace('"', '""') + '"' if any(c in str(v) for c in ',"\n') else str(v)
     return ("quantity,value\n" + "".join(f"{k},{esc(v)}\n" for k, v in filas)).encode()
 
@@ -538,7 +538,7 @@ def _esquema():
     for m in settings.materiales_disponibles():
         try:
             with open(os.path.join(MOTOR, "materials", m + ".json"), encoding="utf-8") as f:
-                mats.append({"id": m, "name": json.load(f).get("nombre", m)})
+                mats.append({"id": m, "name": json.load(f).get("name", m)})
         except (OSError, ValueError):
             mats.append({"id": m, "name": m})
     return {

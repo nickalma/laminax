@@ -1,0 +1,14 @@
+{
+  "delta_mm": 4.212169973766749,
+  "E_f_GPa": 2.4310509936147806,
+  "sigma_nominal_MPa": 60.0,
+  "fos": 0.9224,
+  "sigma_f_MPa": 55.344,
+  "fos_walls": 0.9224,
+  "fos_infill": 1.1127,
+  "saturated": false,
+  "n_tets": 42631,
+  "h_mm": 0.422,
+  "equilibrium_error_pct": 0.0,
+  "seconds": 18
+}

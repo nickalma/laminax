@@ -85,10 +85,10 @@ def test_t8():
             p = read_gcode_path_dense(ruta, resolution=0.2)
             muestrear, info = mapa_material(p, V, T, W, H)
             esperada = (p[:, 4].sum()) / (lx * ly * lz)
-            comprobar(abs(info["rho_relleno"] / rho - 1) < 0.05,
-                      f"rho={rho:.0%}: read {info['rho_relleno']:.3f} (±5 %)")
-            comprobar(abs(info["densidad_pieza"] / esperada - 1) < 0.02,
-                      f"rho={rho:.0%}: mass {info['densidad_pieza']:.3f} against {esperada:.3f} (±2 %)")
+            comprobar(abs(info["infill_density"] / rho - 1) < 0.05,
+                      f"rho={rho:.0%}: read {info['infill_density']:.3f} (±5 %)")
+            comprobar(abs(info["part_density"] / esperada - 1) < 0.02,
+                      f"rho={rho:.0%}: mass {info['part_density']:.3f} against {esperada:.3f} (±2 %)")
             X = np.array([[0.05, 15.0, 6.0], [0.2, 0.2, 6.0], [15.0, 0.05, 6.0]])
             w_, s_, i_ = muestrear(X)[:3]
             comprobar((w_ + s_ + i_).min() > 0.9, f"rho={rho:.0%}: the edge is not diluted "
@@ -102,7 +102,7 @@ def test_t8():
         # Resultado independiente de la rejilla del material
         _gcode_bloque(ruta, lx, ly, lz, 0.2)
         p = read_gcode_path_dense(ruta, resolution=0.2)
-        r = [mapa_material(p, V, T, W, H, res_mm=d)[1]["rho_relleno"] for d in (0.2, 0.3, 0.5)]
+        r = [mapa_material(p, V, T, W, H, res_mm=d)[1]["infill_density"] for d in (0.2, 0.3, 0.5)]
         comprobar(max(r) / min(r) - 1 < 0.05, f"rho stable with the grid size: {np.round(r, 3).tolist()}")
         # Clasificación de trayectorias: puente y hueco son macizos
         tipos = {"Bridge": 2, "Internal Bridge": 2, "Bridge infill": 2, "Gap infill": 2,
@@ -118,7 +118,7 @@ def test_t8():
         comprobar(len(read_gcode_path_dense(ruta)) > 0, "reads negative coordinates")
 
     mat = json.load(open(os.path.join(MOTOR, "materials", "pla.json")))
-    f = mat["material_filamento"]
+    f = mat["filament"]
     C = calcular_Cij(*f["E_xyz"], *f["nu_xyz"], *f["G_xyz"])
     lam_min = np.inf
     rhos = np.linspace(0.01, 1, 40)
@@ -137,11 +137,11 @@ L9, B9, H9 = 60.0, 12.0, 8.0     # viga en voladizo de T9
 
 
 def _config_viga(gcode, stl):
-    return {"archivos": {"input_gcode": gcode, "input_stl": stl},
-            "malla": {"orden_elemento": 2, "rotacion_z_deg": 0},
-            "condiciones_contorno": {
-                "anclajes": [{"nombre": "pared", "tipo": "end", "cara": "X_min"}],
-                "fuerzas": [{"nombre": "punta", "tipo": "end", "cara": "X_max", "vector_N": [0, 0, -20.0]}]}}
+    return {"files": {"input_gcode": gcode, "input_stl": stl},
+            "mesh": {"element_order": 2, "rotation_z_deg": 0},
+            "boundary_conditions": {
+                "supports": [{"name": "pared", "type": "end", "face": "X_min"}],
+                "loads": [{"name": "punta", "type": "end", "face": "X_max", "vector_N": [0, 0, -20.0]}]}}
 
 
 def _corre(cfg, mat, env=None, **cambios):
@@ -150,8 +150,8 @@ def _corre(cfg, mat, env=None, **cambios):
     c = json.loads(json.dumps(cfg))
     with tempfile.TemporaryDirectory(dir=paths.TRABAJO) as tmp:
         for k, n in (("output_report", "r.json"), ("output_xdmf", "r.xdmf"), ("output_pdf", "r.pdf")):
-            c["archivos"][k] = os.path.join(tmp, n)
-        c["malla"].update(cambios)
+            c["files"][k] = os.path.join(tmp, n)
+        c["mesh"].update(cambios)
         ruta = os.path.join(tmp, "c.json")
         with open(ruta, "w") as f:
             json.dump(c, f)
@@ -160,11 +160,11 @@ def _corre(cfg, mat, env=None, **cambios):
             r = subprocess.run([sys.executable] + cmd, cwd=MOTOR, capture_output=True, text=True, env=e)
             if r.returncode != 0:
                 raise RuntimeError((r.stderr or r.stdout)[-800:])
-        with open(c["archivos"]["output_report"]) as f:
-            d = json.load(f)["resultados"]["desplazamiento_total_max_mm"]
+        with open(c["files"]["output_report"]) as f:
+            d = json.load(f)["results"]["max_displacement_mm"]
         from case_cache import ruta as ruta_cache
-        z = np.load(ruta_cache(c, "funciones_datos.npz"))
-        return d, float(z["rho_relleno"]), float(z["densidad_pieza"])
+        z = np.load(ruta_cache(c, "material_fields.npz"))
+        return d, float(z["infill_density"]), float(z["part_density"])
 
 
 def test_t9():

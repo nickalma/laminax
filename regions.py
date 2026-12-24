@@ -35,15 +35,15 @@ class MarcoSTL:
 
     def __init__(self, datos_cache):
         f = datos_cache.files
-        self.escala = float(datos_cache["escala_stl"]) if "escala_stl" in f else 1.0
-        self.ctr = datos_cache["ctr_escala"] if "ctr_escala" in f else np.zeros(3)
-        self.R = datos_cache["R_orientacion"] if "R_orientacion" in f else np.eye(3)
-        self.c = datos_cache["c_orientacion"] if "c_orientacion" in f else np.zeros(3)
+        self.escala = float(datos_cache["stl_scale"]) if "stl_scale" in f else 1.0
+        self.ctr = datos_cache["scale_center"] if "scale_center" in f else np.zeros(3)
+        self.R = datos_cache["R_orientation"] if "R_orientation" in f else np.eye(3)
+        self.c = datos_cache["orientation_center"] if "orientation_center" in f else np.zeros(3)
 
     def a_dict(self):
         """Para guardarlo en el reporte: el informe no debe depender de lo que haya en CACHE/."""
-        return {"escala_stl": self.escala, "ctr_escala": np.asarray(self.ctr).tolist(),
-                "R_orientacion": np.asarray(self.R).tolist(), "c_orientacion": np.asarray(self.c).tolist()}
+        return {"stl_scale": self.escala, "scale_center": np.asarray(self.ctr).tolist(),
+                "R_orientation": np.asarray(self.R).tolist(), "orientation_center": np.asarray(self.c).tolist()}
 
     @classmethod
     def desde_dict(cls, d):

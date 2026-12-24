@@ -210,13 +210,13 @@ def calcular_patron(patron, densidades=DENSIDADES):
             "rho": float(ocup.mean()),
             "shear": float(0.5 * (C_ef[3, 3] + C_ef[4, 4]) / C_s[3, 3]), "shear_xy": float(C_ef[5, 5] / C_s[3, 3]),
             "E_xy": float(0.5 * (1 / S[0, 0] + 1 / S[1, 1])), "E_z": float(1 / S[2, 2]),
-            "resistencia": _resistencias(C_ef, loc),
+            "strength": _resistencias(C_ef, loc),
         }
         filas.append(fila)
         print(f"   {patron:12s} rho={fila['rho']:.3f}  E_xy={fila['E_xy']:.4f} E_z={fila['E_z']:.4f} "
-              f"G_z={fila['shear']:.4f} G_xy={fila['shear_xy']:.4f}  S={ {k: round(v, 3) for k, v in fila['resistencia'].items()} }",
+              f"G_z={fila['shear']:.4f} G_xy={fila['shear_xy']:.4f}  S={ {k: round(v, 3) for k, v in fila['strength'].items()} }",
               flush=True)
-    return {"tabla": filas}
+    return {"table": filas}
 
 
 if __name__ == "__main__":
@@ -224,8 +224,8 @@ if __name__ == "__main__":
     ap.add_argument("--out", dest="salida", metavar="FILE", default="materials/infill_cells.json")
     ap.add_argument("--patterns", dest="patrones", metavar="PATTERN", nargs="*", default=["grid", "triangles", "honeycomb", "rectilinear", "gyroid", "cubic"])
     a = ap.parse_args()
-    previo = json.load(open(a.salida)) if os.path.exists(a.salida) else {"patrones": {}}
+    previo = json.load(open(a.salida)) if os.path.exists(a.salida) else {"patterns": {}}
     for p in a.patrones:
-        previo["patrones"][p] = calcular_patron(p)
+        previo["patterns"][p] = calcular_patron(p)
         with open(a.salida, "w") as f:
             json.dump(previo, f, indent=1)

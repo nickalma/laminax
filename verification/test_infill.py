@@ -35,10 +35,10 @@ def test():
     armonica = 1.0 / (0.5 / C[0, 0] + 0.5 / (0.1 * C[0, 0]))
     comprobar(abs(Ce[2, 2] / armonica - 1) < 0.01, f"laminate: C33 {Ce[2, 2]:.4f}, exact {armonica:.4f}")
 
-    tabla = json.load(open(RUTA_CELDAS))["patrones"]
+    tabla = json.load(open(RUTA_CELDAS))["patterns"]
 
     def fila(p, rho):
-        return min(tabla[p]["tabla"], key=lambda f: abs(f["rho"] - rho))
+        return min(tabla[p]["table"], key=lambda f: abs(f["rho"] - rho))
 
     # Entramados: teoría de vigas
     for rho in (0.1, 0.2):

@@ -18,22 +18,6 @@ const CATEGORIAS = ["#888780", "#378add", "#ef9f27", "#d3d1c7", "#d4537e", "#1d9
 const CARAS_TET = [[1, 2, 3], [0, 3, 2], [0, 1, 3], [0, 2, 1]];
 const ARISTAS_TET = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
 
-// Nombres visibles por id: los ficheros viejos de la caché los traen en castellano.
-const NOMBRES = {
-  fos: ["FoS (worst)", "Failure"], fos_paredes: ["FoS walls and skins", "Failure"], fos_relleno: ["FoS infill", "Failure"],
-  tsai_wu: ["Tsai-Wu index", "Failure"], u: ["Displacement", "Displacement"], vm: ["Von Mises in the material", "Stress"],
-  s1: ["Max principal σ1", "Element mean stress"], s3: ["Min principal σ3", "Element mean stress"],
-  sxx: ["σxx", "Element mean stress"], syy: ["σyy", "Element mean stress"], szz: ["σzz", "Element mean stress"],
-  sxy: ["τxy", "Element mean stress"], sxz: ["τxz", "Element mean stress"], syz: ["τyz", "Element mean stress"],
-  fase: ["Dominant phase", "Material read"], vf_pared: ["Wall fraction", "Material read"], vf_piel: ["Skin fraction", "Material read"],
-  vf_relleno: ["Infill fraction", "Material read"], material_total: ["Deposited material", "Material read"],
-  theta: ["Bead direction", "Material read"], calidad: ["Element quality", "Mesh"],
-};
-function traducir(c) {
-  const t = NOMBRES[c.id];
-  if (t) [c.nombre, c.grupo] = t;
-  if (c.id === "fase") c.categorias = ["Wall", "Skin", "Infill", "Void"];
-}
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function paleta(nombre, t) {
   const p = PALETAS[nombre] || PALETAS.laminax, x = Math.min(Math.max(t, 0), 1) * (p.length - 1);
@@ -100,24 +84,23 @@ export class Visor {
     const n = dv.getUint32(4, true);
     const cab = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n)));
     const b = {};
-    for (const x of cab.bloques) b[x.nombre] = x.tipo === "f32" ? new Float32Array(buf, x.offset, x.n) : new Uint32Array(buf, x.offset, x.n);
-    for (const c of cab.campos) traducir(c);   // ficheros de antes de traducir la interfaz
+    for (const x of cab.blocks) b[x.name] = x.type === "f32" ? new Float32Array(buf, x.offset, x.n) : new Uint32Array(buf, x.offset, x.n);
     this.cab = cab;
-    this.P = b.puntos; this.T = b.tets; this.caraTet = b.cara_tet; this.datos = {};
-    for (const c of cab.campos) this.datos[c.id] = b[`campo:${c.id}`];
+    this.P = b.points; this.T = b.tets; this.caraTet = b.face_tet; this.datos = {};
+    for (const c of cab.fields) this.datos[c.id] = b[`field:${c.id}`];
     this.U = this.datos.u || null;
-    this.vecinos = new Int32Array(b.vecinos.buffer, b.vecinos.byteOffset, b.vecinos.length);   // 0xFFFFFFFF -> -1
+    this.vecinos = new Int32Array(b.neighbours.buffer, b.neighbours.byteOffset, b.neighbours.length);   // 0xFFFFFFFF -> -1
     this._derivado = {};
     this.caja = new THREE.Box3().setFromArray(this.P);
     this.radio = this.caja.getSize(new THREE.Vector3()).length() / 2;
     this.marca.scale.setScalar(this.radio * 0.025);
-    if (!this.opc.campo || !this.datos[this.opc.campo]) this.opc.campo = cab.campos[0].id;
+    if (!this.opc.campo || !this.datos[this.opc.campo]) this.opc.campo = cab.fields[0].id;
     this.construir();
     return cab;
   }
 
-  campos() { return this.cab ? this.cab.campos : []; }
-  info(id) { return this.cab.campos.find((c) => c.id === id); }
+  campos() { return this.cab ? this.cab.fields : []; }
+  info(id) { return this.cab.fields.find((c) => c.id === id); }
 
   /* Valores del campo elegido: uno por elemento o uno por punto. */
   valores(id = this.opc.campo, comp = this.opc.comp) {
@@ -137,7 +120,7 @@ export class Visor {
     for (let i = 0; i < v.length; i++) { if (v[i] < a) a = v[i]; if (v[i] > b) b = v[i]; }
     return [a, b];
   }
-  esFoS(id = this.opc.campo) { return id === "fos" || id === "fos_paredes" || id === "fos_relleno"; }
+  esFoS(id = this.opc.campo) { return id === "fos" || id === "fos_walls" || id === "fos_infill"; }
 
   poner(cambios) {
     const geom = ["campo", "comp", "deformada", "cortes", "umbral", "verAristas"].some((k) => k in cambios);
@@ -148,7 +131,7 @@ export class Visor {
   /* Rango efectivo [min, max] según el modo elegido. */
   rango() {
     const o = this.opc, c = this.info(o.campo);
-    if (c.categorias) return [-0.5, c.categorias.length - 0.5];
+    if (c.categories) return [-0.5, c.categories.length - 0.5];
     if (o.rango === "manual") return [o.min, o.max];
     let [a, b] = o.rango === "visible" && this.visibles ? this.visibles : this.rangoDatos();
     if (this.esFoS() && o.rango !== "visible") b = Math.min(b, Math.max(3 * o.objetivo, a + 1));
@@ -158,7 +141,7 @@ export class Visor {
 
   modoEscala() {
     const c = this.info(this.opc.campo);
-    if (c.categorias) return "categorias";
+    if (c.categories) return "categorias";
     return this.opc.escala === "objetivo" && !this.esFoS() ? "continua" : this.opc.escala;
   }
 
@@ -171,7 +154,7 @@ export class Visor {
     for (let i = 0; i < 1024; i++) {
       const t = (i + 0.5) / 1024, v = inv(t);
       let rgb;
-      if (modo === "categorias") rgb = hexRgb(CATEGORIAS[Math.min(Math.floor(t * c.categorias.length), CATEGORIAS.length - 1)]);
+      if (modo === "categorias") rgb = hexRgb(CATEGORIAS[Math.min(Math.floor(t * c.categories.length), CATEGORIAS.length - 1)]);
       else if (modo === "objetivo") rgb = hexRgb(v < 1 ? BANDAS_OBJ.mal : v < o.objetivo ? BANDAS_OBJ.aviso : BANDAS_OBJ.ok);
       else if (modo === "bandas") rgb = paleta(o.paleta, (Math.min(Math.floor(t * o.bandas), o.bandas - 1) + 0.5) / o.bandas);
       else rgb = paleta(o.paleta, t);
@@ -188,9 +171,9 @@ export class Visor {
   leyenda() {
     if (!this.cab) return null;
     const o = this.opc, c = this.info(o.campo), modo = this.modoEscala(), [a, b] = this.rango();
-    const nombre = c.comp === 3 ? `${c.nombre} ${o.comp === "mag" ? "(magnitude)" : "XYZ"[o.comp]}` : c.nombre;
-    const titulo = c.unidad ? `${nombre} (${c.unidad})` : nombre;
-    if (modo === "categorias") return { titulo, items: c.categorias.map((t, i) => [CATEGORIAS[i], t]) };
+    const nombre = c.comp === 3 ? `${c.name} ${o.comp === "mag" ? "(magnitude)" : "XYZ"[o.comp]}` : c.name;
+    const titulo = c.unit ? `${nombre} (${c.unit})` : nombre;
+    if (modo === "categorias") return { titulo, items: c.categories.map((t, i) => [CATEGORIAS[i], t]) };
     if (modo === "objetivo") {
       const f = (x) => x.toLocaleString("en-US", { maximumFractionDigits: 2 });
       return { titulo, items: [[BANDAS_OBJ.mal, "< 1: breaks"], [BANDAS_OBJ.aviso, `1 – ${f(o.objetivo)}: below target`], [BANDAS_OBJ.ok, `≥ ${f(o.objetivo)}: meets target`]] };
@@ -212,7 +195,7 @@ export class Visor {
   construir() {
     if (!this.cab) return;
     const o = this.opc, P = this.P, T = this.T, U = this.U, M = T.length / 4, N = P.length / 3;
-    const info = this.info(o.campo), porPunto = info.donde === "punto", val = this.valores();
+    const info = this.info(o.campo), porPunto = info.location === "point", val = this.valores();
     const k = U ? o.deformada : 0;
     const X = new Float32Array(3 * N);
     for (let i = 0; i < 3 * N; i++) X[i] = P[i] + (U ? k * U[i] : 0);
@@ -336,10 +319,10 @@ export class Visor {
         w = [1 - l.x - l.y - l.z, l.x, l.y, l.z].map((x) => Math.min(Math.max(x, 0), 1));
       }
     }
-    for (const c of this.cab.campos) {
+    for (const c of this.cab.fields) {
       const d = this.datos[c.id];
       let v;
-      if (c.donde === "celda") v = c.comp === 1 ? d[t] : [0, 1, 2].map((k) => d[3 * t + k]);
+      if (c.location === "cell") v = c.comp === 1 ? d[t] : [0, 1, 2].map((k) => d[3 * t + k]);
       else v = [0, 1, 2].map((k) => w.reduce((s, wi, j) => s + wi * d[3 * T[4 * t + j] + k], 0));
       filas.push({ c, v });
     }

@@ -1,0 +1,14 @@
+{
+  "E_ext_GPa": 2.0010268206434136,
+  "E_grips_GPa": 2.075878740810336,
+  "fos": 2.3969,
+  "Rm_MPa": 23.969,
+  "fos_walls": 2.948,
+  "fos_infill": 2.3969,
+  "mass_g": null,
+  "n_tets": 105964,
+  "h_mm": 0.43,
+  "equilibrium_error_pct": 0.0,
+  "part_density": null,
+  "seconds": 36
+}

@@ -55,7 +55,7 @@ def detectar_patron(ruta_gcode):
 
 def _tabla(celda):
     with open(RUTA_CELDAS) as f:
-        return json.load(f)["patrones"][celda]["tabla"]
+        return json.load(f)["patterns"][celda]["table"]
 
 
 def _interp(rho, nodos_rho, nodos_valor):
@@ -82,7 +82,7 @@ def factores(celda, rho, rho_macizo=1.0):
         salida[clave] = _interp(rho, r, [f[campo] for f in t] + [tope])
     for clave, modo, tope in (("S_xy", "xy", 1.0), ("S_z", "z", 1.0),
                               ("S_sh", "shear", 1.0 / np.sqrt(3.0)), ("S_sxy", "shear_xy", 1.0 / np.sqrt(3.0))):
-        salida[clave] = _interp(rho, r, [f["resistencia"][modo] for f in t] + [tope])
+        salida[clave] = _interp(rho, r, [f["strength"][modo] for f in t] + [tope])
     return salida
 
 

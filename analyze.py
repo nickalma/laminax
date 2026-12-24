@@ -47,22 +47,22 @@ def _malla_lista(config_rel):
     from case_cache import ruta
     with open(os.path.join(AQUI, config_rel)) as f:
         c = json.load(f)
-    return all(os.path.exists(ruta(c, n)) for n in ("funciones_datos.npz", "geometria_laminada.xdmf"))
+    return all(os.path.exists(ruta(c, n)) for n in ("material_fields.npz", "material_mesh.xdmf"))
 
 
 def comprobar_malla(config_rel, mat):
-    """Mismo caso con aristas ×1.5 (como gallery.py). Deja convergencia_malla.json junto al reporte."""
+    """Mismo caso con aristas ×1.5 (como gallery.py). Deja mesh_convergence.json junto al reporte."""
     import tempfile
     with open(os.path.join(AQUI, config_rel)) as f:
         c = json.load(f)
-    with open(os.path.join(AQUI, c["archivos"]["output_report"])) as f:
+    with open(os.path.join(AQUI, c["files"]["output_report"])) as f:
         fino = json.load(f)
     # h es el tamaño medio; en superficie la arista es ~1.6·h con la gradación de tetgen
-    c["malla"]["objetivo_malla_mm"] = round(1.5 * 1.6 * fino["modelo"]["tamano_elemento_mm"], 2)
-    salida = os.path.join(AQUI, os.path.dirname(c["archivos"]["output_report"]), "convergencia_malla.json")
+    c["mesh"]["surface_edge_mm"] = round(1.5 * 1.6 * fino["model"]["element_size_mm"], 2)
+    salida = os.path.join(AQUI, os.path.dirname(c["files"]["output_report"]), "mesh_convergence.json")
     with tempfile.TemporaryDirectory(dir=paths.TRABAJO) as tmp:
         for k, n in (("output_report", "r.json"), ("output_xdmf", "r.xdmf"), ("output_pdf", "r.pdf")):
-            c["archivos"][k] = os.path.join(tmp, n)
+            c["files"][k] = os.path.join(tmp, n)
         ruta = os.path.join(tmp, "c.json")
         with open(ruta, "w") as f:
             json.dump(c, f)
@@ -72,15 +72,15 @@ def comprobar_malla(config_rel, mat):
                 with open(salida, "w") as f:
                     json.dump({"ok": False}, f)
                 return
-        with open(c["archivos"]["output_report"]) as f:
+        with open(c["files"]["output_report"]) as f:
             grueso = json.load(f)
-    var = lambda clave: round(100 * abs(grueso["resultados"][clave] / fino["resultados"][clave] - 1), 1)
-    res = {"ok": True, "tets_fina": fino["modelo"]["n_elementos"], "tets_gruesa": grueso["modelo"]["n_elementos"],
-           "variacion_despl_pct": var("desplazamiento_total_max_mm"),
-           "variacion_fos_pct": var("factor_seguridad_minimo")}
+    var = lambda clave: round(100 * abs(grueso["results"][clave] / fino["results"][clave] - 1), 1)
+    res = {"ok": True, "tets_fine": fino["model"]["n_elements"], "tets_coarse": grueso["model"]["n_elements"],
+           "displacement_change_pct": var("max_displacement_mm"),
+           "fos_change_pct": var("safety_factor_min")}
     with open(salida, "w") as f:
         json.dump(res, f)
-    print(f"   Mesh ×1.5: displacement changes {res['variacion_despl_pct']} %, FoS {res['variacion_fos_pct']} %")
+    print(f"   Mesh ×1.5: displacement changes {res['displacement_change_pct']} %, FoS {res['fos_change_pct']} %")
 
 
 def main():
@@ -140,7 +140,7 @@ def main():
 
     # Localizar el PDF para el mensaje final
     with open(os.path.join(AQUI, args.config)) as f:
-        arch = json.load(f)["archivos"]
+        arch = json.load(f)["files"]
     print("\n" + "=" * 72)
     print(f"✓ Analysis finished in {time.perf_counter() - t0:.1f} s")
     print(f"   Results:  {os.path.dirname(os.path.join(AQUI, arch['output_report']))}")

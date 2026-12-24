@@ -47,7 +47,7 @@ const AYUDA_UNION = {
 };
 
 const E = {
-  schema: null, caso: null, project: null, gui: { anguloVecino: 15, anguloSemilla: 45 },
+  schema: null, caso: null, project: null, gui: { neighbourAngle: 15, seedAngle: 45 },
   errors: [], check: null, stl: null, gcode: null, fileErrors: {},
   mesh: { ready: false, meta: null }, job: { running: false, kind: null, step: "", exit_code: null, busy: null }, log: "", logOffset: 0,
   result: null, seccion: "geometry", avanzado: localStorage.getItem("laminax.advanced") === "1",
@@ -409,7 +409,7 @@ async function cargaVisores() {
 /* Cara alrededor de un triángulo: crece mientras el pliegue con el vecino y el giro respecto al
    triángulo inicial queden bajo los dos umbrales. */
 function region(semilla) {
-  const cv = Math.cos(E.gui.anguloVecino * Math.PI / 180), cs = Math.cos(E.gui.anguloSemilla * Math.PI / 180);
+  const cv = Math.cos(E.gui.neighbourAngle * Math.PI / 180), cs = Math.cos(E.gui.seedAngle * Math.PI / 180);
   const N = G.normal, s = 3 * semilla, vis = new Set([semilla]), pila = [semilla];
   while (pila.length) {
     const i = pila.pop();
@@ -726,18 +726,18 @@ function pMalla() {
   h += trabajo("mesh");
   if (E.mesh.ready && m) {
     h += `<h3>Current mesh</h3><dl class="datos">
-      <dt>Elements</dt><dd>${ent(m.n_tets)} tetrahedra, order ${m.orden_elemento}</dd>
-      <dt>Surface edge</dt><dd>${n1(m.arista_superficie_mm, 2)} mm</dd>
+      <dt>Elements</dt><dd>${ent(m.n_tets)} tetrahedra, order ${m.element_order}</dd>
+      <dt>Surface edge</dt><dd>${n1(m.surface_edge_mm, 2)} mm</dd>
       <dt>Mean size</dt><dd>${n1(m.h_mm, 2)} mm</dd>
-      <dt>Quality min · mean</dt><dd>${n1(m.calidad_min, 2)} · ${n1(m.calidad_media, 2)}</dd>
-      <dt>Low-quality elements</dt><dd>${n1(m.pct_calidad_baja, 1)} %</dd>
-      <dt>STL scale</dt><dd>×${n1(m.escala_stl, 3)}</dd>
-      <dt>STL–G-code fit</dt><dd>${n1(m.alineacion_mm, 2)} mm · ${n1(m.alineacion_deg, 1)}°</dd>
-      <dt>Material in the volume</dt><dd>${n1(100 * m.densidad_pieza, 1)} %</dd>
-      <dt>Infill density</dt><dd>${n1(100 * m.rho_relleno, 1)} %</dd>
-      <dt>Bead width</dt><dd>${n1(m.w_cordon_mm, 2)} mm</dd></dl>
+      <dt>Quality min · mean</dt><dd>${n1(m.min_quality, 2)} · ${n1(m.mean_quality, 2)}</dd>
+      <dt>Low-quality elements</dt><dd>${n1(m.low_quality_pct, 1)} %</dd>
+      <dt>STL scale</dt><dd>×${n1(m.stl_scale, 3)}</dd>
+      <dt>STL–G-code fit</dt><dd>${n1(m.alignment_mm, 2)} mm · ${n1(m.alignment_deg, 1)}°</dd>
+      <dt>Material in the volume</dt><dd>${n1(100 * m.part_density, 1)} %</dd>
+      <dt>Infill density</dt><dd>${n1(100 * m.infill_density, 1)} %</dd>
+      <dt>Bead width</dt><dd>${n1(m.bead_width_mm, 2)} mm</dd></dl>
       <p class="pista">Quality 1 is a regular tetrahedron. Below 0.2 an element is flattened; a few do not affect the result.</p>`;
-    if (m.alineacion_ambigua) h += `<div class="nota aviso">The part is almost symmetric, so the STL to G-code rotation is ambiguous. Check in “Material read” that walls and infill fall where they should, or set <code>geometry.rotation_z_deg</code>.</div>`;
+    if (m.alignment_ambiguous) h += `<div class="nota aviso">The part is almost symmetric, so the STL to G-code rotation is ambiguous. Check in “Material read” that walls and infill fall where they should, or set <code>geometry.rotation_z_deg</code>.</div>`;
   } else if (!E.job.running) h += `<p class="pista">No mesh for the current settings yet</p>`;
   return h;
 }
@@ -750,11 +750,11 @@ function editorRegion(lista, i, c) {
   let h = `<div class="campo"><label for="reg-tipo">Region</label><span class="entrada"><select id="reg-tipo">${tipos.map(([v, t]) => `<option value="${v}" ${r.type === v ? "selected" : ""}>${t}</option>`).join("")}</select></span></div>`;
   if (r.type === "faces") {
     h += `<p class="pista">Click faces in the view to add them, right-click to remove. ${tris.length ? `${ent(tris.length)} triangles, ${n1(A)} mm².` : "No faces yet"}</p>
-      <div class="rango-et"><label for="ang-v">Max fold between triangles</label><span>${E.gui.anguloVecino}°</span></div>
-      <input id="ang-v" type="range" min="1" max="60" step="1" value="${E.gui.anguloVecino}">
+      <div class="rango-et"><label for="ang-v">Max fold between triangles</label><span>${E.gui.neighbourAngle}°</span></div>
+      <input id="ang-v" type="range" min="1" max="60" step="1" value="${E.gui.neighbourAngle}">
       <div class="pista">Lower it if too much is selected; raise it to follow a curved surface.</div>
-      <div class="rango-et"><label for="ang-s">Max turn from the clicked point</label><span>${E.gui.anguloSemilla}°</span></div>
-      <input id="ang-s" type="range" min="1" max="180" step="1" value="${E.gui.anguloSemilla}">
+      <div class="rango-et"><label for="ang-s">Max turn from the clicked point</label><span>${E.gui.seedAngle}°</span></div>
+      <input id="ang-s" type="range" min="1" max="180" step="1" value="${E.gui.seedAngle}">
       <div class="pista">Stops the selection running round a fillet. 180° turns it off.</div>
       ${tris.length ? `<button class="mini" id="reg-vaciar">Clear faces</button>` : ""}`;
   } else {
@@ -900,8 +900,8 @@ function pResultados() {
   const cv = r.convergence;
   h += sec("Mesh and convergence", dl([
     ["Elements", ent(r.elements)], ["Type", esc(r.element_type)], ["Mean size", `${n1(r.h_mm, 2)} mm`],
-    r.mesh_quality && ["Scaled Jacobian min · mean", `${n1(r.mesh_quality.jacobiano_escalado_min, 2)} · ${n1(r.mesh_quality.jacobiano_escalado_media, 2)}`],
-    cv?.ok && ["With edges ×1.5", `deflection ${n1(cv.variacion_despl_pct, 1)} %, FoS ${n1(cv.variacion_fos_pct, 1)} % (${ent(cv.tets_gruesa)} elements)`],
+    r.mesh_quality && ["Scaled Jacobian min · mean", `${n1(r.mesh_quality.min_scaled_jacobian, 2)} · ${n1(r.mesh_quality.mean_scaled_jacobian, 2)}`],
+    cv?.ok && ["With edges ×1.5", `deflection ${n1(cv.displacement_change_pct, 1)} %, FoS ${n1(cv.fos_change_pct, 1)} % (${ent(cv.tets_coarse)} elements)`],
     cv && !cv.ok && ["With edges ×1.5", "could not be meshed"],
     !cv && ["Convergence", "not checked (turn on mesh.check_convergence)"]]));
   h += sec("Quality and limits", dl([
@@ -922,9 +922,9 @@ function pResultados() {
 function pintaControles() {
   const V = visorActivo(), caja = $("#controles");
   if (!V) { caja.innerHTML = ""; return; }
-  const o = V.opc, c = V.info(o.campo), esFoS = V.esFoS(), cat = !!c.categorias;
-  const grupos = [...new Set(V.campos().map((x) => x.grupo))];
-  const opciones = grupos.map((g) => `<optgroup label="${esc(g)}">${V.campos().filter((x) => x.grupo === g).map((x) => `<option value="${x.id}" ${x.id === o.campo ? "selected" : ""}>${esc(x.nombre)}</option>`).join("")}</optgroup>`).join("");
+  const o = V.opc, c = V.info(o.campo), esFoS = V.esFoS(), cat = !!c.categories;
+  const grupos = [...new Set(V.campos().map((x) => x.group))];
+  const opciones = grupos.map((g) => `<optgroup label="${esc(g)}">${V.campos().filter((x) => x.group === g).map((x) => `<option value="${x.id}" ${x.id === o.campo ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`).join("");
   const [a, b] = V.rango();
   const umax = V.U ? V.rangoDatos("u", "mag")[1] : 0;
   const kmax = umax > 0 ? Math.max(1, Math.round(0.4 * V.radio / umax)) : 1;
@@ -999,15 +999,15 @@ function pintaSonda() {
   if (!s) { caja.hidden = true; return; }
   const V = visorActivo();
   const val = (f) => {
-    if (f.c.categorias) return esc(f.c.categorias[Math.round(f.v)] ?? "—");
-    if (Array.isArray(f.v)) return `${nv(Math.hypot(...f.v))} ${f.c.unidad} (${f.v.map((x) => nv(x, 2)).join(", ")})`;
+    if (f.c.categories) return esc(f.c.categories[Math.round(f.v)] ?? "—");
+    if (Array.isArray(f.v)) return `${nv(Math.hypot(...f.v))} ${f.c.unit} (${f.v.map((x) => nv(x, 2)).join(", ")})`;
     if (V.esFoS(f.c.id) && f.v >= 14.995) return "≥ 15";
-    return `${nv(f.v)} ${f.c.unidad}`;
+    return `${nv(f.v)} ${f.c.unit}`;
   };
-  const principales = ["fos", "fos_paredes", "fos_relleno", "u", "vm", "s1", "s3", "fase", "vf_relleno", "theta", "calidad"];
+  const principales = ["fos", "fos_walls", "fos_infill", "u", "vm", "s1", "s3", "phase", "vf_infill", "theta", "quality"];
   const filas = s.filas.filter((f) => principales.includes(f.c.id) || f.c.id === V.opc.campo);
   caja.innerHTML = `<button class="mini cerrar" id="sonda-cerrar" aria-label="Close">×</button>
-    <b>Point (${s.punto.map((x) => n1(x, 1)).join(", ")}) mm</b><dl class="datos">${filas.map((f) => `<dt>${esc(f.c.nombre)}</dt><dd>${val(f)}</dd>`).join("")}</dl>
+    <b>Point (${s.punto.map((x) => n1(x, 1)).join(", ")}) mm</b><dl class="datos">${filas.map((f) => `<dt>${esc(f.c.name)}</dt><dd>${val(f)}</dd>`).join("")}</dl>
     <p class="pista">Element ${ent(s.tet)}</p>`;
   caja.hidden = false;
 }
@@ -1019,7 +1019,7 @@ async function refrescaSelector() {
     + (ej.length ? `<optgroup label="Examples (copied as a new case)">${ej.map((n) => `<option value="ejemplo:${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>` : "");
 }
 function aplicaCaso(d) {
-  E.caso = d.name; E.project = d.project; E.gui = { anguloVecino: 15, anguloSemilla: 45, ...d.gui };
+  E.caso = d.name; E.project = d.project; E.gui = { neighbourAngle: 15, seedAngle: 45, ...d.gui };
   E.errors = d.errors; E.stl = d.stl; E.gcode = d.gcode; E.fileErrors = d.file_errors; E.mesh = d.mesh;
 }
 async function abreCaso(nombre) {
@@ -1171,7 +1171,7 @@ function controlVista(t) {
     }
     case "v-umb": {
       const [a, b] = V.rangoDatos();
-      const valor_ = V.esFoS() ? o.objetivo : V.info(o.campo).id === "calidad" ? 0.2 : +((a + b) / 2).toPrecision(3);
+      const valor_ = V.esFoS() ? o.objetivo : V.info(o.campo).id === "quality" ? 0.2 : +((a + b) / 2).toPrecision(3);
       V.poner({ umbral: { activo: t.checked, modo: o.umbral.modo, valor: o.umbral.activo ? o.umbral.valor : valor_ } }); break;
     }
     case "v-umbm": V.poner({ umbral: { ...o.umbral, modo: t.value } }); break;
@@ -1206,7 +1206,7 @@ document.addEventListener("input", (ev) => {
   const t = ev.target;
   if (VIVOS.includes(t.id)) return controlVista(t);
   if (t.id === "ang-v" || t.id === "ang-s") {
-    if (t.id === "ang-v") E.gui.anguloVecino = +t.value; else E.gui.anguloSemilla = +t.value;
+    if (t.id === "ang-v") E.gui.neighbourAngle = +t.value; else E.gui.seedAngle = +t.value;
     t.previousElementSibling.lastElementChild.textContent = `${t.value}°`;
     guardar();
   }

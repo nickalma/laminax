@@ -2,7 +2,7 @@
 optimization_report.py  —  Informe PDF de OPTIMIZACIÓN de relleno
 ==================================================================
 Informe de la optimización de relleno: envuelve el resultado de optimize.py
-(RESULTADOS/optimizacion.json + render/optimizacion.png) en un PDF profesional con la
+(RESULTADOS/optimization.json + render/optimization.png) en un PDF profesional con la
 marca LAMINAX: recomendación (relleno mínimo que cumple el FoS), antes/después de
 material y coste, la curva material↔FoS, la tabla del barrido y las notas de validez.
 
@@ -46,7 +46,7 @@ def _cab_pie(meta):
         canvas.setFont(I.F_TIT, 9); canvas.setFillColor(I.PETROL700)
         canvas.drawString(28 * mm, h - 14 * mm, "LAMINAX")
         canvas.setFont(I.F_MONO, 7.5); canvas.setFillColor(I.SLATE400)
-        canvas.drawRightString(w - 20 * mm, h - 14 * mm, str(meta.get("proyecto") or "")[:80])
+        canvas.drawRightString(w - 20 * mm, h - 14 * mm, str(meta.get("project") or "")[:80])
         canvas.setStrokeColor(I.LINE_300); canvas.setLineWidth(0.6)
         canvas.line(20 * mm, h - 17.5 * mm, w - 20 * mm, h - 17.5 * mm)
         canvas.line(20 * mm, 14 * mm, w - 20 * mm, 14 * mm)
@@ -58,22 +58,22 @@ def _cab_pie(meta):
 
 def construir(pdf_path, config, datos):
     E = I.estilos()
-    ident = config.get("informe", {})
-    fos_obj = datos.get("fos_objetivo", 1.0)
-    serie = datos.get("serie", [])
-    opt = datos.get("recomendado", datos.get("optimo"))     # el que se recomienda (imprimible)
-    minimo = datos.get("minimo", opt)                        # el mínimo estructural
-    coinciden = bool(datos.get("coinciden", True))
-    suelo_pct = datos.get("suelo_imprimible_pct")
-    m_base = datos.get("masa_impresa_g", 0.0)
-    pieza = datos.get("pieza", "—")
+    ident = config.get("report", {})
+    fos_obj = datos.get("target_fos", 1.0)
+    serie = datos.get("series", [])
+    opt = datos.get("recommended", datos.get("optimum"))     # el que se recomienda (imprimible)
+    minimo = datos.get("minimum", opt)                        # el mínimo estructural
+    coinciden = bool(datos.get("same_setting", True))
+    suelo_pct = datos.get("printable_floor_pct")
+    m_base = datos.get("printed_mass_g", 0.0)
+    pieza = datos.get("part", "—")
 
     def _dens_txt(s):
-        return (f"{s['densidad_infill_aprox_pct']:.0f}% (approx.)"
-                if s and s.get("densidad_infill_aprox_pct") else
-                (f"×{s['escala']:.2f} of the printed infill" if s else "—"))
+        return (f"{s['approx_infill_density_pct']:.0f}% (approx.)"
+                if s and s.get("approx_infill_density_pct") else
+                (f"×{s['scale']:.2f} of the printed infill" if s else "—"))
     def _fos_txt(s):
-        return "≥ 15" if (s and s.get("fos_saturado")) else (f"{s['fos']:.2f}" if s else "—")
+        return "≥ 15" if (s and s.get("fos_saturated")) else (f"{s['fos']:.2f}" if s else "—")
 
     def P(t, s="cuerpo"):
         return Paragraph(t, E[s])
@@ -95,15 +95,15 @@ def construir(pdf_path, config, datos):
 
     # ---- Recomendación (recuadro con acento ámbar) ----
     if opt:
-        ahorro = 100.0 * (m_base - opt["masa_g"]) / max(m_base, 1e-9)
+        ahorro = 100.0 * (m_base - opt["mass_g"]) / max(m_base, 1e-9)
         dens_txt = _dens_txt(opt)
         fos_txt = _fos_txt(opt)
         rec = (f"<b>Recommendation.</b> Print the part with an infill density of "
                f"<b>{dens_txt}</b>. It keeps a safety factor of <b>{fos_txt}</b> "
                + (f"(≥ {fos_obj:g}) and reduces the material from <b>{m_base:.1f} g</b> to "
-                  f"<b>{opt['masa_g']:.1f} g</b>, <b>{ahorro:.0f}% less</b>." if ahorro >= 0.5 else
+                  f"<b>{opt['mass_g']:.1f} g</b>, <b>{ahorro:.0f}% less</b>." if ahorro >= 0.5 else
                   f"(≥ {fos_obj:g}): the printed infill is already the lightest that meets the target "
-                  f"(<b>{opt['masa_g']:.1f} g</b>)."))
+                  f"(<b>{opt['mass_g']:.1f} g</b>)."))
         if not coinciden and minimo:
             suelo_str = f"{suelo_pct:g}%" if suelo_pct else "the printable limit"
             rec += (f" Structurally the part would meet the target with less infill "
@@ -128,14 +128,14 @@ def construir(pdf_path, config, datos):
     # ---- Antes / después ----
     if opt:
         def _dcol(s):
-            return (f"{s['densidad_infill_aprox_pct']:.0f}%" if s and s.get('densidad_infill_aprox_pct')
-                    else (f"×{s['escala']:.2f}" if s else "—"))
-        imp_dens = (f"{datos.get('densidad_impresa_aprox', 0)*100:.0f}% (printed)"
-                    if datos.get('densidad_impresa_aprox') else "printed")
+            return (f"{s['approx_infill_density_pct']:.0f}%" if s and s.get('approx_infill_density_pct')
+                    else (f"×{s['scale']:.2f}" if s else "—"))
+        imp_dens = (f"{datos.get('approx_printed_density', 0)*100:.0f}% (printed)"
+                    if datos.get('approx_printed_density') else "printed")
         if not coinciden and minimo:
             filas = [
                 ["Infill density", imp_dens, _dcol(minimo), _dcol(opt)],
-                ["Material mass", f"{m_base:.1f} g", f"{minimo['masa_g']:.1f} g", f"{opt['masa_g']:.1f} g"],
+                ["Material mass", f"{m_base:.1f} g", f"{minimo['mass_g']:.1f} g", f"{opt['mass_g']:.1f} g"],
                 ["Safety factor", "—", _fos_txt(minimo), _fos_txt(opt)],
             ]
             tabla = I.tabla_datos(filas, [I.ANCHO_UTIL * 0.34, I.ANCHO_UTIL * 0.22,
@@ -144,7 +144,7 @@ def construir(pdf_path, config, datos):
         else:
             filas = [
                 ["Infill density", imp_dens, _dcol(opt)],
-                ["Material mass", f"{m_base:.1f} g", f"{opt['masa_g']:.1f} g"],
+                ["Material mass", f"{m_base:.1f} g", f"{opt['mass_g']:.1f} g"],
                 ["Safety factor", "—", _fos_txt(opt)],
             ]
             tabla = I.tabla_datos(filas, [I.ANCHO_UTIL * 0.40, I.ANCHO_UTIL * 0.30, I.ANCHO_UTIL * 0.30],
@@ -154,7 +154,7 @@ def construir(pdf_path, config, datos):
                  tabla, Spacer(1, 5 * mm)]
 
     # ---- Curva ----
-    png = os.path.join(paths.RESULTADOS, "render", "optimizacion.png")
+    png = os.path.join(paths.RESULTADOS, "render", "optimization.png")
     if os.path.exists(png):
         flow += [I.imagen(png, ancho_mm=150),
                  Paragraph("Fig. 1 — Safety factor and mass against infill density.",
@@ -164,10 +164,10 @@ def construir(pdf_path, config, datos):
     # ---- Tabla del barrido ----
     filas = []
     for s in serie:
-        fos_c = "≥15" if s.get("fos_saturado") else (f"{s['fos']:.2f}" if s.get("fos") is not None else "no conv.")
-        dens = f"{s['densidad_infill_aprox_pct']:.0f}%" if s.get("densidad_infill_aprox_pct") else f"×{s['escala']:.2f}"
-        filas.append([f"×{s['escala']:.2f}", dens, f"{s['masa_g']:.1f} g", fos_c,
-                      "yes" if s.get("cumple") else "no"])
+        fos_c = "≥15" if s.get("fos_saturated") else (f"{s['fos']:.2f}" if s.get("fos") is not None else "no conv.")
+        dens = f"{s['approx_infill_density_pct']:.0f}%" if s.get("approx_infill_density_pct") else f"×{s['scale']:.2f}"
+        filas.append([f"×{s['scale']:.2f}", dens, f"{s['mass_g']:.1f} g", fos_c,
+                      "yes" if s.get("meets_target") else "no"])
     flow += [Paragraph("Full sweep", E["h2"]),
              I.tabla_datos(filas, [I.ANCHO_UTIL * 0.18, I.ANCHO_UTIL * 0.22, I.ANCHO_UTIL * 0.22,
                                    I.ANCHO_UTIL * 0.20, I.ANCHO_UTIL * 0.18],
@@ -192,8 +192,8 @@ def construir(pdf_path, config, datos):
     doc = SimpleDocTemplate(pdf_path, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
                             topMargin=22 * mm, bottomMargin=18 * mm)
     cp = _cab_pie(ident)
-    doc.title = f"{ident.get('proyecto') or pieza} — LAMINAX infill optimisation"
-    doc.author = ident.get("ingeniero") or "LAMINAX"
+    doc.title = f"{ident.get('project') or pieza} — LAMINAX infill optimisation"
+    doc.author = ident.get("engineer") or "LAMINAX"
     doc.build(flow, onFirstPage=cp, onLaterPages=cp, canvasmaker=I.CanvasNumerado)
 
 
@@ -205,13 +205,13 @@ def main():
 
     with open(os.path.join(AQUI, args.config)) as f:
         config = json.load(f)
-    opt_json = os.path.join(paths.RESULTADOS, "optimizacion.json")
+    opt_json = os.path.join(paths.RESULTADOS, "optimization.json")
     if not os.path.exists(opt_json):
         raise SystemExit(f"✗ {opt_json} does not exist. Run optimize.py first.")
     with open(opt_json) as f:
         datos = json.load(f)
 
-    pdf_path = os.path.join(paths.RESULTADOS, "informe_optimizacion.pdf")
+    pdf_path = os.path.join(paths.RESULTADOS, "optimization_report.pdf")
     print("LAMINAX — infill optimisation report")
     construir(pdf_path, config, datos)
     print(f"✓ Report written: {pdf_path}")

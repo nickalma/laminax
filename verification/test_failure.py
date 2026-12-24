@@ -87,7 +87,7 @@ def _stl_caja(ruta, a, b, c):
 def _corre(cfg_dict, tmp, mat):
     c = cfg_dict
     for k, n in (("output_report", "r.json"), ("output_xdmf", "r.xdmf"), ("output_pdf", "r.pdf")):
-        c["archivos"][k] = os.path.join(tmp, n)
+        c["files"][k] = os.path.join(tmp, n)
     ruta = os.path.join(tmp, "c.json")
     with open(ruta, "w") as f:
         json.dump(c, f)
@@ -95,8 +95,8 @@ def _corre(cfg_dict, tmp, mat):
         r = subprocess.run([sys.executable] + cmd, cwd=MOTOR, capture_output=True, text=True)
         if r.returncode != 0:
             raise RuntimeError((r.stderr or r.stdout)[-800:])
-    with open(c["archivos"]["output_report"]) as f:
-        return json.load(f)["resultados"]
+    with open(c["files"]["output_report"]) as f:
+        return json.load(f)["results"]
 
 
 def test_barra(comprobar, mat_ruta, ZT):
@@ -109,19 +109,19 @@ def test_barra(comprobar, mat_ruta, ZT):
         stl, gc = os.path.join(tmp, "b.stl"), os.path.join(tmp, "b.gcode")
         _stl_caja(stl, a, a, h)
         _gcode_bloque(gc, a, a, h, 1.0)
-        cfg = {"archivos": {"input_gcode": gc, "input_stl": stl},
-               "malla": {"orden_elemento": 2, "objetivo_malla_mm": 2.0, "rotacion_z_deg": 0},
-               "condiciones_contorno": {
-                   "anclajes": [{"nombre": "base", "tipo": "end", "cara": "Z_min"}],
-                   "fuerzas": [{"nombre": "tiro", "tipo": "end", "cara": "Z_max", "vector_N": [0, 0, F]}]}}
+        cfg = {"files": {"input_gcode": gc, "input_stl": stl},
+               "mesh": {"element_order": 2, "surface_edge_mm": 2.0, "rotation_z_deg": 0},
+               "boundary_conditions": {
+                   "supports": [{"name": "base", "type": "end", "face": "Z_min"}],
+                   "loads": [{"name": "tiro", "type": "end", "face": "Z_max", "vector_N": [0, 0, F]}]}}
         r = _corre(cfg, tmp, mat_ruta)
-        m = pv.read(os.path.join(tmp, "resultados.vtu"))
+        m = pv.read(os.path.join(tmp, "results.vtu"))
         z = m.cell_centers().points[:, 2]
-        centro = float(np.median(np.asarray(m.cell_data["Factor_Seguridad"])[(z > 25) & (z < 35)]))
+        centro = float(np.median(np.asarray(m.cell_data["Safety_Factor"])[(z > 25) & (z < 35)]))
     esperado = ZT * a * a / F
     comprobar(abs(centro / esperado - 1) < 0.02, f"bar, centre: FoS {centro:.3f}, analytical {esperado:.3f} (±2 %)")
-    comprobar(0.8 * esperado < r["factor_seguridad_minimo"] <= 1.01 * esperado,
-              f"bar, part: FoS {r['factor_seguridad_minimo']:.3f}, not above the analytical value")
+    comprobar(0.8 * esperado < r["safety_factor_min"] <= 1.01 * esperado,
+              f"bar, part: FoS {r['safety_factor_min']:.3f}, not above the analytical value")
 
 
 def test_fem():
@@ -134,7 +134,7 @@ def test_fem():
 
     mat_ruta = "materials/pla.json"
     mat = json.load(open(os.path.join(MOTOR, mat_ruta)))
-    ZT = mat["resistencias_rotura_MPa"]["Z_T"]
+    ZT = mat["strengths_MPa"]["Z_T"]
 
     test_barra(comprobar, mat_ruta, ZT)
 
@@ -147,12 +147,12 @@ def test_fem():
             stl, gc = os.path.join(tmp, "v.stl"), os.path.join(tmp, "v.gcode")
             _stl_caja(stl, L, B, H)
             _gcode_bloque(gc, L, B, H, rho)
-            cfg = {"archivos": {"input_gcode": gc, "input_stl": stl},
-                   "malla": {"orden_elemento": 2, "rotacion_z_deg": 0, **malla},
-                   "condiciones_contorno": {
-                       "anclajes": [{"nombre": "pared", "tipo": "end", "cara": "X_min"}],
-                       "fuerzas": [{"nombre": "punta", "tipo": "end", "cara": "X_max", "vector_N": [0, 0, -F]}]}}
-            return _corre(cfg, tmp, mat_ruta)["factor_seguridad_minimo"]
+            cfg = {"files": {"input_gcode": gc, "input_stl": stl},
+                   "mesh": {"element_order": 2, "rotation_z_deg": 0, **malla},
+                   "boundary_conditions": {
+                       "supports": [{"name": "pared", "type": "end", "face": "X_min"}],
+                       "loads": [{"name": "punta", "type": "end", "face": "X_max", "vector_N": [0, 0, -F]}]}}
+            return _corre(cfg, tmp, mat_ruta)["safety_factor_min"]
 
     fos = {f"{int(100 * r)} %": viga(r) for r in (1.0, 0.4, 0.2, 0.1)}
     v = list(fos.values())

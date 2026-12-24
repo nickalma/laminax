@@ -108,9 +108,9 @@ def leer(g, forma=(0, 0, 0)):
     c2 = RGI((cx, cy, cz), campo["c2"].reshape(campo["shape"]), bounds_error=False, fill_value=None)(q)[0]
     ang_pared = float(np.degrees(0.5 * np.arctan2(s2, c2)))
     detectado, _datos = clasificar_patron(p)
-    return {"w": w, "h": h, "pared": pared, "abajo": abajo, "arriba": arriba, "rho": info["rho_relleno"],
+    return {"w": w, "h": h, "pared": pared, "abajo": abajo, "arriba": arriba, "rho": info["infill_density"],
             "angulo_relleno": float(np.degrees(campo["theta_relleno"])), "angulo_pared": ang_pared,
-            "detectado": detectado, "declarado": detectar_patron(g), "masa": info["densidad_pieza"]}
+            "detectado": detectado, "declarado": detectar_patron(g), "masa": info["part_density"]}
 
 
 def _balance_relleno(g):
@@ -229,9 +229,9 @@ def test():
             # puntos sueltos al 94 % en los giros de los cordones). Con cada capa metida en una sola
             # rebanada de la rejilla había bandas enteras al 80 %.
             p1 = float(np.percentile(dens, 1))
-            comprobar(p1 > 0.95 and dens.min() > 0.92 and abs(info["densidad_pieza"] - 1) < 0.03,
+            comprobar(p1 > 0.95 and dens.min() > 0.92 and abs(info["part_density"] - 1) < 0.03,
                       f"adaptive layers ({alturas.min():.2f}-{alturas.max():.2f} mm), solid sphere: density "
-                      f"1st percentile {p1:.3f} (≥0.95), minimum {dens.min():.3f} (≥0.92), mass {info['densidad_pieza']:.3f}")
+                      f"1st percentile {p1:.3f} (≥0.95), minimum {dens.min():.3f} (≥0.92), mass {info['part_density']:.3f}")
         else:
             print("   -- CuraEngine is not installed: skipped")
     finally:

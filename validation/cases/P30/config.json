@@ -1,58 +1,58 @@
 {
-  "archivos": {
-    "input_gcode": "validation/cases/P30/probeta.gcode",
-    "input_stl": "validation/cases/viga_porter_2.55.stl",
-    "output_xdmf": "validation/cases/P30/resultados.xdmf",
-    "output_report": "validation/cases/P30/reporte.json",
-    "output_pdf": "validation/cases/P30/informe.pdf"
+  "files": {
+    "input_gcode": "validation/cases/P30/coupon.gcode",
+    "input_stl": "validation/cases/beam_porter_2.55.stl",
+    "output_xdmf": "validation/cases/P30/results.xdmf",
+    "output_report": "validation/cases/P30/report.json",
+    "output_pdf": "validation/cases/P30/report.pdf"
   },
-  "fabricacion": {
-    "densidad_g_cm3": 1.24,
-    "precio_filamento_eur_kg": 20.0,
-    "coste_maquina_eur_h": 0.5,
-    "coste_fijo_eur": 0.0,
-    "margen": 0.0
+  "manufacturing": {
+    "density_g_cm3": 1.24,
+    "filament_price_eur_kg": 20.0,
+    "machine_cost_eur_h": 0.5,
+    "fixed_cost_eur": 0.0,
+    "margin": 0.0
   },
-  "informe": {
-    "empresa": "LAMINAX",
-    "cliente": "Validación",
-    "proyecto": "Barra ISO 178 P30",
-    "referencia": "VAL-P30",
+  "report": {
+    "company": "LAMINAX",
+    "client": "Validation",
+    "project": "ISO 178 bar P30",
+    "reference": "VAL-P30",
     "revision": "A",
-    "ingeniero": "",
+    "engineer": "",
     "logo_path": "",
-    "fos_objetivo": 1.0
+    "target_fos": 1.0
   },
-  "malla": {
-    "orden_elemento": 2,
-    "objetivo_malla_mm": 0.7,
-    "res_material_mm": 0.5,
-    "escala_homogenizacion_mm": 3.0,
-    "suavizado_material_mm": 0.0,
-    "presupuesto_tets": 400000
+  "mesh": {
+    "element_order": 2,
+    "surface_edge_mm": 0.7,
+    "material_resolution_mm": 0.5,
+    "homogenization_scale_mm": 3.0,
+    "material_smoothing_mm": 0.0,
+    "max_tets": 400000
   },
-  "condiciones_impresion": {
-    "patron_infill": "grid"
+  "print_settings": {
+    "infill_pattern": "grid"
   },
-  "condiciones_contorno": {
-    "anclajes": [
+  "boundary_conditions": {
+    "supports": [
       {
-        "nombre": "Punzón",
-        "tipo": "region",
-        "triangulos": [
+        "name": "Punch",
+        "type": "region",
+        "triangles": [
           26,
           27
         ],
-        "union": {
-          "tipo": "ideal"
+        "joint": {
+          "type": "ideal"
         }
       }
     ],
-    "fuerzas": [
+    "loads": [
       {
-        "nombre": "Apoyo izquierdo",
-        "tipo": "region",
-        "triangulos": [
+        "name": "Left support",
+        "type": "region",
+        "triangles": [
           8,
           9
         ],
@@ -63,9 +63,9 @@
         ]
       },
       {
-        "nombre": "Apoyo derecho",
-        "tipo": "region",
-        "triangulos": [
+        "name": "Right support",
+        "type": "region",
+        "triangles": [
           40,
           41
         ],
@@ -77,8 +77,8 @@
       }
     ]
   },
-  "carga_termica": {
-    "activar": false,
-    "delta_T_Celsius": 0.0
+  "thermal_load": {
+    "enabled": false,
+    "delta_T_C": 0.0
   }
 }

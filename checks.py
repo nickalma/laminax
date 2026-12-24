@@ -215,7 +215,7 @@ def comprobar(p, carpeta, tets_previstos=None):
         errores.append("geometry.stl: the STL contains invalid coordinates (NaN or infinite)")
     else:
         dims_stl = tri.reshape(-1, 3).max(0) - tri.reshape(-1, 3).min(0)
-        info["stl_triangulos"], info["stl_mm"] = len(tri), dims_stl
+        info["stl_triangles"], info["stl_mm"] = len(tri), dims_stl
         abiertos, no_manifold = _bordes_abiertos(tri) if len(tri) < 2_000_000 else (0, 0)
         if abiertos or no_manifold:
             avisos.append(f"geometry.stl: the surface is not closed ({abiertos} open edges, {no_manifold} "
@@ -257,12 +257,12 @@ def comprobar(p, carpeta, tets_previstos=None):
     if len(g["herramientas"]) > 1:
         avisos.append(f"print.gcode: the part is printed with {len(g['herramientas'])} extruders "
                       f"({', '.join(sorted(g['herramientas']))}); all of them are analysed as the selected material.")
-    info["gcode_extrusiones"], info["gcode_capas"] = g["extrusiones"], len(g["capas_z"])
+    info["gcode_extrusions"], info["gcode_layers"] = g["extrusiones"], len(g["capas_z"])
     dims_g = g["max"] - g["min"]
     info["gcode_mm"] = dims_g
     zs = np.sort(np.fromiter(g["capas_z"], float))
     h_capa = float(np.median(np.diff(zs))) if len(zs) > 2 else 0.2
-    info["memoria_malla"] = estimar_memoria_malla(g["longitud_mm"], dims_g, h_capa)
+    info["memory_mesh"] = estimar_memoria_malla(g["longitud_mm"], dims_g, h_capa)
     if len(g["capas_z"]) < 3:
         avisos.append(f"print.gcode: only {len(g['capas_z'])} layers; is this the complete print?")
 
@@ -278,7 +278,7 @@ def comprobar(p, carpeta, tets_previstos=None):
             # proporciones de los ejes principales; el +0,05 absorbe que lo impreso son centros de cordón
             prop = np.max(np.abs(np.log((forma_g[2][1:] + 0.05) / (forma_stl[2][1:] + 0.05))))
             desajuste = max(desajuste, 1 / desajuste, float(np.exp(prop)))
-            info["escala_stl"] = k
+            info["stl_scale"] = k
             s, gg = np.sort(info["stl_mm"])[::-1], np.sort(dims_g)[::-1]
             if desajuste > 1.2:
                 errores.append(
@@ -298,10 +298,10 @@ def comprobar(p, carpeta, tets_previstos=None):
     m = p["mesh"]
     tets = tets_previstos or m["max_elements"] or NIVELES_MALLA[m["level"]][1]
     gdl, mem_solve = estimar_memoria(tets, m["element_order"])
-    mem_malla = info.get("memoria_malla", 0)
+    mem_malla = info.get("memory_mesh", 0)
     mem = max(mem_solve, mem_malla)        # el paso más caro: mallar (G-code grande) o resolver
     total = ram_total()
-    info["gdl_max"], info["memoria_max"], info["memoria_solve"] = gdl, mem, mem_solve
+    info["dof_max"], info["memory_max"], info["memory_solve"] = gdl, mem, mem_solve
     if total:
         paso = "reading the material from the G-code" if mem_malla > mem_solve else "the solve"
         remedio = ("The G-code is very long for this computer: analyse a smaller part or slice it with a "

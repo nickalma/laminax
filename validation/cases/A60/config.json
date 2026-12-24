@@ -1,55 +1,55 @@
 {
-  "archivos": {
-    "input_gcode": "validation/cases/A60/probeta.gcode",
-    "input_stl": "validation/cases/probeta_iso527.stl",
-    "output_xdmf": "validation/cases/A60/resultados.xdmf",
-    "output_report": "validation/cases/A60/reporte.json",
-    "output_pdf": "validation/cases/A60/informe.pdf"
+  "files": {
+    "input_gcode": "validation/cases/A60/coupon.gcode",
+    "input_stl": "validation/cases/coupon_iso527.stl",
+    "output_xdmf": "validation/cases/A60/results.xdmf",
+    "output_report": "validation/cases/A60/report.json",
+    "output_pdf": "validation/cases/A60/report.pdf"
   },
-  "fabricacion": {
-    "densidad_g_cm3": 1.24,
-    "precio_filamento_eur_kg": 20.0,
-    "coste_maquina_eur_h": 0.5,
-    "coste_fijo_eur": 0.0,
-    "margen": 0.0
+  "manufacturing": {
+    "density_g_cm3": 1.24,
+    "filament_price_eur_kg": 20.0,
+    "machine_cost_eur_h": 0.5,
+    "fixed_cost_eur": 0.0,
+    "margin": 0.0
   },
-  "informe": {
-    "empresa": "LAMINAX",
-    "cliente": "Validación",
-    "proyecto": "Probeta ISO 527-2 A60",
-    "referencia": "VAL-A60",
+  "report": {
+    "company": "LAMINAX",
+    "client": "Validation",
+    "project": "ISO 527-2 coupon A60",
+    "reference": "VAL-A60",
     "revision": "A",
-    "ingeniero": "",
+    "engineer": "",
     "logo_path": "",
-    "fos_objetivo": 1.0
+    "target_fos": 1.0
   },
-  "malla": {
-    "orden_elemento": 2,
-    "objetivo_malla_mm": 0.7,
-    "res_material_mm": 0.5,
-    "escala_homogenizacion_mm": 3.0,
-    "suavizado_material_mm": 0.0,
-    "presupuesto_tets": 400000
+  "mesh": {
+    "element_order": 2,
+    "surface_edge_mm": 0.7,
+    "material_resolution_mm": 0.5,
+    "homogenization_scale_mm": 3.0,
+    "material_smoothing_mm": 0.0,
+    "max_tets": 400000
   },
-  "condiciones_impresion": {
-    "patron_infill": "triangles"
+  "print_settings": {
+    "infill_pattern": "triangles"
   },
-  "condiciones_contorno": {
-    "anclajes": [
+  "boundary_conditions": {
+    "supports": [
       {
-        "nombre": "Mordaza fija",
-        "tipo": "end",
-        "cara": "X_min",
-        "union": {
-          "tipo": "ideal"
+        "name": "Fixed grip",
+        "type": "end",
+        "face": "X_min",
+        "joint": {
+          "type": "ideal"
         }
       }
     ],
-    "fuerzas": [
+    "loads": [
       {
-        "nombre": "Tracción",
-        "tipo": "end",
-        "cara": "X_max",
+        "name": "Tension",
+        "type": "end",
+        "face": "X_max",
         "vector_N": [
           400.0,
           0.0,
@@ -58,8 +58,8 @@
       }
     ]
   },
-  "carga_termica": {
-    "activar": false,
-    "delta_T_Celsius": 0.0
+  "thermal_load": {
+    "enabled": false,
+    "delta_T_C": 0.0
   }
 }

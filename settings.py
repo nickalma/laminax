@@ -10,7 +10,7 @@ Cada ajuste se define UNA vez aquí (tipo, unidad, valor por defecto, rango, niv
 De esta tabla salen la validación, los mensajes de error, la ayuda de la interfaz y la referencia de la
 documentación (`python laminax.py settings`).
 
-El motor sigue leyendo su configuración interna de siempre (archivos, malla, condiciones_contorno...).
+El motor sigue leyendo su configuración interna de siempre (files, mesh, boundary_conditions...).
 `a_config_motor()` traduce el proyecto a esa configuración y añade la sección `avanzado`, que sustituye
 a las antiguas variables de entorno LAMINAX_* (siguen valiendo como atajo de desarrollo: ver `avanzado()`).
 """
@@ -364,14 +364,14 @@ def cargar(ruta_proyecto, comprobar_archivos=True, solo_malla=False):
 def _region_motor(r):
     t = r["type"]
     if t == "faces":
-        d = {"tipo": "region", "triangulos": list(r["triangles"])}
+        d = {"type": "region", "triangles": list(r["triangles"])}
     elif t == "box":
         lo, hi = r["min"], r["max"]
-        d = {"tipo": "caja", "coords": [lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]]}
+        d = {"type": "box", "coords": [lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]]}
     elif t == "cylinder":
-        d = {"tipo": "cilindro", "centro": list(r["center"]), "radio": r["radius"], "eje": r["axis"].upper()}
+        d = {"type": "cylinder", "center": list(r["center"]), "radius": r["radius"], "axis": r["axis"].upper()}
     else:
-        d = {"tipo": "end", "cara": r["face"]}
+        d = {"type": "end", "face": r["face"]}
     if r.get("normal"):
         d["normal"] = r["normal"]
     return d
@@ -379,12 +379,7 @@ def _region_motor(r):
 
 def _union_motor(u):
     u = dict(u or {"type": "ideal"})
-    d = {"tipo": u.pop("type", "ideal")}
-    nombres = {"tensile_limit_MPa": "limite_traccion_MPa", "shear_limit_MPa": "limite_cortante_MPa",
-               "bearing_limit_MPa": "limite_aplastamiento_MPa", "shear_limit_N": "limite_cortante_N"}
-    for k, v in u.items():
-        d[nombres.get(k, k)] = v
-    return d
+    return {"type": "ideal", **u}
 
 
 def a_config_motor(p, carpeta_proyecto, carpeta_salida):
@@ -392,39 +387,39 @@ def a_config_motor(p, carpeta_proyecto, carpeta_salida):
     g, pr, m, s, r, cc = (p["geometry"], p["print"], p["mesh"], p["solver"], p["results"],
                           p["boundary_conditions"])
     nivel, tope = NIVELES_MALLA[m["level"]]
-    malla = {"orden_elemento": m["element_order"], "nivel_malla": nivel,
-             "presupuesto_tets": m["max_elements"] or tope,
-             "orientar_como_impresion": g["orient_as_printed"],
-             "res_gcode_mm": pr["gcode_resolution_mm"], "res_material_mm": pr["material_resolution_mm"],
-             "escala_homogenizacion_mm": pr["homogenization_scale_mm"]}
+    malla = {"element_order": m["element_order"], "mesh_level": nivel,
+             "max_tets": m["max_elements"] or tope,
+             "orient_as_printed": g["orient_as_printed"],
+             "gcode_resolution_mm": pr["gcode_resolution_mm"], "material_resolution_mm": pr["material_resolution_mm"],
+             "homogenization_scale_mm": pr["homogenization_scale_mm"]}
     if m["level"] == "custom":
-        malla["objetivo_malla_mm"] = m["surface_edge_mm"]
+        malla["surface_edge_mm"] = m["surface_edge_mm"]
     if g["rotation_z_deg"] is not None:
-        malla["rotacion_z_deg"] = g["rotation_z_deg"]
+        malla["rotation_z_deg"] = g["rotation_z_deg"]
     sal = lambda n: os.path.join(carpeta_salida, n)
     a0, a1, ar = pr["bridge_skin_law"]
     return {
-        "archivos": {"input_stl": resolver(g["stl"], carpeta_proyecto),
+        "files": {"input_stl": resolver(g["stl"], carpeta_proyecto),
                      "input_gcode": resolver(pr["gcode"], carpeta_proyecto),
-                     "output_report": sal("reporte_resultados.json"),
-                     "output_xdmf": sal("resultados_mecanicos.xdmf"), "output_pdf": sal("informe.pdf")},
-        "informe": {"proyecto": r["report_title"] or p["name"], "ingeniero": r["report_author"],
-                    "fos_objetivo": r["target_safety_factor"], "pdf": r["pdf_report"]},
-        "malla": malla,
-        "condiciones_impresion": {"patron_infill": "" if pr["infill_pattern"] == "auto" else pr["infill_pattern"]},
-        "condiciones_contorno": {
-            "anclajes": [{"nombre": c.get("name") or f"support {i + 1}", **_region_motor(c["region"]),
-                          "union": _union_motor(c.get("joint"))} for i, c in enumerate(cc["supports"])],
-            "fuerzas": [{"nombre": c.get("name") or f"load {i + 1}", **_region_motor(c["region"]),
+                     "output_report": sal("results_report.json"),
+                     "output_xdmf": sal("results.xdmf"), "output_pdf": sal("report.pdf")},
+        "report": {"project": r["report_title"] or p["name"], "engineer": r["report_author"],
+                    "target_fos": r["target_safety_factor"], "pdf": r["pdf_report"]},
+        "mesh": malla,
+        "print_settings": {"infill_pattern": "" if pr["infill_pattern"] == "auto" else pr["infill_pattern"]},
+        "boundary_conditions": {
+            "supports": [{"name": c.get("name") or f"support {i + 1}", **_region_motor(c["region"]),
+                          "joint": _union_motor(c.get("joint"))} for i, c in enumerate(cc["supports"])],
+            "loads": [{"name": c.get("name") or f"load {i + 1}", **_region_motor(c["region"]),
                          "vector_N": [float(x) for x in c["force_N"]]} for i, c in enumerate(cc["loads"])]},
-        "carga_termica": {"activar": cc["thermal"]["enabled"], "delta_T_Celsius": cc["thermal"]["delta_T_C"]},
-        "avanzado": {
-            "macizo": pr["treat_as_solid"], "escala_relleno": pr["infill_stiffness_scale"],
-            "ley_puentes": [a0, a1, ar] if pr["bridge_skin"] else None,
-            "precondicionador": "gamg" if s["method"] == "auto" else s["method"],
-            "max_iteraciones": s["max_iterations"], "limite_gdl_lu": s["direct_dof_limit"],
-            "limite_gdl_hypre": s["hypre_dof_limit"], "espacio_nulo": s["rigid_body_modes"],
-            "rigidez_minima": s["void_stiffness"], "monitor_ksp": s["show_residual"]},
+        "thermal_load": {"enabled": cc["thermal"]["enabled"], "delta_T_C": cc["thermal"]["delta_T_C"]},
+        "advanced": {
+            "treat_as_solid": pr["treat_as_solid"], "infill_stiffness_scale": pr["infill_stiffness_scale"],
+            "bridge_skin_law": [a0, a1, ar] if pr["bridge_skin"] else None,
+            "preconditioner": "gamg" if s["method"] == "auto" else s["method"],
+            "max_iterations": s["max_iterations"], "direct_dof_limit": s["direct_dof_limit"],
+            "hypre_dof_limit": s["hypre_dof_limit"], "rigid_body_modes": s["rigid_body_modes"],
+            "void_stiffness": s["void_stiffness"], "show_residual": s["show_residual"]},
     }
 
 
@@ -432,32 +427,32 @@ def a_config_motor(p, carpeta_proyecto, carpeta_salida):
 # Lectura de los ajustes avanzados desde el motor (sustituye a os.environ)
 # =============================================================================
 _ENTORNO = {   # clave interna -> (variable de entorno antigua, conversión)
-    "macizo": ("LAMINAX_FORCE_SOLID", lambda v: v == "1"),
-    "escala_relleno": ("LAMINAX_INFILL_SCALE", float),
-    "ley_puentes": ("LAMINAX_PUENTES", lambda v: None if v.strip() == "0"
+    "treat_as_solid": ("LAMINAX_FORCE_SOLID", lambda v: v == "1"),
+    "infill_stiffness_scale": ("LAMINAX_INFILL_SCALE", float),
+    "bridge_skin_law": ("LAMINAX_BRIDGES", lambda v: None if v.strip() == "0"
                     else [float(x) for x in v.split(",")]),
-    "precondicionador": ("LAMINAX_PC", str),
-    "max_iteraciones": ("LAMINAX_MAXIT", int),
-    "limite_gdl_lu": ("LAMINAX_LU_DOF_LIMIT", int),
-    "limite_gdl_hypre": ("LAMINAX_HYPRE_DOF_LIMIT", int),
-    "espacio_nulo": ("LAMINAX_NULLSPACE", lambda v: v == "1"),
-    "rigidez_minima": ("LAMINAX_RIGIDEZ_MINIMA", float),
-    "monitor_ksp": ("LAMINAX_KSP_MONITOR", lambda v: v == "1"),
+    "preconditioner": ("LAMINAX_PC", str),
+    "max_iterations": ("LAMINAX_MAXIT", int),
+    "direct_dof_limit": ("LAMINAX_LU_DOF_LIMIT", int),
+    "hypre_dof_limit": ("LAMINAX_HYPRE_DOF_LIMIT", int),
+    "rigid_body_modes": ("LAMINAX_NULLSPACE", lambda v: v == "1"),
+    "void_stiffness": ("LAMINAX_MIN_STIFFNESS", float),
+    "show_residual": ("LAMINAX_KSP_MONITOR", lambda v: v == "1"),
 }
 _DEFECTOS_AVANZADO = {
-    "macizo": False, "escala_relleno": 1.0, "ley_puentes": [0.6, 1.3, 23.0], "precondicionador": "gamg",
-    "max_iteraciones": 1000, "limite_gdl_lu": 250_000, "limite_gdl_hypre": 300_000, "espacio_nulo": True,
-    "rigidez_minima": 1e-6, "monitor_ksp": False,
+    "treat_as_solid": False, "infill_stiffness_scale": 1.0, "bridge_skin_law": [0.6, 1.3, 23.0], "preconditioner": "gamg",
+    "max_iterations": 1000, "direct_dof_limit": 250_000, "hypre_dof_limit": 300_000, "rigid_body_modes": True,
+    "void_stiffness": 1e-6, "show_residual": False,
 }
 
 
 def avanzado(config, clave):
     """Valor de un ajuste avanzado para el motor. Orden: variable de entorno LAMINAX_* (solo desarrollo)
-    > sección `avanzado` de la configuración > valor por defecto."""
+    > sección `advanced` de la configuración > valor por defecto."""
     var, conv = _ENTORNO[clave]
     if os.environ.get(var, "").strip():
         return conv(os.environ[var])
-    return (config or {}).get("avanzado", {}).get(clave, _DEFECTOS_AVANZADO[clave])
+    return (config or {}).get("advanced", {}).get(clave, _DEFECTOS_AVANZADO[clave])
 
 
 # =============================================================================

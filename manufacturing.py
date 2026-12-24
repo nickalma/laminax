@@ -54,7 +54,7 @@ def _suma_valores(txt):
 
 
 def leer_metadatos_gcode(gcode_file):
-    """Extrae (masa_g, volumen_cm3, tiempo_s) de los comentarios del slicer.
+    """Extrae (mass_g, volume_cm3, time_s) de los comentarios del slicer.
     Devuelve None en los que no encuentre."""
     masa_g = vol_cm3 = tiempo_s = None
     try:
@@ -81,18 +81,18 @@ def leer_metadatos_gcode(gcode_file):
 def peso_coste_tiempo(gcode_file, material_props=None, config=None):
     """Devuelve un dict con masa, volumen, tiempo y desglose de coste.
 
-    Parámetros configurables (config['fabricacion'] o defaults PLA):
-      densidad_g_cm3, precio_filamento_eur_kg, coste_maquina_eur_h,
-      coste_fijo_eur, margen (0.30 = +30 %).
+    Parámetros configurables (config['manufacturing'] o defaults PLA):
+      density_g_cm3, filament_price_eur_kg, machine_cost_eur_h,
+      fixed_cost_eur, margin (0.30 = +30 %).
     """
     material_props = material_props or {}
-    fab = (config or {}).get("fabricacion", {})
-    densidad = fab.get("densidad_g_cm3",
-                       material_props.get("densidad_g_cm3", 1.24))   # PLA típico
-    precio_kg = fab.get("precio_filamento_eur_kg", 20.0)
-    coste_maquina_h = fab.get("coste_maquina_eur_h", 0.50)           # amortización + luz
-    coste_fijo = fab.get("coste_fijo_eur", 0.0)                      # preparación/acabado
-    margen = fab.get("margen", 0.0)                                  # beneficio
+    fab = (config or {}).get("manufacturing", {})
+    densidad = fab.get("density_g_cm3",
+                       material_props.get("density_g_cm3", 1.24))   # PLA típico
+    precio_kg = fab.get("filament_price_eur_kg", 20.0)
+    coste_maquina_h = fab.get("machine_cost_eur_h", 0.50)           # amortización + luz
+    coste_fijo = fab.get("fixed_cost_eur", 0.0)                      # preparación/acabado
+    margen = fab.get("margin", 0.0)                                  # beneficio
 
     masa_g, vol_cm3, tiempo_s = leer_metadatos_gcode(gcode_file)
 
@@ -115,22 +115,22 @@ def peso_coste_tiempo(gcode_file, material_props=None, config=None):
     total = subtotal * (1.0 + margen)
 
     return {
-        "fuente_datos": fuente,
-        "masa_g": round(masa_g, 2),
-        "volumen_cm3": round(vol_cm3, 2),
-        "densidad_g_cm3": densidad,
-        "tiempo_s": tiempo_s,
-        "tiempo_legible": _fmt_tiempo(tiempo_s),
-        "coste": {
+        "data_source": fuente,
+        "mass_g": round(masa_g, 2),
+        "volume_cm3": round(vol_cm3, 2),
+        "density_g_cm3": densidad,
+        "time_s": tiempo_s,
+        "time_text": _fmt_tiempo(tiempo_s),
+        "cost": {
             "material_eur": round(coste_material, 2),
-            "maquina_eur": round(coste_tiempo, 2),
-            "fijo_eur": round(coste_fijo, 2),
-            "margen_pct": round(margen * 100, 1),
+            "machine_eur": round(coste_tiempo, 2),
+            "fixed_eur": round(coste_fijo, 2),
+            "margin_pct": round(margen * 100, 1),
             "total_eur": round(total, 2),
         },
-        "parametros": {
-            "precio_filamento_eur_kg": precio_kg,
-            "coste_maquina_eur_h": coste_maquina_h,
+        "parameters": {
+            "filament_price_eur_kg": precio_kg,
+            "machine_cost_eur_h": coste_maquina_h,
         },
     }
 

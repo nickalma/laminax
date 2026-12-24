@@ -46,14 +46,14 @@ def test():
         caso = {"material": "ender3", "geom": "astm_iv", "patron": "grid", "relleno": 100}
         stl = os.path.join(tmp, "probeta.stl")
         L.probeta_stl(stl, "astm_iv")
-        gcode = os.path.join(tmp, "probeta.gcode")
+        gcode = os.path.join(tmp, "coupon.gcode")
         L.laminar_caso(caso, stl, gcode)
         cfg = os.path.relpath(L.config_caso("T17", caso, stl, gcode, tmp), MOTOR)
         salida = os.path.relpath(os.path.join(tmp, "pla_cal.json"), MOTOR)
-        plan = {"material_base": L.MAT, "salida_material": salida,
-                "ensayos": [{"id": "A1", "fase": "A", "grupo": "plano", "config": cfg, "fuerza_rotura_N": F_MEDIDA},
-                            {"id": "C1", "fase": "C", "config": cfg, "fuerza_rotura_N": F_MEDIDA}]}
-        ensayos = os.path.join(tmp, "ensayos.json")
+        plan = {"base_material": L.MAT, "output_material": salida,
+                "tests": [{"id": "A1", "phase": "A", "group": "flat", "config": cfg, "failure_load_N": F_MEDIDA},
+                            {"id": "C1", "phase": "C", "config": cfg, "failure_load_N": F_MEDIDA}]}
+        ensayos = os.path.join(tmp, "tests.json")
         with open(ensayos, "w") as f:
             json.dump(plan, f)
         r = subprocess.run([sys.executable, "calibrate.py", "--tests", ensayos], cwd=MOTOR,
@@ -65,18 +65,18 @@ def test():
             base = json.load(f)
         with open(os.path.join(MOTOR, salida)) as f:
             cal = json.load(f)
-        with open(os.path.join(paths.RESULTADOS, "calibracion_reporte.json")) as f:
+        with open(os.path.join(paths.RESULTADOS, "calibration_report.json")) as f:
             rep = json.load(f)
-        c = rep["fase_C"][0]
+        c = rep["phase_C"][0]
         comprobar(abs(c["error_pct"]) <= 1.0,
-                  f"failure predicted with the calibrated material: {c['F_rotura_predicha_N']:.0f} N "
+                  f"failure predicted with the calibrated material: {c['predicted_failure_load_N']:.0f} N "
                   f"(measured {F_MEDIDA:.0f} N, error {c['error_pct']:+.1f} %)")
-        Rb, Rc = base["resistencias_rotura_MPa"], cal["resistencias_rotura_MPa"]
+        Rb, Rc = base["strengths_MPa"], cal["strengths_MPa"]
         ks = [Rc[k] / Rb[k] for k in ("X_T", "X_C", "Y_T", "Y_C", "S_XY")]
         comprobar(max(ks) - min(ks) < 0.002 * max(ks), f"a single in-plane factor: {ks[0]:.3f}")
         comprobar(all(Rc[k] == Rb[k] for k in ("Z_T", "Z_C", "S_XZ", "S_YZ")), "the Z strengths are left alone")
-        comprobar(cal["material_filamento"] == base["material_filamento"], "the moduli are left alone")
-        comprobar(cal["_procedencia"]["metodo"] == "calibrado", "the material is marked as calibrated")
+        comprobar(cal["filament"] == base["filament"], "the moduli are left alone")
+        comprobar(cal["_provenance"]["method"] == "calibrated", "the material is marked as calibrated")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f"\n   {'✅ PASS' if ok else '❌ FAIL'}")

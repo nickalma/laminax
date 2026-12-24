@@ -76,9 +76,9 @@ Results go to `.work/projects/<name>/` (or `results.output_dir`):
 
 | File | What it is |
 |---|---|
-| `informe.pdf` | the report |
-| `reporte_resultados.json` | every number in the report, with the warnings |
-| `resultados.vtu`, `resultados_mecanicos.xdmf` | fields for ParaView |
+| `report.pdf` | the report |
+| `results_report.json` | every number in the report, with the warnings |
+| `results.vtu`, `results.xdmf` | fields for ParaView |
 | `render/` | the pictures used in the report |
 
 ## 5. Reading the results
@@ -118,8 +118,8 @@ The weak point of a printed part, the bond between layers, depends on your filam
 settings. A few tensile coupons of your own fix that:
 
 ```bash
-python calibrate.py --template                      # writes calibration/ensayos.json to fill in
-python calibrate.py --tests calibration/ensayos.json  # fits the strengths and writes a material
+python calibrate.py --template                      # writes calibration/tests.json to fill in
+python calibrate.py --tests calibration/tests.json  # fits the strengths and writes a material
 ```
 
 Coupons printed flat set the in-plane strengths; coupons printed standing set the strengths between

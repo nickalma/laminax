@@ -103,31 +103,31 @@ def barra_stl(ruta):
 def config_caso(clave, c, stl, gcode, carpeta, region):
     rel = lambda r: os.path.relpath(r, MOTOR)
     cfg = {
-        "archivos": {
+        "files": {
             "input_gcode": rel(gcode), "input_stl": rel(stl),
-            "output_xdmf": rel(os.path.join(carpeta, "resultados.xdmf")),
-            "output_report": rel(os.path.join(carpeta, "reporte.json")),
-            "output_pdf": rel(os.path.join(carpeta, "informe.pdf")),
+            "output_xdmf": rel(os.path.join(carpeta, "results.xdmf")),
+            "output_report": rel(os.path.join(carpeta, "report.json")),
+            "output_pdf": rel(os.path.join(carpeta, "report.pdf")),
         },
-        "fabricacion": {"densidad_g_cm3": 1.24, "precio_filamento_eur_kg": 20.0, "coste_maquina_eur_h": 0.5,
-                        "coste_fijo_eur": 0.0, "margen": 0.0},
-        "informe": {"empresa": "LAMINAX", "cliente": "Validación", "proyecto": f"Barra ISO 178 {clave}",
-                    "referencia": f"VAL-{clave}", "revision": "A", "ingeniero": "", "logo_path": "",
-                    "fos_objetivo": 1.0},
-        "malla": {"orden_elemento": 2, "objetivo_malla_mm": 0.7, "res_material_mm": 0.5,
-                  "escala_homogenizacion_mm": 3.0, "suavizado_material_mm": 0.0, "presupuesto_tets": 400000},
-        "condiciones_impresion": {"patron_infill": c["patron"]},
-        "condiciones_contorno": {
-            "anclajes": [{"nombre": "Punzón", "tipo": "region", "triangulos": region["carga"],
-                          "union": {"tipo": "ideal"}}],
-            "fuerzas": [
-                {"nombre": "Apoyo izquierdo", "tipo": "region", "triangulos": region["apoyo_izq"],
+        "manufacturing": {"density_g_cm3": 1.24, "filament_price_eur_kg": 20.0, "machine_cost_eur_h": 0.5,
+                        "fixed_cost_eur": 0.0, "margin": 0.0},
+        "report": {"company": "LAMINAX", "client": "Validation", "project": f"ISO 178 bar {clave}",
+                    "reference": f"VAL-{clave}", "revision": "A", "engineer": "", "logo_path": "",
+                    "target_fos": 1.0},
+        "mesh": {"element_order": 2, "surface_edge_mm": 0.7, "material_resolution_mm": 0.5,
+                  "homogenization_scale_mm": 3.0, "material_smoothing_mm": 0.0, "max_tets": 400000},
+        "print_settings": {"infill_pattern": c["patron"]},
+        "boundary_conditions": {
+            "supports": [{"name": "Punch", "type": "region", "triangles": region["carga"],
+                          "joint": {"type": "ideal"}}],
+            "loads": [
+                {"name": "Left support", "type": "region", "triangles": region["apoyo_izq"],
                  "vector_N": [0.0, 0.0, FUERZA_N / 2]},
-                {"nombre": "Apoyo derecho", "tipo": "region", "triangulos": region["apoyo_der"],
+                {"name": "Right support", "type": "region", "triangles": region["apoyo_der"],
                  "vector_N": [0.0, 0.0, FUERZA_N / 2]},
             ],
         },
-        "carga_termica": {"activar": False, "delta_T_Celsius": 0.0},
+        "thermal_load": {"enabled": False, "delta_T_C": 0.0},
     }
     ruta = os.path.join(carpeta, "config.json")
     with open(ruta, "w") as f:
@@ -137,11 +137,11 @@ def config_caso(clave, c, stl, gcode, carpeta, region):
 
 def medir(carpeta):
     from web_export import leer
-    with open(os.path.join(carpeta, "reporte.json")) as f:
+    with open(os.path.join(carpeta, "report.json")) as f:
         rep = json.load(f)
-    _, a = leer(os.path.join(carpeta, "resultados_web.bin"))
-    X = a["puntos"].reshape(-1, 3).astype(float)
-    u = a["campo:u"].reshape(-1, 3).astype(float)
+    _, a = leer(os.path.join(carpeta, "results_web.bin"))
+    X = a["points"].reshape(-1, 3).astype(float)
+    u = a["field:u"].reshape(-1, 3).astype(float)
     xc = 0.5 * (X[:, 0].min() + X[:, 0].max())
     abajo = X[:, 2] < X[:, 2].min() + 0.05
 
@@ -152,14 +152,14 @@ def medir(carpeta):
     delta = apoyos - uz(xc, 1.2)
     E_f = LUZ ** 3 * FUERZA_N / (4 * B * H ** 3 * delta) / 1000
     sigma = 3 * FUERZA_N * LUZ / (2 * B * H ** 2)
-    r = rep["resultados"]
+    r = rep["results"]
     return {
         "delta_mm": delta, "E_f_GPa": E_f, "sigma_nominal_MPa": sigma,
-        "fos": r["factor_seguridad_estructural"], "sigma_f_MPa": sigma * r["factor_seguridad_estructural"],
-        "fos_paredes": r.get("factor_seguridad_paredes_pieles"), "fos_relleno": r.get("factor_seguridad_relleno"),
-        "saturado": r.get("factor_seguridad_saturado"),
-        "n_tets": rep["modelo"]["n_elementos"], "h_mm": rep["modelo"]["tamano_elemento_mm"],
-        "equilibrio_pct": rep["verificacion_equilibrio"]["error_relativo_pct"],
+        "fos": r["safety_factor_structural"], "sigma_f_MPa": sigma * r["safety_factor_structural"],
+        "fos_walls": r.get("safety_factor_walls_skins"), "fos_infill": r.get("safety_factor_infill"),
+        "saturated": r.get("safety_factor_saturated"),
+        "n_tets": rep["model"]["n_elements"], "h_mm": rep["model"]["element_size_mm"],
+        "equilibrium_error_pct": rep["equilibrium_check"]["relative_error_pct"],
     }
 
 
@@ -167,9 +167,9 @@ def correr(clave):
     c = CASOS[clave]
     carpeta = os.path.join(TRABAJO, clave)
     os.makedirs(carpeta, exist_ok=True)
-    stl = os.path.join(TRABAJO, "barra_iso178.stl")
+    stl = os.path.join(TRABAJO, "bar_iso178.stl")
     region = barra_stl(stl)
-    gcode = os.path.join(carpeta, "probeta.gcode")
+    gcode = os.path.join(carpeta, "coupon.gcode")
     laminar_caso(c, stl, gcode)
     cfg = config_caso(clave, c, stl, gcode, carpeta, region)
     t = time.perf_counter()
@@ -178,25 +178,25 @@ def correr(clave):
                            cwd=MOTOR, stdout=log, stderr=subprocess.STDOUT)
     if r.returncode != 0:
         raise SystemExit(f"❌ {clave}: the analysis failed (see {carpeta}/log.txt)")
-    m = medir(carpeta) | {"segundos": round(time.perf_counter() - t)}
-    with open(os.path.join(carpeta, "measured.json"), "w") as f:
+    m = medir(carpeta) | {"seconds": round(time.perf_counter() - t)}
+    with open(os.path.join(carpeta, "predicted.json"), "w") as f:
         json.dump(m, f, indent=2)
     print(f"   {clave}: E_f {m['E_f_GPa']:.2f} GPa, σ_f {m['sigma_f_MPa']:.1f} MPa, {m['n_tets']:,} tets, "
-          f"{m['segundos']} s")
+          f"{m['seconds']} s")
     return m
 
 
 def tabla():
     res = {}
     for k in CASOS:
-        ruta = os.path.join(TRABAJO, k, "measured.json")
+        ruta = os.path.join(TRABAJO, k, "predicted.json")
         if os.path.exists(ruta):
             with open(ruta) as f:
                 res[k] = json.load(f)
     filas = filas_comparacion(CASOS, res, lambda c: "F100", lambda m: m["E_f_GPa"],
                               lambda m: m["sigma_nominal_MPa"])
     with open(os.path.join(AQUI, "results_bending.json"), "w") as f:
-        json.dump({"fuerza_N": FUERZA_N, "luz_mm": LUZ, "material": MAT, "filas": filas}, f, indent=2,
+        json.dump({"force_N": FUERZA_N, "span_mm": LUZ, "material": MAT, "rows": filas}, f, indent=2,
                   ensure_ascii=False)
     imprimir(filas)
     return filas
@@ -206,14 +206,14 @@ def figura(filas):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    por = {f["caso"]: f for f in filas}
+    por = {f["case"]: f for f in filas}
     colores = {"TR": "#2b6cb0", "GR": "#c05621", "GY": "#2f855a"}
     fig, ejes = plt.subplots(1, 2, figsize=(9, 3.6), constrained_layout=True)
     for ax, (clave, titulo) in zip(ejes, (("E", "Bending: E_f / E_f(100 %)"), ("Rm", "Bending: σ_f / σ_f(100 %)"))):
         rel = [20, 40, 60, 80, 100]
         for p, col in colores.items():
             ks = [f"F_{p}{r}" for r in rel[:-1]] + ["F100"]
-            ax.plot(rel, [por[k][f"{clave}_rel_medido"] for k in ks], "o-", color=col, label=f"{p} measured")
+            ax.plot(rel, [por[k][f"{clave}_rel_measured"] for k in ks], "o-", color=col, label=f"{p} measured")
             ax.plot(rel, [por[k][f"{clave}_rel_pred"] for k in ks], "s--", color=col, alpha=0.7,
                     label=f"{p} LAMINAX")
         ax.set_title(titulo, fontsize=10)

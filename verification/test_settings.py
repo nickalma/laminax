@@ -34,14 +34,14 @@ def test():
               "the template validates and gets the default values")
 
     c = A.a_config_motor(p, "/proyecto", "/salida")
-    comprueba(c["archivos"]["input_stl"] == "/proyecto/part.stl"
-              and c["archivos"]["output_report"].startswith("/salida"), "paths relative to the project")
-    comprueba(c["malla"]["nivel_malla"] == 3 and c["malla"]["presupuesto_tets"] == 150_000,
+    comprueba(c["files"]["input_stl"] == "/proyecto/part.stl"
+              and c["files"]["output_report"].startswith("/salida"), "paths relative to the project")
+    comprueba(c["mesh"]["mesh_level"] == 3 and c["mesh"]["max_tets"] == 150_000,
               "mesh.level normal -> level 3, 150k elements")
-    comprueba(c["condiciones_contorno"]["anclajes"][0]["tipo"] == "end"
-              and c["condiciones_contorno"]["fuerzas"][0]["vector_N"] == [0.0, 0.0, -100.0],
+    comprueba(c["boundary_conditions"]["supports"][0]["type"] == "end"
+              and c["boundary_conditions"]["loads"][0]["vector_N"] == [0.0, 0.0, -100.0],
               "supports and loads in the engine format")
-    comprueba(A.avanzado(c, "ley_puentes") == [0.6, 1.3, 23.0] and A.avanzado(c, "precondicionador") == "gamg",
+    comprueba(A.avanzado(c, "bridge_skin_law") == [0.6, 1.3, 23.0] and A.avanzado(c, "preconditioner") == "gamg",
               "default advanced settings")
 
     q = copy.deepcopy(base)
@@ -49,13 +49,13 @@ def test():
     q["solver"] = {"method": "lu", "max_iterations": 50}
     q["boundary_conditions"]["supports"][0]["region"] = {"type": "box", "min": [0, 0, 0], "max": [1, 2, 3]}
     c = A.a_config_motor(A.validar(q, comprobar_archivos=False), "/p", "/s")
-    comprueba(A.avanzado(c, "ley_puentes") is None and A.avanzado(c, "precondicionador") == "lu"
-              and A.avanzado(c, "max_iteraciones") == 50, "the project's advanced settings reach the engine")
-    comprueba(c["condiciones_contorno"]["anclajes"][0]["coords"] == [0, 1, 0, 2, 0, 3],
+    comprueba(A.avanzado(c, "bridge_skin_law") is None and A.avanzado(c, "preconditioner") == "lu"
+              and A.avanzado(c, "max_iterations") == 50, "the project's advanced settings reach the engine")
+    comprueba(c["boundary_conditions"]["supports"][0]["coords"] == [0, 1, 0, 2, 0, 3],
               "box min/max -> coords [x0, x1, y0, y1, z0, z1]")
 
     os.environ["LAMINAX_MAXIT"] = "7"
-    comprueba(A.avanzado(c, "max_iteraciones") == 7, "the environment variable still works for development")
+    comprueba(A.avanzado(c, "max_iterations") == 7, "the environment variable still works for development")
     del os.environ["LAMINAX_MAXIT"]
 
     # Errores: todos a la vez, en inglés, con la ruta del ajuste

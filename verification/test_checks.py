@@ -44,7 +44,7 @@ def test():
         return comprobar(settings.validar(p, t), t)
 
     e, a, info = caso()
-    comprueba(not e and not a and info["gcode_capas"] == 30, f"the good part passes without warnings ({info['gcode_capas']} layers)")
+    comprueba(not e and not a and info["gcode_layers"] == 30, f"the good part passes without warnings ({info['gcode_layers']} layers)")
     comprueba(abs(info["stl_mm"][0] - 60) < 1e-6 and abs(info["gcode_mm"][0] - 59.2) < 0.5, "dimensions of the STL and of what is printed")
 
     e, _, _ = caso(print={"gcode": "otra.gcode"})
@@ -137,9 +137,9 @@ def test():
               "run stops with code 2, no traceback")
 
     # Un error dentro del motor: mensaje corto y el detalle en last_error.log
-    cfg = {"archivos": {"input_stl": os.path.join(t, "viga.stl"), "input_gcode": os.path.join(t, "corto.gcode"),
+    cfg = {"files": {"input_stl": os.path.join(t, "viga.stl"), "input_gcode": os.path.join(t, "corto.gcode"),
                         "output_report": os.path.join(t, "r.json"), "output_xdmf": os.path.join(t, "r.xdmf")},
-           "malla": {}}
+           "mesh": {}}
     with open(os.path.join(t, "c.json"), "w") as f:
         json.dump(cfg, f)
     r = subprocess.run([sys.executable, "prepare_part.py", "--config", os.path.join(t, "c.json")], cwd=MOTOR,

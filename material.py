@@ -292,13 +292,13 @@ FAMILIAS_RELLENO = {"rectilinear": 1, "grid": 2}
 # de cada punto al apoyo. El tope de 0,6 es el mayor valor que cubren los ensayos (puente de 24 mm):
 # sin él, un voladizo largo arrastraría la pérdida a todas las capas de encima.
 # La ley se cambia o se desactiva en el proyecto (print.bridge_skin, print.bridge_skin_law); la variable
-# LAMINAX_PUENTES="a0,a1,a_r" (o =0) sigue valiendo como atajo de desarrollo. Ver ajustes.avanzado().
+# LAMINAX_BRIDGES="a0,a1,a_r" (o =0) sigue valiendo como atajo de desarrollo. Ver ajustes.avanzado().
 PUENTE_A0_MM, PUENTE_A1_MM, PUENTE_AR_MM = 0.6, 1.3, 23.0
 
 
 def _ley_puentes(config=None):
     from settings import avanzado
-    v = avanzado(config, "ley_puentes")
+    v = avanzado(config, "bridge_skin_law")
     return tuple(float(x) for x in v) if v else None
 
 
@@ -528,8 +528,8 @@ def mapa_material(puntos, vertices, tets, w, h, escala_homogenizacion_mm=3.0, re
         return tuple(np.clip(f(X), 0.0, 1.0) for f in interp)
 
     info = {
-        "densidad_pieza": float(vol.sum()) / max(vol_pieza, 1e-9),
-        "rho_relleno": float(np.median(rho[region])) if region.any() else float("nan"),
+        "part_density": float(vol.sum()) / max(vol_pieza, 1e-9),
+        "infill_density": float(np.median(rho[region])) if region.any() else float("nan"),
         "vol_pieza_mm3": vol_pieza, "res_mm": dx, "ventana_relleno_mm": L_rho,
         "piel_en_puente": frac_puente,
     }

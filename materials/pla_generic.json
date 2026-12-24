@@ -1,7 +1,7 @@
 {
-    "nombre": "Generic PLA",
-    "densidad_g_cm3": 1.24,
-    "material_filamento": {
+    "name": "Generic PLA",
+    "density_g_cm3": 1.24,
+    "filament": {
         "E_xyz": [
             1350.0,
             1350.0,
@@ -23,7 +23,7 @@
             0.0001
         ]
     },
-    "parametros_infill": {
+    "infill_parameters": {
         "Grid": {
             "C_xy": 1.0,
             "n_xy": 2.0,
@@ -49,7 +49,7 @@
             "n_shear": 3.0
         }
     },
-    "resistencias_rotura_MPa": {
+    "strengths_MPa": {
         "X_T": 38.0,
         "X_C": 55.0,
         "Y_T": 38.0,
@@ -60,9 +60,9 @@
         "S_YZ": 20.0,
         "S_XZ": 25.0
     },
-    "_procedencia": {
-        "metodo": "valores redondos orientativos",
-        "fuente_principal": "ninguna: no es un filamento concreto",
-        "por_que": "Material de prueba para los tests analíticos (T20). Para analizar piezas usa pla.json, que cita sus fuentes."
+    "_provenance": {
+        "method": "round indicative values",
+        "main_source": "none: this is not a specific filament",
+        "why": "Test material for the analytical tests (T20). To analyse parts use pla.json, which cites its sources."
     }
 }

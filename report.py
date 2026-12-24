@@ -128,7 +128,7 @@ def _recortar(png, borde=14):
 # =============================================================================
 def _factor_warp(grid):
     diag = float(np.linalg.norm(np.ptp(grid.points, axis=0)))
-    u = grid.point_data.get("Desplazamiento_mm")
+    u = grid.point_data.get("Displacement_mm")
     dmax = float(np.linalg.norm(u, axis=1).max()) if u is not None else 0.0
     return 0.0 if dmax < 1e-12 else 0.08 * diag / dmax
 
@@ -140,7 +140,7 @@ def _vista(pl, vista):
 
 def _plot(grid, escalares, titulo, png, cmap, deformar=False, clim=None,
           vista="iso", foco=None, zoom=1.0, marcador=None):
-    g = grid.warp_by_vector("Desplazamiento_mm", factor=_factor_warp(grid)) \
+    g = grid.warp_by_vector("Displacement_mm", factor=_factor_warp(grid)) \
         if (deformar and _factor_warp(grid)) else grid
     pl = pv.Plotter(off_screen=True, window_size=[1280, 860])
     pl.set_background("white")
@@ -184,17 +184,17 @@ def _region_mask(cond, centers, b, diag, normales=None):
     para colorear/poner flechas sin z-fighting (el método antiguo moteaba con tets de volumen).
     Si la condición tiene 'normal' (p.ej. '+Y') y se pasan las normales de celda, se queda
     SOLO con la cara que mira en esa dirección (igual que el solver: el suelo de la cuna)."""
-    if cond.get("tipo") == "region":
+    if cond.get("type") == "region":
         from regions import MarcoSTL, en_region
-        return en_region(cond["triangulos"], cond["stl"], MarcoSTL.desde_dict(cond["marco_stl"]), centers, normales)
-    if cond.get("tipo") == "caja" and cond.get("coords"):
+        return en_region(cond["triangles"], cond["stl"], MarcoSTL.desde_dict(cond["stl_frame"]), centers, normales)
+    if cond.get("type") == "box" and cond.get("coords"):
         c = cond["coords"]
         xlo, xhi = sorted(c[0:2]); ylo, yhi = sorted(c[2:4]); zlo, zhi = sorted(c[4:6])
         m = ((centers[:, 0] >= xlo) & (centers[:, 0] <= xhi) &
              (centers[:, 1] >= ylo) & (centers[:, 1] <= yhi) &
              (centers[:, 2] >= zlo) & (centers[:, 2] <= zhi))
     else:
-        info = _plano_cara(cond.get("cara"), b)
+        info = _plano_cara(cond.get("face"), b)
         if info:
             pt, ax = info
             m = np.abs(centers[:, ax] - pt[ax]) < max(2.0, 0.012 * diag)   # solo la cara
@@ -211,19 +211,19 @@ def _region_mask(cond, centers, b, diag, normales=None):
 
 def _loc(cond):
     """Descripción corta de DÓNDE se aplica una condición (para la tabla del caso de carga)."""
-    if cond.get("cara"):
-        return cond["cara"]
-    if cond.get("tipo") == "region":
+    if cond.get("face"):
+        return cond["face"]
+    if cond.get("type") == "region":
         return "picked faces"
-    if cond.get("tipo") == "caja" and cond.get("coords"):
+    if cond.get("type") == "box" and cond.get("coords"):
         c = cond["coords"]
         cara_n = f", facing {cond['normal']}" if cond.get("normal") else ""
         return (f"box X[{min(c[0],c[1]):.0f},{max(c[0],c[1]):.0f}] "
                 f"Y[{min(c[2],c[3]):.0f},{max(c[2],c[3]):.0f}] "
                 f"Z[{min(c[4],c[5]):.0f},{max(c[4],c[5]):.0f}]{cara_n}")
-    if cond.get("tipo") == "cilindro":
+    if cond.get("type") == "cylinder":
         return "cylinder (e.g. bolt hole)"
-    return cond.get("tipo") or "—"
+    return cond.get("type") or "—"
 
 
 def _render_setup(grid, anclajes, fuerzas, png):
@@ -315,11 +315,11 @@ def renderizar(grid, out_dir, crit=None, anclajes=None, fuerzas=None):
     pl = pv.Plotter(off_screen=True, window_size=[1400, 900])
     pl.add_mesh(grid, color="#AEC2D0", smooth_shading=True)
     pl.view_isometric(); pl.camera.zoom(1.25)
-    p["portada"] = os.path.join(od, "render_portada.png")
+    p["portada"] = os.path.join(od, "render_cover.png")
     pl.screenshot(p["portada"], transparent_background=True); pl.close(); _recortar(p["portada"])
     # Malla
     try:
-        p["malla"] = _render_malla(grid, os.path.join(od, "render_malla.png"))
+        p["mesh"] = _render_malla(grid, os.path.join(od, "render_mesh.png"))
     except Exception as e:
         print(f"      (warning: mesh not rendered: {e})")
     # Setup
@@ -328,13 +328,13 @@ def renderizar(grid, out_dir, crit=None, anclajes=None, fuerzas=None):
                                    os.path.join(od, "render_setup.png"))
     except Exception as e:
         print(f"      (warning: load case not rendered: {e})")
-    if "Desplazamiento_mm" in grid.point_data:
+    if "Displacement_mm" in grid.point_data:
         grid.point_data["|Displacement| (mm)"] = np.linalg.norm(
-            grid.point_data["Desplazamiento_mm"], axis=1)
+            grid.point_data["Displacement_mm"], axis=1)
         p["desp_iso"] = _plot(grid, "|Displacement| (mm)", "Displ. (mm)",
-                              os.path.join(od, "render_desp_iso.png"), "viridis", True, vista="iso", zoom=1.15)
+                              os.path.join(od, "render_displacement_iso.png"), "viridis", True, vista="iso", zoom=1.15)
         p["desp_top"] = _plot(grid, "|Displacement| (mm)", "Displ. (mm)",
-                              os.path.join(od, "render_desp_top.png"), "viridis", True, vista="top", zoom=1.05)
+                              os.path.join(od, "render_displacement_top.png"), "viridis", True, vista="top", zoom=1.05)
 
     # Para tensión/fallo: interpolamos celda->nodo SOLO para visualizar (suaviza el
     # facetado de los datos DG0, igual que el desplazamiento). Los valores numéricos
@@ -365,7 +365,7 @@ def renderizar(grid, out_dir, crit=None, anclajes=None, fuerzas=None):
                             "RdYlGn_r", True, clim=tw_clim, vista="top", zoom=1.05)
         if crit is not None:
             p["tw_det"] = _plot(grid_pt, "Tsai_Wu", "Tsai-Wu (detail)",
-                                os.path.join(od, "render_tw_det.png"), "RdYlGn_r", True,
+                                os.path.join(od, "render_tw_detail.png"), "RdYlGn_r", True,
                                 clim=tw_clim, foco=crit, zoom=2.6, marcador=crit)
     return p
 
@@ -399,8 +399,8 @@ def grafica_histograma(grid, png, vm_p99, vm_max):
 
 
 def grafica_convergencia(serie, png):
-    n = [s["n_elementos"] for s in serie]
-    d = [s["desplazamiento_mm"] for s in serie]
+    n = [s["n_elements"] for s in serie]
+    d = [s["displacement_mm"] for s in serie]
     fig, ax = plt.subplots(figsize=(7.2, 3.0), dpi=150)
     ax.plot(n, d, "o-", color=H_AZUL, lw=2, ms=8)
     ax.set_xscale("log")
@@ -575,7 +575,7 @@ def _hazte_cab_pie(meta):
             canvas.setFont(F_TIT, 9); canvas.setFillColor(PETROL700)
             canvas.drawString(28 * mm, h - 14 * mm, "LAMINAX")
             canvas.setFont(F_MONO, 7.5); canvas.setFillColor(SLATE400)
-            canvas.drawRightString(w - 20 * mm, h - 14 * mm, meta["proyecto"][:80])
+            canvas.drawRightString(w - 20 * mm, h - 14 * mm, meta["project"][:80])
             canvas.setStrokeColor(LINE_300); canvas.setLineWidth(0.6)
             canvas.line(20 * mm, h - 17.5 * mm, w - 20 * mm, h - 17.5 * mm)
         canvas.setStrokeColor(LINE_300); canvas.setLineWidth(0.6)
@@ -623,28 +623,28 @@ class CanvasNumerado(canvas.Canvas):
 # =============================================================================
 def construir_pdf(pdf_path, datos):
     E = estilos()
-    rep, fab, ident, pngs = datos["reporte"], datos["fabricacion"], datos["identidad"], datos["pngs"]
-    res = rep.get("resultados", {})
-    crit = rep.get("analisis_punto_critico", {})
-    modelo = rep.get("modelo", {})
-    carga = rep.get("caso_carga", {})
+    rep, fab, ident, pngs = datos["reporte"], datos["manufacturing"], datos["identidad"], datos["pngs"]
+    res = rep.get("results", {})
+    crit = rep.get("critical_point_analysis", {})
+    modelo = rep.get("model", {})
+    carga = rep.get("load_case", {})
     solver = rep.get("solver", {})
-    stats = rep.get("estadisticas_campo", {})
-    equi = rep.get("verificacion_equilibrio", {})
-    uniones = rep.get("auditoria_uniones", [])
+    stats = rep.get("field_statistics", {})
+    equi = rep.get("equilibrium_check", {})
+    uniones = rep.get("joint_check", [])
 
-    fos = res.get("factor_seguridad_minimo", 0.0)
-    tw = res.get("indice_tsai_wu_maximo", 0.0)
-    dmax = res.get("desplazamiento_total_max_mm", 0.0)
-    rotura_N = res.get("carga_rotura_estimada_N", 0.0)
-    carga_N = equi.get("carga_aplicada_N", 0.0)
+    fos = res.get("safety_factor_min", 0.0)
+    tw = res.get("tsai_wu_index_max", 0.0)
+    dmax = res.get("max_displacement_mm", 0.0)
+    rotura_N = res.get("estimated_failure_load_N", 0.0)
+    carga_N = equi.get("applied_load_N", 0.0)
     # FoS SATURADO: el campo se acota a 15; si el mínimo ES 15 el valor real es ">= 15".
     # Presentar "15.00" como exacto falsearía la precisión -> textos honestos.
-    fos_sat = bool(res.get("factor_seguridad_saturado", False))
+    fos_sat = bool(res.get("safety_factor_saturated", False))
     fos_txt = "≥ 15" if fos_sat else f"{fos:.2f}"
     rotura_txt = f"> {rotura_N:.0f} N" if fos_sat else f"{rotura_N:.0f} N"
-    objetivo = float(ident.get("fos_objetivo", 1.0))
-    cc = crit.get("coordenadas_xyz_mm", {})
+    objetivo = float(ident.get("target_fos", 1.0))
+    cc = crit.get("coordinates_xyz_mm", {})
     cc_txt = f"({cc.get('X', 0)}, {cc.get('Y', 0)}, {cc.get('Z', 0)}) mm"
     # Uso de la capacidad en la zona que manda: 1/FoS. El Tsai-Wu máximo bruto no sirve para esto:
     # incluye la singularidad de los apoyos y no es proporcional a la carga.
@@ -652,8 +652,8 @@ def construir_pdf(pdf_path, datos):
 
     # Estado frente al CRITERIO DE ACEPTACIÓN, por fases. Que se dañe el relleno no es que la pieza
     # se rompa: lo que decide si es apta es pared y piel; el relleno puede dejarla "con reservas".
-    fos_p = float(res.get("factor_seguridad_paredes_pieles", fos))
-    fos_r = float(res.get("factor_seguridad_relleno", 15.0))
+    fos_p = float(res.get("safety_factor_walls_skins", fos))
+    fos_r = float(res.get("safety_factor_infill", 15.0))
     fos_p_txt = "≥ 15" if fos_p >= 14.995 else f"{fos_p:.2f}"
     fos_r_txt = "≥ 15" if fos_r >= 14.995 else f"{fos_r:.2f}"
     # Un objetivo por debajo de 1 no puede declarar apta una pieza que rompe con la carga de servicio
@@ -661,10 +661,10 @@ def construir_pdf(pdf_path, datos):
     reservas = cumple and fos_r < max(objetivo, 1.0)
     al_limite = cumple and not reservas and fos_p <= objetivo * 1.10
     rompe = fos_p < 1.0
-    h = crit.get("valores_hashin_en_este_punto", {})
+    h = crit.get("hashin_values_at_this_point", {})
     if fos_r < fos_p:
         modo = "infill damage (local breakage of its lines)"
-    elif h.get("hashin_despegue_capas", 0) > h.get("hashin_rotura_hilo", 0):
+    elif h.get("hashin_layer_separation", 0) > h.get("hashin_bead_fracture", 0):
         modo = "delamination (layers separating)"
     else:
         modo = "bead rupture (the deposited material breaks)"
@@ -730,13 +730,13 @@ def construir_pdf(pdf_path, datos):
              Spacer(1, 16 * mm),
              Paragraph("TECHNICAL REPORT · STRUCTURAL ANALYSIS", est_eyebrow),
              Spacer(1, 3 * mm),
-             Paragraph(ident["proyecto"], est_tit_d),
+             Paragraph(ident["project"], est_tit_d),
              Paragraph("Finite element analysis<br/>"
                        "Part made by fused deposition modelling (FDM)", est_sub_d),
              Spacer(1, 6 * mm), imagen(pngs.get("portada"), ancho_mm=124), Spacer(1, 6 * mm)]
 
     # Tira de MÉTRICAS CLAVE en mono (homenaje al cover del kit: "instrumento de medida").
-    vm_p99 = res.get("tension_von_mises_estructural_p99_MPa", 0.0)
+    vm_p99 = res.get("von_mises_p99_MPa", 0.0)
     est_kl = ParagraphStyle('kl', fontName=F_MONO, fontSize=7, textColor=colors.HexColor("#8DA0A5"),
                             alignment=TA_CENTER, leading=10)
     est_kv = ParagraphStyle('kv', fontName=F_MONO_B, fontSize=15, textColor=INK,
@@ -756,11 +756,11 @@ def construir_pdf(pdf_path, datos):
                               ("LINEBEFORE", (1, 0), (2, 0), 0.5, LINE_300)]))
     flow += [tira, Spacer(1, 8 * mm)]
     estado_par = Paragraph(estado, ParagraphStyle('st', fontName=F_TIT, textColor=color_estado, fontSize=11))
-    control = [[Paragraph("Project", E["celb"]), Paragraph(ident["proyecto"], E["cel"]),
+    control = [[Paragraph("Project", E["celb"]), Paragraph(ident["project"], E["cel"]),
                 Paragraph("Date", E["celb"]), Paragraph(ident["fecha"], E["cel"])],
                [Paragraph("Part", E["celb"]), Paragraph(datos["nombre_pieza"], E["cel"]),
                 Paragraph("Material", E["celb"]), Paragraph(datos["nombre_material"], E["cel"])],
-               [Paragraph("Prepared by", E["celb"]), Paragraph(ident["ingeniero"], E["cel"]),
+               [Paragraph("Prepared by", E["celb"]), Paragraph(ident["engineer"], E["cel"]),
                 Paragraph("Result", E["celb"]), estado_par]]
     tc = Table(control, colWidths=[ANCHO_UTIL * 0.18, ANCHO_UTIL * 0.37, ANCHO_UTIL * 0.17, ANCHO_UTIL * 0.28])
     tc.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.white),
@@ -830,13 +830,13 @@ def construir_pdf(pdf_path, datos):
 
     # ---------------- 3. DESCRIPCIÓN ----------------
     flow += H(3, "Part and model description")
-    bbox = modelo.get("bbox_pieza_mm", [0, 0, 0])
+    bbox = modelo.get("part_bbox_mm", [0, 0, 0])
     flow += [P("The model represents the part <b>as printed</b>: the geometry comes from its STL "
                "and the actual internal structure (walls, infill and bead directions) is read from "
                "the G-code. Stiffness and strength therefore follow the real anisotropy of the part, "
                "not that of an ideal solid."),
              tabla_kv([("Size (X×Y×Z)", f"{bbox[0]} × {bbox[1]} × {bbox[2]} mm"),
-                       ("Infill pattern", solver.get("patron_infill", "—")),
+                       ("Infill pattern", solver.get("infill_pattern", "—")),
                        ("Material", datos["nombre_material"])], E)]
 
     # ---------------- 4. CASO DE CARGA ----------------
@@ -845,54 +845,54 @@ def construir_pdf(pdf_path, datos):
     if pngs.get("setup"):
         flow += [imagen(pngs["setup"], ancho_mm=135),
                  cap("Analysis model: supports and loads."), Spacer(1, 4)]
-    if carga.get("anclajes"):
+    if carga.get("supports"):
         flow += [Paragraph("Supports", E["h2"]),
-                 tabla_datos([[a["nombre"], _loc(a), a["tipo_union"]]
-                              for a in carga["anclajes"]],
+                 tabla_datos([[a["name"], _loc(a), a["joint_type"]]
+                              for a in carga["supports"]],
                              [ANCHO_UTIL * 0.28, ANCHO_UTIL * 0.46, ANCHO_UTIL * 0.26],
                              ["Support", "Location", "Joint type"], E)]
-    if carga.get("fuerzas"):
+    if carga.get("loads"):
         flow += [Spacer(1, 4), Paragraph("Applied loads", E["h2"]),
-                 tabla_datos([[f["nombre"], _loc(f),
+                 tabla_datos([[f["name"], _loc(f),
                                "(" + ", ".join(f"{v:.0f}" for v in f["vector_N"]) + ")",
-                               f"{f['magnitud_N']:.0f}", f"{f['presion_MPa']:.2f}"]
-                              for f in carga["fuerzas"]],
+                               f"{f['magnitude_N']:.0f}", f"{f['pressure_MPa']:.2f}"]
+                              for f in carga["loads"]],
                              [ANCHO_UTIL * 0.18, ANCHO_UTIL * 0.40, ANCHO_UTIL * 0.18,
                               ANCHO_UTIL * 0.12, ANCHO_UTIL * 0.12],
                              ["Load", "Location", "Vector (N)", "Magnitude (N)", "Pressure (MPa)"], E)]
 
     # ---------------- 5. MALLA ----------------
     flow += H(5, "Mesh and model quality") + [
-             tabla_kv([("Finite element type", modelo.get("tipo_elemento", "—")),
-                       ("Number of elements", f"{modelo.get('n_elementos', 0):,}"),
-                       ("Mean element size", f"{modelo.get('tamano_elemento_mm', 0)} mm"),
-                       ("Solution method", solver.get("metodo", "—"))], E)]
-    if pngs.get("malla"):
-        flow += [Spacer(1, 4), imagen(pngs["malla"], ancho_mm=130),
+             tabla_kv([("Finite element type", modelo.get("element_type", "—")),
+                       ("Number of elements", f"{modelo.get('n_elements', 0):,}"),
+                       ("Mean element size", f"{modelo.get('element_size_mm', 0)} mm"),
+                       ("Solution method", solver.get("method", "—"))], E)]
+    if pngs.get("mesh"):
+        flow += [Spacer(1, 4), imagen(pngs["mesh"], ancho_mm=130),
                  cap("Finite element mesh used in the analysis.")]
 
     # Convergencia de malla (solo si hay estudio para ESTA pieza)
     conv = datos.get("convergencia")
-    if conv and conv.get("serie"):
-        serie = conv["serie"]
+    if conv and conv.get("series"):
+        serie = conv["series"]
         trabajo = serie[len(serie) // 2] if len(serie) >= 2 else serie[-1]
-        err_trab = trabajo.get("error_vs_fina_pct", 0.0)
+        err_trab = trabajo.get("error_vs_finest_pct", 0.0)
         if err_trab <= 12.0:
             txt_conv = (f"To make sure the result does not depend on the mesh size, the model was "
                         f"solved with progressively finer meshes (from "
-                        f"{serie[0]['n_elementos']} to {serie[-1]['n_elementos']} elements). The "
+                        f"{serie[0]['n_elements']} to {serie[-1]['n_elements']} elements). The "
                         f"global displacement converges: the working mesh is within "
                         f"<b>{err_trab:.1f}%</b> of a much finer mesh, so the solution is practically "
                         f"mesh-independent.")
         else:
-            txt_conv = (f"The model was solved with meshes of {serie[0]['n_elementos']} to "
-                        f"{serie[-1]['n_elementos']} elements. <b>WARNING:</b> the displacement still "
+            txt_conv = (f"The model was solved with meshes of {serie[0]['n_elements']} to "
+                        f"{serie[-1]['n_elements']} elements. <b>WARNING:</b> the displacement still "
                         f"CHANGES noticeably with the mesh (the working mesh differs by "
                         f"<b>{err_trab:.1f}%</b> from the finest), so treat the result with caution: "
                         f"refine the mesh, or check the load definition if it is very localised.")
         bloque = [Paragraph("Mesh convergence", E["h2"]), P(txt_conv),
-                  tabla_datos([[f"{s['n_elementos']:,}", f"{s['tamano_mm']:.2f}",
-                                f"{s['desplazamiento_mm']:.3f}", f"{s.get('error_vs_fina_pct', 0):.1f} %"]
+                  tabla_datos([[f"{s['n_elements']:,}", f"{s['size_mm']:.2f}",
+                                f"{s['displacement_mm']:.3f}", f"{s.get('error_vs_finest_pct', 0):.1f} %"]
                                for s in serie],
                               [ANCHO_UTIL * 0.28, ANCHO_UTIL * 0.24, ANCHO_UTIL * 0.26, ANCHO_UTIL * 0.22],
                               ["Elements", "Size (mm)", "Displ. (mm)", "Δ vs finest mesh"], E)]
@@ -920,10 +920,10 @@ def construir_pdf(pdf_path, datos):
     flow += [KeepTogether([
         Paragraph("6.2  Stress state (Von Mises)", E["h2"]),
         P(f"The equivalent Von Mises stress reaches <b>{vm.get('max', 0)} MPa</b> "
-          f"(mean {vm.get('media', 0)} MPa). The histogram shows which fraction of the volume "
+          f"(mean {vm.get('mean', 0)} MPa). The histogram shows which fraction of the volume "
           f"works at each stress level. It is the stress in the material at each element's strain. "
           f"The safety factor is not taken from the peak of one element: it is averaged over "
-          f"{res.get('radio_critico_mm', 1.0):.1f} mm, outside the {res.get('radio_apoyo_mm', 3.0):.1f} mm "
+          f"{res.get('critical_radius_mm', 1.0):.1f} mm, outside the {res.get('support_radius_mm', 3.0):.1f} mm "
           f"zone next to the ideal supports."),
         *vistas(pngs.get("vm_iso"), pngs.get("vm_top"),
                 "Von Mises stress (MPa): isometric and top views.")])]
@@ -949,11 +949,11 @@ def construir_pdf(pdf_path, datos):
                    P("Reaction forces the part transmits to its supports under the applied load. "
                      "They are the starting point to size bolts, adhesives or brackets.")]
     if uniones:
-        filas = [[u.get("anclaje", "—"),
-                  f"{u.get('reaccion_N', {}).get('Fx', 0):.1f}",
-                  f"{u.get('reaccion_N', {}).get('Fy', 0):.1f}",
-                  f"{u.get('reaccion_N', {}).get('Fz', 0):.1f}",
-                  f"{u.get('reaccion_N', {}).get('Total', 0):.1f}",
+        filas = [[u.get("support", "—"),
+                  f"{u.get('reaction_N', {}).get('Fx', 0):.1f}",
+                  f"{u.get('reaction_N', {}).get('Fy', 0):.1f}",
+                  f"{u.get('reaction_N', {}).get('Fz', 0):.1f}",
+                  f"{u.get('reaction_N', {}).get('Total', 0):.1f}",
                   f"{u.get('area_mm2', 0):.1f}"] for u in uniones]
         bloque_reac.append(tabla_datos(filas,
                            [ANCHO_UTIL * 0.28, ANCHO_UTIL * 0.14, ANCHO_UTIL * 0.14,
@@ -983,9 +983,9 @@ def construir_pdf(pdf_path, datos):
 
     # ---------------- 8. FABRICACIÓN ----------------
     flow += H(8, "Manufacturing (mass and print time)") + [
-             tabla_kv([("Part mass", f"{fab['masa_g']} g  ({fab['volumen_cm3']} cm³)"),
-                       ("Print time", fab["tiempo_legible"]),
-                       ("Source", fab["fuente_datos"])], E)]
+             tabla_kv([("Part mass", f"{fab['mass_g']} g  ({fab['volume_cm3']} cm³)"),
+                       ("Print time", fab["time_text"]),
+                       ("Source", fab["data_source"])], E)]
 
     # ---------------- 9. LIMITACIONES ----------------
     flow += H(9, "Limitations and validity") + [
@@ -994,7 +994,7 @@ def construir_pdf(pdf_path, datos):
                "failure is modelled); (ii) small strains; (iii) static loads, no fatigue or impact; "
                "(iv) supports idealised as rigid on the given surfaces; and (v) the part printed "
                "with the print settings in its G-code.")]
-    if not modelo.get("material_calibrado", False):
+    if not modelo.get("calibrated_material", False):
         flow += [P("<b>Uncalibrated material.</b> The strengths come from the literature, not from the "
                    "filament and printer used. Against published tests from two laboratories, stiffness "
                    "is predicted within ±8 %, but the failure load came out between 48 % and 120 % of the "
@@ -1056,59 +1056,59 @@ def construir_pdf(pdf_path, datos):
              tabla_datos([
                  ["Max displacement", f"{dmax:.4f} mm"],
                  ["Tsai-Wu max / structural p99",
-                  f"{tw:.3f} / {res.get('indice_tsai_wu_estructural_p99', 0):.3f}"],
+                  f"{tw:.3f} / {res.get('tsai_wu_index_p99', 0):.3f}"],
                  ["Von Mises max / mean / min",
-                  f"{vm.get('max', 0)} / {vm.get('media', 0)} / {vm.get('min', 0)} MPa"],
-                 ["Von Mises structural p99", f"{res.get('tension_von_mises_estructural_p99_MPa', 0)} MPa"],
+                  f"{vm.get('max', 0)} / {vm.get('mean', 0)} / {vm.get('min', 0)} MPa"],
+                 ["Von Mises structural p99", f"{res.get('von_mises_p99_MPa', 0)} MPa"],
                  ["Minimum safety factor", fos_txt],
-                 ["  in walls and skins", f"{res.get('factor_seguridad_paredes_pieles', '—')}"],
-                 ["  in the infill (first internal damage)", f"{res.get('factor_seguridad_relleno', '—')}"],
-                 ["Hashin bead rupture (critical)", f"{h.get('hashin_rotura_hilo', 0)}"],
-                 ["Hashin delamination (critical)", f"{h.get('hashin_despegue_capas', 0)}"],
+                 ["  in walls and skins", f"{res.get('safety_factor_walls_skins', '—')}"],
+                 ["  in the infill (first internal damage)", f"{res.get('safety_factor_infill', '—')}"],
+                 ["Hashin bead rupture (critical)", f"{h.get('hashin_bead_fracture', 0)}"],
+                 ["Hashin delamination (critical)", f"{h.get('hashin_layer_separation', 0)}"],
              ], [ANCHO_UTIL * 0.55, ANCHO_UTIL * 0.45], ["Quantity", "Value"], E),
              Spacer(1, 6), Paragraph("A2. Numerical model data", E["h2"]),
              tabla_datos([
-                 ["Elements", f"{modelo.get('n_elementos', 0)}"],
-                 ["Element type", modelo.get("tipo_elemento", "—")],
-                 ["Element size", f"{modelo.get('tamano_elemento_mm', 0)} mm"],
+                 ["Elements", f"{modelo.get('n_elements', 0)}"],
+                 ["Element type", modelo.get("element_type", "—")],
+                 ["Element size", f"{modelo.get('element_size_mm', 0)} mm"],
                  ["Internal structure registration (deviation)",
-                  f"{modelo.get('alineacion_stl_gcode', {}).get('error_medio_mm', 0)} mm"],
+                  f"{modelo.get('stl_gcode_alignment', {}).get('mean_error_mm', 0)} mm"],
              ], [ANCHO_UTIL * 0.55, ANCHO_UTIL * 0.45], ["Parameter", "Value"], E)]
 
     # A3 — Método numérico y control de calidad (enriquecido)
-    tol = solver.get("tolerancia_rtol")
+    tol = solver.get("rtol")
     tol_txt = f"{tol:.0e}".replace("e-0", "e-") if tol else "—"
-    iters = solver.get("iteraciones_cg")
+    iters = solver.get("cg_iterations")
     flow += [Spacer(1, 6), Paragraph("A3. Numerical method and quality checks", E["h2"]),
              tabla_datos([
-                 ["Formulation", solver.get("formulacion", "Finite elements (Galerkin)")],
-                 ["Element", modelo.get("tipo_elemento", "—")],
-                 ["Solution scheme", solver.get("metodo", "—")
+                 ["Formulation", solver.get("formulation", "Finite elements (Galerkin)")],
+                 ["Element", modelo.get("element_type", "—")],
+                 ["Solution scheme", solver.get("method", "—")
                   + (f" — {iters} iterations" if iters else "")],
-                 ["Preconditioner", solver.get("precondicionador", "—")],
+                 ["Preconditioner", solver.get("preconditioner", "—")],
                  ["Convergence tolerance (relative)", tol_txt],
                  ["Engine verification",
                   "Checked against analytical solutions (tension, bending, rotation, thermal)"],
-                 ["Engine version", f"LAMINAX {rep.get('motor', {}).get('version', '—')}"],
+                 ["Engine version", f"LAMINAX {rep.get('engine', {}).get('version', '—')}"],
                  ["Input fingerprint (SHA1)",
                   " · ".join(f"{k}: {v}" for k, v in
-                             rep.get('motor', {}).get('huella_entradas', {}).items()) or "—"],
+                             rep.get('engine', {}).get('input_hashes', {}).items()) or "—"],
              ], [ANCHO_UTIL * 0.42, ANCHO_UTIL * 0.58], ["Item", "Detail"], E)]
     flow += [Spacer(1, 4), P("Global equilibrium check (the resultant of the reactions must equal the "
                              "applied load, Newton's third law):", "nota"),
              tabla_datos([
-                 ["Applied load", f"{equi.get('carga_aplicada_N', 0):.2f} N"],
-                 ["Total reaction", f"{equi.get('reaccion_total_N', 0):.2f} N"],
-                 ["Relative equilibrium error", f"{equi.get('error_relativo_pct', 0):.3f} %"],
+                 ["Applied load", f"{equi.get('applied_load_N', 0):.2f} N"],
+                 ["Total reaction", f"{equi.get('total_reaction_N', 0):.2f} N"],
+                 ["Relative equilibrium error", f"{equi.get('relative_error_pct', 0):.3f} %"],
              ], [ANCHO_UTIL * 0.55, ANCHO_UTIL * 0.45], ["Check", "Value"], E)]
-    flow += [Spacer(1, 6), P("Mass and time source: " + fab["fuente_datos"] +
+    flow += [Spacer(1, 6), P("Mass and time source: " + fab["data_source"] +
                              ". Computed with LAMINAX (orthotropic FEA engine, dolfinx 0.10).",
                              "nota")]
 
     doc = DocLaminax(pdf_path, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
                      topMargin=20 * mm, bottomMargin=18 * mm,
-                     title=f"{ident['proyecto']} — LAMINAX report",
-                     author=ident["ingeniero"] if ident["ingeniero"] != "—" else "LAMINAX")
+                     title=f"{ident['project']} — LAMINAX report",
+                     author=ident["engineer"] if ident["engineer"] != "—" else "LAMINAX")
     frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="main")
     doc.addPageTemplates([PageTemplate(id="all", frames=[frame], onPage=_hazte_cab_pie(ident))])
     # multiBuild: dos pasadas para que el índice conozca los números de página.
@@ -1130,7 +1130,7 @@ def main():
     with open(args.mat) as f:
         material = json.load(f)
 
-    arch = config["archivos"]
+    arch = config["files"]
     out_dir = os.path.dirname(arch.get("output_report", "RESULTADOS/x")) or "RESULTADOS"
     render_dir = os.path.join(out_dir, "render")   # imágenes intermedias en su subcarpeta (orden)
     os.makedirs(render_dir, exist_ok=True)
@@ -1138,47 +1138,47 @@ def main():
 
     with open(arch["output_report"]) as f:
         reporte = json.load(f)
-    vtu = os.path.join(out_dir, "resultados.vtu")
+    vtu = os.path.join(out_dir, "results.vtu")
     if not os.path.exists(vtu):
         raise SystemExit(f"✗ {vtu} does not exist. Run solve.py first.")
     grid = pv.read(vtu)
     if isinstance(grid, pv.MultiBlock):
         grid = grid.combine()
 
-    cc = reporte.get("analisis_punto_critico", {}).get("coordenadas_xyz_mm")
+    cc = reporte.get("critical_point_analysis", {}).get("coordinates_xyz_mm")
     crit = [cc.get("X", 0), cc.get("Y", 0), cc.get("Z", 0)] if cc else None
-    cargas = reporte.get("caso_carga", {})
+    cargas = reporte.get("load_case", {})
 
     if puede_dibujar():
         print("   Rendering 3D views...")
         pngs = renderizar(grid, render_dir, crit=crit,
-                          anclajes=cargas.get("anclajes", []), fuerzas=cargas.get("fuerzas", []))
+                          anclajes=cargas.get("supports", []), fuerzas=cargas.get("loads", []))
     else:
         print("   ⚠ This computer cannot draw 3D views without a screen: the report goes without them. "
               "On Ubuntu or Debian: sudo apt install libosmesa6")
         pngs = {}
 
     print("   Drawing charts...")
-    res = reporte.get("resultados", {})
-    vmst = reporte.get("estadisticas_campo", {}).get("von_mises_MPa", {})
+    res = reporte.get("results", {})
+    vmst = reporte.get("field_statistics", {}).get("von_mises_MPa", {})
     try:
-        pngs["hist"] = grafica_histograma(grid, os.path.join(render_dir, "graf_hist.png"),
-                                          res.get("tension_von_mises_estructural_p99_MPa", 0),
+        pngs["hist"] = grafica_histograma(grid, os.path.join(render_dir, "chart_histogram.png"),
+                                          res.get("von_mises_p99_MPa", 0),
                                           vmst.get("max", 0))
     except Exception as e:
         print(f"      (warning: histogram not drawn: {e})")
     try:
         pngs["carga_despl"] = grafica_carga_despl(
-            os.path.join(render_dir, "graf_carga_despl.png"),
-            res.get("desplazamiento_total_max_mm", 0),
-            reporte.get("verificacion_equilibrio", {}).get("carga_aplicada_N", 0),
-            res.get("factor_seguridad_minimo", 1.0))
+            os.path.join(render_dir, "chart_load_displacement.png"),
+            res.get("max_displacement_mm", 0),
+            reporte.get("equilibrium_check", {}).get("applied_load_N", 0),
+            res.get("safety_factor_min", 1.0))
     except Exception as e:
         print(f"      (warning: load-displacement curve not drawn: {e})")
 
     # Estudio de convergencia (solo si existe y corresponde a esta misma pieza)
     conv = None
-    conv_path = os.path.join(out_dir, "convergencia.json")
+    conv_path = os.path.join(out_dir, "convergence.json")
     pieza_stl = os.path.basename(arch.get("input_stl", ""))
     if os.path.exists(conv_path):
         with open(conv_path) as f:
@@ -1186,36 +1186,36 @@ def main():
         # Consistencia: la convergencia debe corresponder a ESTA pieza Y a este caso (su
         # desplazamiento de referencia debe parecerse al del reporte). Si no, está rancia
         # (de otro config/estado) y se omite para no mostrar datos contradictorios.
-        d_rep = reporte.get("resultados", {}).get("desplazamiento_total_max_mm", 0.0)
-        d_ref = cj.get("referencia_desplazamiento_mm", 0.0)
+        d_rep = reporte.get("results", {}).get("max_displacement_mm", 0.0)
+        d_ref = cj.get("reference_displacement_mm", 0.0)
         consistente = d_rep > 0 and d_ref > 0 and abs(d_ref - d_rep) <= 0.5 * d_rep
-        if cj.get("pieza") == pieza_stl and cj.get("serie") and consistente:
+        if cj.get("part") == pieza_stl and cj.get("series") and consistente:
             print("   Adding the mesh convergence study...")
-            cj["png"] = grafica_convergencia(cj["serie"], os.path.join(render_dir, "graf_convergencia.png"))
+            cj["png"] = grafica_convergencia(cj["series"], os.path.join(render_dir, "chart_convergence.png"))
             conv = cj
-        elif cj.get("pieza") == pieza_stl and not consistente:
-            print(f"   (convergencia.json does not match this case: ref {d_ref} vs report "
+        elif cj.get("part") == pieza_stl and not consistente:
+            print(f"   (convergence.json does not match this case: ref {d_ref} vs report "
                   f"{d_rep} mm; left out. Run convergence.py again for this config.)")
         else:
-            print("   (convergencia.json is for another part; left out)")
+            print("   (convergence.json is for another part; left out)")
 
     print("   Mass and print time...")
     fab = peso_coste_tiempo(arch["input_gcode"], material, config)
 
-    inf = config.get("informe", {})
+    inf = config.get("report", {})
     identidad = {
-        "proyecto": inf.get("proyecto") or "Structural analysis of an FDM part",
-        "ingeniero": inf.get("ingeniero") or "—",
-        "fos_objetivo": inf.get("fos_objetivo", 1.0),
+        "project": inf.get("project") or "Structural analysis of an FDM part",
+        "engineer": inf.get("engineer") or "—",
+        "target_fos": inf.get("target_fos", 1.0),
         "fecha": datetime.date.today().isoformat(),
     }
-    pdf_path = arch.get("output_pdf", os.path.join(out_dir, "informe.pdf"))
+    pdf_path = arch.get("output_pdf", os.path.join(out_dir, "report.pdf"))
     print("   Laying out the document...")
     construir_pdf(pdf_path, {
-        "reporte": reporte, "fabricacion": fab, "pngs": pngs, "identidad": identidad,
+        "reporte": reporte, "manufacturing": fab, "pngs": pngs, "identidad": identidad,
         "convergencia": conv,
         "nombre_pieza": os.path.basename(arch.get("input_stl", "—")),
-        "nombre_material": material.get("nombre", os.path.basename(args.mat)),
+        "nombre_material": material.get("name", os.path.basename(args.mat)),
     })
     print(f"✓ Report written: {pdf_path}")
 

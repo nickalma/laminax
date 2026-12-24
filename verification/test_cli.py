@@ -45,7 +45,7 @@ def test():
     with open(ruta) as f:
         p = json.load(f)
     p["mesh"] = {"level": "coarse"}
-    p["results"] = {"pdf_report": False, "output_dir": "resultados"}
+    p["results"] = {"pdf_report": False, "output_dir": "results"}
     p["boundary_conditions"]["loads"][0]["force_N"] = [0.0, 0.0, -F]
     p["material"]["name"] = "pla_generic"
     with open(ruta, "w") as f:
@@ -64,11 +64,11 @@ def test():
     if r.returncode != 0:
         print((r.stdout + r.stderr)[-2000:])
     comprueba(r.returncode == 0, "run finishes without errors")
-    rep = os.path.join(tmp, "resultados", "reporte_resultados.json")
+    rep = os.path.join(tmp, "results", "results_report.json")
     comprueba(os.path.isfile(rep), "the report is written to results.output_dir")
     if os.path.isfile(rep):
         with open(rep) as f:
-            d = json.load(f)["resultados"]["desplazamiento_total_max_mm"]
+            d = json.load(f)["results"]["max_displacement_mm"]
         E = 1350.0
         teo = F * L ** 3 / (3 * E * B * Hh ** 3 / 12)
         comprueba(0.9 < d / teo < 1.1, f"deflection {d:.3f} mm against Euler beam {teo:.3f} mm (±10 %)")

@@ -16,17 +16,17 @@ CÓMO SE CALIBRAN (fase A, calibración inversa)
   probeta se describe como un caso LAMINAX (su STL, su G-code, mordazas y carga), se simula, y se
   escala el grupo de resistencias que gobierna su rotura hasta que la predicción coincide con la
   fuerza medida:
-      probetas tumbadas ("plano")  →  X_T, X_C, Y_T, Y_C, S_XY
+      probetas tumbadas ("flat")  →  X_T, X_C, Y_T, Y_C, S_XY
       probetas de pie   ("z")      →  Z_T, Z_C, S_XZ, S_YZ
   El material calibrado reproduce sus probetas por construcción.
 
-  · FASE A — probetas macizas de TU impresora: 'config' + 'fuerza_rotura_N' (+ 'grupo').
+  · FASE A — probetas macizas de TU impresora: 'config' + 'failure_load_N' (+ 'group').
   · FASE B — [OPCIONAL, informativa] barrido de densidad con curvas F–δ; el motor no la usa.
   · FASE C — pieza de validación: rotura PREDICHA con el material calibrado frente a la MEDIDA.
 
 USO
-  python calibrate.py --template                      # crea calibration/ensayos.json de ejemplo
-  python calibrate.py --tests calibration/ensayos.json  # calibra + valida
+  python calibrate.py --template                      # crea calibration/tests.json de ejemplo
+  python calibrate.py --tests calibration/tests.json  # calibra + valida
 """
 import os
 import sys
@@ -48,7 +48,7 @@ RAIZ = AQUI   # calibration/ cuelga del repositorio (está en .gitignore); nunca
 
 # ----------------------------------------------------------------------------- IO CSV
 def _leer_csv_2col(ruta):
-    """Lee un CSV de 2 columnas (desplazamiento_mm, fuerza_N) tolerando separador ','/';'/tab
+    """Lee un CSV de 2 columnas (displacement_mm, force_N) tolerando separador ','/';'/tab
     y coma decimal (Excel en español). Ignora cabeceras/no-numéricos. Devuelve (d, F)."""
     ruta = _resolver(ruta)
     with open(ruta, "r", encoding="utf-8-sig", newline="") as f:
@@ -93,16 +93,16 @@ def _resolver(ruta):
 def _area_mm2(ens):
     if ens.get("area_mm2"):
         return float(ens["area_mm2"])
-    return float(ens["ancho_mm"]) * float(ens["espesor_mm"])
+    return float(ens["width_mm"]) * float(ens["thickness_mm"])
 
 
 def ajustar_probeta(ens, elastico_frac):
     """De una curva F–δ saca E (rigidez) y la resistencia. E = pendiente de σ–ε en la zona
-    elástica (puntos con F ≤ elastico_frac·F_max), ajuste por mínimos cuadrados POR EL ORIGEN
+    elástica (puntos con F ≤ elastic_fraction·F_max), ajuste por mínimos cuadrados POR EL ORIGEN
     (la tara pone el cero). resistencia = F_max/A."""
     d, F = _leer_csv_2col(ens["csv"])
     A = _area_mm2(ens)
-    L = float(ens["long_util_mm"])
+    L = float(ens["gauge_length_mm"])
     sigma = F / A                 # MPa  (N / mm²)
     eps = d / L                   # -
     Fmax = float(F.max())
@@ -118,9 +118,9 @@ def ajustar_probeta(ens, elastico_frac):
     ss_res = float(np.sum((s - E * e) ** 2))
     ss_tot = float(np.sum(s * s))
     r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else 0.0
-    return {"id": ens.get("id", "?"), "E_MPa": round(E, 1), "resistencia_MPa": round(resistencia, 2),
-            "F_rotura_N": round(Fmax, 1), "area_mm2": round(A, 2), "R2": round(r2, 4),
-            "n_puntos": int(len(d)), "n_elasticos": int(mask.sum())}
+    return {"id": ens.get("id", "?"), "E_MPa": round(E, 1), "strength_MPa": round(resistencia, 2),
+            "max_force_N": round(Fmax, 1), "area_mm2": round(A, 2), "R2": round(r2, 4),
+            "n_points": int(len(d)), "n_elastic": int(mask.sum())}
 
 
 # ---------------------------------------------------------------------- LEYES DE INFILL
@@ -167,13 +167,13 @@ def _leer_csv_dicts(ruta):
 
 
 def _material_vacio(nombre):
-    return {"nombre": nombre,
-            "densidad_g_cm3": DENSIDADES_G_CM3.get(nombre.upper(), 1.24),
-            "material_filamento": {"E_xyz": [None, None, None], "nu_xyz": [0.35, 0.35, 0.35],
+    return {"name": nombre,
+            "density_g_cm3": DENSIDADES_G_CM3.get(nombre.upper(), 1.24),
+            "filament": {"E_xyz": [None, None, None], "nu_xyz": [0.35, 0.35, 0.35],
                                    "G_xyz": [None, None, None],
                                    "alpha_xyz": [6e-5, 8e-5, 1e-4]},
-            "resistencias_rotura_MPa": {},
-            "_procedencia": {"metodo": "literatura", "fuentes": [], "avisos": []}}
+            "strengths_MPa": {},
+            "_provenance": {"method": "literature", "sources": [], "warnings": []}}
 
 
 _GRADOS_SOSPECHOSOS = ("tough", "sparkle", "hyper", "silk", "matte", "wood", "-cf", " cf",
@@ -185,11 +185,11 @@ def _informe_coherencia(solido):
     mismo material, mismos ajustes) vale MÁS que promediar diez estudios sueltos."""
     por_fuente = {}
     for f in solido:
-        fu = (f.get("fuente") or "?").strip()
-        o = f.get("orientacion", "").strip().upper()
+        fu = (f.get("source") or "?").strip()
+        o = f.get("orientation", "").strip().upper()
         if o in ("X", "Y", "Z"):
-            d = por_fuente.setdefault(fu, {"ejes": set(), "tipo": (f.get("tipo_fuente") or "?")})
-            if _num(f.get("E_MPa")) or _num(f.get("resistencia_MPa")):
+            d = por_fuente.setdefault(fu, {"ejes": set(), "tipo": (f.get("source_type") or "?")})
+            if _num(f.get("E_MPa")) or _num(f.get("strength_MPa")):
                 d["ejes"].add(o)
     completas = {k: v for k, v in por_fuente.items() if v["ejes"] >= {"X", "Y", "Z"}}
     print("\n   CONSISTENT SOURCES (each covers X, Y and Z on its own):")
@@ -206,18 +206,18 @@ def _informe_coherencia(solido):
     return completas
 
 
-def construir_desde_literatura(csv_solido="calibration/literatura_solido.csv",
-                               csv_relleno="calibration/literatura_relleno.csv",
+def construir_desde_literatura(csv_solido="calibration/literature_solid.csv",
+                               csv_relleno="calibration/literature_infill.csv",
                                solo_fuente=None):
     """Construye un materials/<material>[-<grado>].json por cada material de los CSV.
 
-    · literatura_solido.csv  -> E_xyz y resistencias (probetas 100% MACIZAS, por orientación).
-    · literatura_relleno.csv -> no se usa: las leyes de relleno las calcula homogenize.py.
+    · literature_solid.csv  -> E_xyz y resistencias (probetas 100% MACIZAS, por orientación).
+    · literature_infill.csv -> no se usa: las leyes de relleno las calcula homogenize.py.
 
     GUARDIAS (aprendidas a base de datos reales):
       · MEDIANA, no media (un par de estudios raros no arrastran el resultado).
-      · Columna `grado`: Tough/Sparkle/CF… son OTRO material, no se promedian con el estándar.
-      · Columna `usar`=0 para excluir una fila a mano.
+      · Columna `grade`: Tough/Sparkle/CF… son OTRO material, no se promedian con el estándar.
+      · Columna `use`=0 para excluir una fila a mano.
       · Guardia FÍSICA: si sale Ez >= Ex la anisotropía está invertida -> NO se escribe.
     """
     solido = _leer_csv_dicts(csv_solido)
@@ -227,39 +227,39 @@ def construir_desde_literatura(csv_solido="calibration/literatura_solido.csv",
                          f"`python calibrate.py --literature-template` and fill them in.")
 
     def _activa(f):
-        return (f.get("usar", "").strip() or "1") not in ("0", "no", "No", "NO")
+        return (f.get("use", "").strip() or "1") not in ("0", "no", "No", "NO")
     solido = [f for f in solido if _activa(f)]
     relleno = [f for f in relleno if _activa(f)]
 
     _informe_coherencia(solido)
     if solo_fuente:
         n0 = len(solido)
-        solido = [f for f in solido if solo_fuente.lower() in (f.get("fuente") or "").lower()]
-        relleno = [f for f in relleno if solo_fuente.lower() in (f.get("fuente") or "").lower()]
+        solido = [f for f in solido if solo_fuente.lower() in (f.get("source") or "").lower()]
+        relleno = [f for f in relleno if solo_fuente.lower() in (f.get("source") or "").lower()]
         print(f"\n   🔎 --only-source «{solo_fuente}»: {len(solido)}/{n0} solid rows kept.")
         if not solido:
             raise SystemExit(f"❌ No solid row matches «{solo_fuente}».")
 
     # probetas con relleno NO sirven para las constantes del macizo
     for f in solido:
-        r = _num(f.get("relleno_pct"))
+        r = _num(f.get("infill_pct"))
         if r is not None and r < 99:
-            print(f"   ⚠️  row of {f['material']} ({f.get('fuente','?')}) dropped: "
+            print(f"   ⚠️  row of {f['material']} ({f.get('source','?')}) dropped: "
                   f"infill {r:g}% — solid constants need 100%.")
-    solido = [f for f in solido if (_num(f.get("relleno_pct")) or 100) >= 99]
+    solido = [f for f in solido if (_num(f.get("infill_pct")) or 100) >= 99]
 
     # red de seguridad: grados modificados colados sin marcar
     for f in solido:
-        if (f.get("grado", "").strip()):
+        if (f.get("grade", "").strip()):
             continue
-        txt = ((f.get("notas") or "") + " " + (f.get("fuente") or "")).lower()
+        txt = ((f.get("notes") or "") + " " + (f.get("source") or "")).lower()
         hit = next((k for k in _GRADOS_SOSPECHOSOS if k in txt), None)
         if hit:
-            print(f"   ⚠️  «{f.get('fuente','?')}» mentions '{hit.strip()}' but `grado` is empty: "
-                  f"if it is a modified grade, put it in `grado` (it is ANOTHER material) or set `usar`=0.")
+            print(f"   ⚠️  «{f.get('source','?')}» mentions '{hit.strip()}' but `grade` is empty: "
+                  f"if it is a modified grade, put it in `grade` (it is ANOTHER material) or set `use`=0.")
 
     def clave(f):
-        g = (f.get("grado", "").strip() or "estandar")
+        g = (f.get("grade", "").strip() or "standard")
         return (f["material"].strip().upper(), g)
 
     claves = sorted({clave(f) for f in solido})
@@ -267,28 +267,28 @@ def construir_desde_literatura(csv_solido="calibration/literatura_solido.csv",
     print("📚 LAMINAX — material database from the literature")
 
     for mat, grado in claves:
-        nombre = mat if grado == "estandar" else f"{mat} {grado}"
+        nombre = mat if grado == "standard" else f"{mat} {grado}"
         M = _material_vacio(mat)
-        M["nombre"] = nombre
+        M["name"] = nombre
         filas = [f for f in solido if clave(f) == (mat, grado)]
         fuentes, avisos = set(), []
 
         # --- E y resistencia por orientación: MEDIANA + informe de dispersión ----------
         print(f"\n   ── {nombre} ──")
         for o, idx in _EJE.items():
-            sub = [f for f in filas if f.get("orientacion", "").strip().upper() == o]
+            sub = [f for f in filas if f.get("orientation", "").strip().upper() == o]
             Es = [v for v in (_num(f.get("E_MPa")) for f in sub) if v]
-            Rs = [v for v in (_num(f.get("resistencia_MPa")) for f in sub) if v]
+            Rs = [v for v in (_num(f.get("strength_MPa")) for f in sub) if v]
             if Es:
-                M["material_filamento"]["E_xyz"][idx] = round(float(np.median(Es)), 1)
+                M["filament"]["E_xyz"][idx] = round(float(np.median(Es)), 1)
                 disp = max(Es) / min(Es)
-                aviso = "  ⚠️ HIGH SCATTER: check or exclude with `usar`=0" if disp > 1.6 else ""
+                aviso = "  ⚠️ HIGH SCATTER: check or exclude with `use`=0" if disp > 1.6 else ""
                 print(f"      E{o.lower()}: n={len(Es)} med={np.median(Es):7.1f} "
                       f"[{min(Es):.0f}–{max(Es):.0f}] ×{disp:.2f}{aviso}")
                 if disp > 1.6:
                     avisos.append(f"E{o.lower()}: scatter ×{disp:.2f} between sources.")
             if Rs:
-                M["resistencias_rotura_MPa"][_RES_T[o]] = round(float(np.median(Rs)), 2)
+                M["strengths_MPa"][_RES_T[o]] = round(float(np.median(Rs)), 2)
                 disp = max(Rs) / min(Rs)
                 if disp > 1.6:
                     avisos.append(f"{_RES_T[o]}: scatter ×{disp:.2f} between sources.")
@@ -296,14 +296,14 @@ def construir_desde_literatura(csv_solido="calibration/literatura_solido.csv",
                       f"[{min(Rs):.1f}–{max(Rs):.1f}] ×{disp:.2f}"
                       + ("  ⚠️ HIGH SCATTER" if disp > 1.6 else ""))
             for f in sub:
-                if f.get("fuente"):
-                    fuentes.add(f["fuente"])
+                if f.get("source"):
+                    fuentes.add(f["source"])
             nus = [v for v in (_num(f.get("nu")) for f in sub) if v]
             if nus:
-                M["material_filamento"]["nu_xyz"][idx] = round(float(np.median(nus)), 3)
+                M["filament"]["nu_xyz"][idx] = round(float(np.median(nus)), 3)
 
-        E = M["material_filamento"]["E_xyz"]
-        R = M["resistencias_rotura_MPa"]
+        E = M["filament"]["E_xyz"]
+        R = M["strengths_MPa"]
         if not E[0]:
             print(f"      ❌ no E data along X -> {nombre} skipped.")
             continue
@@ -322,7 +322,7 @@ def construir_desde_literatura(csv_solido="calibration/literatura_solido.csv",
         if E[2] >= E[0]:
             print(f"      ❌ INVERTED ANISOTROPY: Ez={E[2]} >= Ex={E[0]}. Physically impossible "
                   f"in FDM.\n         Usual cause: incompatible studies mixed together. Set "
-                  f"`usar`=0 on the odd ones or split them with `grado`. {nombre} NOT written.")
+                  f"`use`=0 on the odd ones or split them with `grade`. {nombre} NOT written.")
             continue
         if R.get("Z_T") and R.get("X_T") and R["Z_T"] > R["X_T"]:
             print(f"      ❌ Z_T={R['Z_T']} > X_T={R['X_T']}: impossible. {nombre} NOT written.")
@@ -336,8 +336,8 @@ def construir_desde_literatura(csv_solido="calibration/literatura_solido.csv",
         R.setdefault("S_XY", round(0.6 * R.get("X_T", 40), 2))
         R.setdefault("S_XZ", round(0.5 * R.get("X_T", 40), 2))
         R.setdefault("S_YZ", round(0.45 * R.get("X_T", 40), 2))
-        nu = M["material_filamento"]["nu_xyz"]
-        M["material_filamento"]["G_xyz"] = [round(E[i] / (2 * (1 + nu[i])), 1) for i in range(3)]
+        nu = M["filament"]["nu_xyz"]
+        M["filament"]["G_xyz"] = [round(E[i] / (2 * (1 + nu[i])), 1) for i in range(3)]
         avisos.append("Compression ≈ 1.3 × tension, shears and G estimated (not measured).")
 
         # Las leyes de relleno no se ajustan aquí: las calcula homogenize.py por patrón. Los
@@ -346,10 +346,10 @@ def construir_desde_literatura(csv_solido="calibration/literatura_solido.csv",
         if any(clave(f) == (mat, grado) for f in relleno):
             print("      · infill rows are not used: the engine computes each pattern (homogenize.py).")
 
-        M["_procedencia"]["fuentes"] = sorted(fuentes)
-        M["_procedencia"]["avisos"] = avisos
+        M["_provenance"]["sources"] = sorted(fuentes)
+        M["_provenance"]["warnings"] = avisos
         slug = mat.lower().replace(" ", "_")
-        if grado != "estandar":
+        if grado != "standard":
             slug += "-" + grado.lower().replace(" ", "_")
         ruta = _resolver(f"materials/{slug}.json")
         with open(ruta, "w", encoding="utf-8") as f:
@@ -377,17 +377,17 @@ def ajustar_ley_potencia(densidades, ratios):
 # --------------------------------------------------------------------------------- MAIN
 def main():
     ap = argparse.ArgumentParser(description="LAMINAX — calibrate the material strengths from your own tensile tests")
-    ap.add_argument("--tests", dest="ensayos", metavar="FILE", default="calibration/ensayos.json",
+    ap.add_argument("--tests", dest="ensayos", metavar="FILE", default="calibration/tests.json",
                     help="JSON describing the coupons (see --template)")
     ap.add_argument("--template", action="store_true", dest="plantilla",
-                    help="Write an example calibration/ensayos.json and exit")
+                    help="Write an example calibration/tests.json and exit")
     ap.add_argument("--literature-template", action="store_true", dest="plantilla_literatura",
                     help="Create the 2 CSV files to fill with numbers from papers, and exit")
     ap.add_argument("--literature", action="store_true", dest="literatura",
                     help="Build materials/<material>.json from the literature CSV files "
                          "(solid moduli and strengths), and exit")
     ap.add_argument("--only-source", default=None, dest="solo_fuente", metavar="TEXT",
-                    help="Use ONLY the rows whose `fuente` contains TEXT. Most reliable: one "
+                    help="Use ONLY the rows whose `source` contains TEXT. Most reliable: one "
                          "consistent source that covers X/Y/Z on its own (the output lists them)")
     args = ap.parse_args()
 
@@ -404,20 +404,20 @@ def main():
     with open(ruta_ens, encoding="utf-8") as f:
         plan = json.load(f)
 
-    mat_base = plan.get("material_base", "materials/pla_generic.json")
-    mat_out = plan.get("salida_material", "materials/pla_calibrado.json")
-    elastico_frac = float(plan.get("elastico_frac", 0.4))
+    mat_base = plan.get("base_material", "materials/pla_generic.json")
+    mat_out = plan.get("output_material", "materials/pla_calibrated.json")
+    elastico_frac = float(plan.get("elastic_fraction", 0.4))
     with open(_resolver(mat_base), encoding="utf-8") as f:
         material = json.load(f)
     mat = copy.deepcopy(material)
 
-    reporte = {"material_base": mat_base, "material_calibrado": mat_out, "probetas": [],
-               "fase_A": {}, "fase_B": {}, "fase_C": []}
+    reporte = {"base_material": mat_base, "calibrated_material": mat_out, "coupons": [],
+               "phase_A": {}, "phase_B": {}, "phase_C": []}
 
-    ensayos = plan.get("ensayos", [])
+    ensayos = plan.get("tests", [])
     procesadas = {e["id"]: ajustar_probeta(e, elastico_frac)
-                  for e in ensayos if e.get("fase") in ("A", "B") and e.get("csv") and e.get("long_util_mm")}
-    reporte["probetas"] = list(procesadas.values())
+                  for e in ensayos if e.get("phase") in ("A", "B") and e.get("csv") and e.get("gauge_length_mm")}
+    reporte["coupons"] = list(procesadas.values())
 
     print("🔬 LAMINAX — material calibration")
     print(f"   Base: {mat_base}  →  output: {mat_out}")
@@ -425,16 +425,16 @@ def main():
     for e in ensayos:
         r = procesadas.get(e.get("id"))
         if r:
-            print(f"   {r['id']:>12} {r['E_MPa']:>9.0f} {r['resistencia_MPa']:>10.2f} "
-                  f"{r['R2']:>7.3f} {r['n_elasticos']:>2}/{r['n_puntos']:<2}")
+            print(f"   {r['id']:>12} {r['E_MPa']:>9.0f} {r['strength_MPa']:>10.2f} "
+                  f"{r['R2']:>7.3f} {r['n_elastic']:>2}/{r['n_points']:<2}")
 
     # ---- FASE A: calibración inversa de las resistencias ---------------------------------
-    faseA = [e for e in ensayos if e.get("fase") == "A"]
+    faseA = [e for e in ensayos if e.get("phase") == "A"]
     sin_config = [e.get("id", "?") for e in faseA if not e.get("config")]
     if sin_config:
         raise SystemExit(
             "❌ Phase A coupons need 'config' (the LAMINAX case of the coupon as it was printed: STL, "
-            f"G-code, grips and load) and 'fuerza_rotura_N'. Missing in: {sin_config}.\n"
+            f"G-code, grips and load) and 'failure_load_N'. Missing in: {sin_config}.\n"
             "   A printed coupon is not the material: it has walls, ±45° skins and fillets, and its "
             "force/area is not the bead strength. The calibration simulates the coupon and scales the "
             "strengths until LAMINAX reproduces the measured failure.")
@@ -444,15 +444,15 @@ def main():
     # ---- FASE B: barrido de densidad por patrón → ley de potencia -----------------------
     porpat = {}
     for e in ensayos:
-        if e.get("fase") != "B":
+        if e.get("phase") != "B":
             continue
-        pat = e.get("patron", "Grid")
-        fam = "z" if e["orientacion"].upper() == "Z" else "xy"
+        pat = e.get("pattern", "Grid")
+        fam = "z" if e["orientation"].upper() == "Z" else "xy"
         porpat.setdefault(pat, {"xy": [], "z": []})
-        porpat[pat][fam].append((float(e["densidad"]), procesadas[e["id"]]["E_MPa"]))
+        porpat[pat][fam].append((float(e["density"]), procesadas[e["id"]]["E_MPa"]))
 
     for pat, fams in porpat.items():
-        pab = mat.setdefault("_relleno_medido", {}).setdefault(pat, {})
+        pab = mat.setdefault("_measured_infill", {}).setdefault(pat, {})
         info = {}
         for fam, key_C, key_n, eidx in (("xy", "C_xy", "n_xy", 0), ("z", "C_z", "n_z", 2)):
             pts = sorted(fams[fam])
@@ -461,21 +461,21 @@ def main():
             dens = [p[0] for p in pts]; Eeff = [p[1] for p in pts]
             # E del macizo (densidad 1.0): el punto medido a 100%, o el E_xyz de fase A
             E_sol = next((E for dd, E in pts if abs(dd - 1.0) < 1e-6),
-                         mat["material_filamento"]["E_xyz"][eidx])
+                         mat["filament"]["E_xyz"][eidx])
             ratios = [E / E_sol for E in Eeff]
             C, n, r2 = ajustar_ley_potencia(dens, ratios)
             pab[key_C] = round(C, 4); pab[key_n] = round(n, 4)
             info[fam] = {"C": round(C, 4), "n": round(n, 4), "R2": r2,
-                         "E_solido_MPa": round(E_sol, 1), "densidades": dens}
+                         "E_solid_MPa": round(E_sol, 1), "densities": dens}
         if info:
-            reporte["fase_B"][pat] = info
+            reporte["phase_B"][pat] = info
             txt = ", ".join(f"{fam}: C={v['C']}, n={v['n']} (R²={v['R2']})" for fam, v in info.items())
             print(f"   PHASE B [{pat}] → {txt}")
 
     # ---- Escribir material calibrado ---------------------------------------------------
     # solve.py quita el aviso de material sin calibrar solo con esta marca
-    mat.setdefault("_procedencia", {})["metodo"] = "calibrado"
-    mat["_procedencia"]["calibrado_con"] = args.ensayos
+    mat.setdefault("_provenance", {})["method"] = "calibrated"
+    mat["_provenance"]["calibrated_with"] = args.ensayos
     ruta_out = _resolver(mat_out)
     if os.path.exists(ruta_out):
         shutil.copyfile(ruta_out, ruta_out + ".bak")
@@ -484,21 +484,21 @@ def main():
     print(f"\n✅ Calibrated material written: {mat_out}")
 
     # ---- FASE C: validación con LAMINAX (opcional) -------------------------------------
-    faseC = [e for e in ensayos if e.get("fase") == "C" and e.get("config")]
+    faseC = [e for e in ensayos if e.get("phase") == "C" and e.get("config")]
     for e in faseC:
         res = validar_pieza(e, mat_out)
-        reporte["fase_C"].append(res)
+        reporte["phase_C"].append(res)
 
     os.makedirs(os.path.join(paths.RESULTADOS), exist_ok=True)
-    with open(os.path.join(paths.RESULTADOS, "calibracion_reporte.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(paths.RESULTADOS, "calibration_report.json"), "w", encoding="utf-8") as f:
         json.dump(reporte, f, indent=2, ensure_ascii=False)
-    print(f"   -> {os.path.join(paths.RESULTADOS, 'calibracion_reporte.json')}")
+    print(f"   -> {os.path.join(paths.RESULTADOS, 'calibration_report.json')}")
 
 
-# Resistencias que escala cada grupo de probetas. "plano": probeta tumbada (la carga va por los
+# Resistencias que escala cada grupo de probetas. "flat": probeta tumbada (la carga va por los
 # cordones y entre cordones de una misma capa). "z": probeta de pie (la carga cruza las capas).
 GRUPOS_RESISTENCIA = {
-    "plano": ("X_T", "X_C", "Y_T", "Y_C", "S_XY"),
+    "flat": ("X_T", "X_C", "Y_T", "Y_C", "S_XY"),
     "z": ("Z_T", "Z_C", "S_XZ", "S_YZ"),
 }
 
@@ -511,7 +511,7 @@ def _analizar(cfg, material):
         print(f"   ⚠️  the analysis of {cfg} failed:\n{(ok.stderr or ok.stdout)[-400:]}")
         return None, None
     with open(_resolver(cfg), encoding="utf-8") as f:
-        salida = json.load(f)["archivos"]["output_report"]
+        salida = json.load(f)["files"]["output_report"]
     with open(os.path.join(AQUI, salida), encoding="utf-8") as f:
         return json.load(f), _carga_config(cfg)
 
@@ -519,9 +519,9 @@ def _analizar(cfg, material):
 def _rotura_predicha(rep, F_apl):
     """Carga de rotura = la de la envolvente (pared y piel). El primer daño del relleno se informa
     aparte: un ensayo mide la carga máxima, no cuándo cruje el relleno."""
-    res = rep["resultados"]
-    fos = float(res.get("factor_seguridad_paredes_pieles", res.get("factor_seguridad_minimo", 0.0)))
-    return fos * F_apl, fos, bool(res.get("factor_seguridad_saturado", False))
+    res = rep["results"]
+    fos = float(res.get("safety_factor_walls_skins", res.get("safety_factor_min", 0.0)))
+    return fos * F_apl, fos, bool(res.get("safety_factor_saturated", False))
 
 
 def calibrar_resistencias(faseA, mat, mat_out, reporte, max_iter=3, tol=0.01):
@@ -536,9 +536,9 @@ def calibrar_resistencias(faseA, mat, mat_out, reporte, max_iter=3, tol=0.01):
     medida con el travesaño de un banco casero incluye la flexibilidad de la máquina."""
     grupos = {}
     for e in faseA:
-        g = str(e.get("grupo") or ("z" if str(e.get("orientacion", "")).upper() == "Z" else "plano")).lower()
+        g = str(e.get("group") or ("z" if str(e.get("orientation", "")).upper() == "Z" else "flat")).lower()
         if g not in GRUPOS_RESISTENCIA:
-            raise SystemExit(f"❌ Coupon {e.get('id')}: unknown group '{g}' (use 'plano' for flat or 'z' for standing).")
+            raise SystemExit(f"❌ Coupon {e.get('id')}: unknown group '{g}' (use 'flat', or 'z' for standing).")
         grupos.setdefault(g, []).append(e)
     tmp = _resolver(mat_out) + ".tmp.json"
     print("\n   PHASE A — inverse calibration (simulate each coupon and scale until its failure is reproduced)")
@@ -556,20 +556,20 @@ def calibrar_resistencias(faseA, mat, mat_out, reporte, max_iter=3, tol=0.01):
                 if sat or F_pred <= 0:
                     print(f"   ⚠️  {e.get('id')}: FoS saturated; raise the load in the coupon config.")
                     continue
-                F_med = float(e["fuerza_rotura_N"])
+                F_med = float(e["failure_load_N"])
                 ks.append(F_med / F_pred)
-                filas.append({"id": e.get("id"), "F_medida_N": F_med, "F_predicha_N": round(F_pred, 1)})
+                filas.append({"id": e.get("id"), "measured_N": F_med, "predicted_N": round(F_pred, 1)})
             if not ks:
                 continue
             k = float(np.mean(ks))
             cv = float(np.std(ks) / k) if len(ks) > 1 else None
-            R = mat["resistencias_rotura_MPa"]
+            R = mat["strengths_MPa"]
             for clave in GRUPOS_RESISTENCIA[g]:
                 R[clave] = round(R[clave] * k, 2)
             peor = max(peor, abs(k - 1.0))
-            reporte["fase_A"].setdefault(g, []).append({"iteracion": it + 1, "factor": round(k, 4),
-                                                        "dispersion_cv": None if cv is None else round(cv, 3),
-                                                        "probetas": filas})
+            reporte["phase_A"].setdefault(g, []).append({"iteration": it + 1, "factor": round(k, 4),
+                                                        "scatter_cv": None if cv is None else round(cv, 3),
+                                                        "coupons": filas})
             print(f"   [{g}] iteration {it + 1}: factor {k:.3f}"
                   + (f" (scatter between coupons {100 * cv:.0f} %)" if cv is not None else "")
                   + " → " + ", ".join(f"{c}={R[c]}" for c in GRUPOS_RESISTENCIA[g][:3]) + "…")
@@ -583,22 +583,22 @@ def calibrar_resistencias(faseA, mat, mat_out, reporte, max_iter=3, tol=0.01):
 def validar_pieza(ens, mat_out):
     """FASE C: corre el pipeline con el material calibrado sobre la pieza de validación y
     compara la carga de rotura PREDICHA (F_aplicada × FoS, escala lineal) con la MEDIDA."""
-    cfg = ens["config"]; F_med = float(ens["fuerza_rotura_N"])
+    cfg = ens["config"]; F_med = float(ens["failure_load_N"])
     print(f"\n   PHASE C — validating '{ens.get('id','?')}' with {cfg} …")
     rep, F_apl = _analizar(cfg, mat_out)
     if rep is None:
         return {"id": ens.get("id"), "error": "analysis failed"}
     F_pred, fos, sat = _rotura_predicha(rep, F_apl)
-    F_dano = rep["resultados"].get("carga_primer_dano_relleno_N")
+    F_dano = rep["results"].get("infill_first_damage_load_N")
     err = 100.0 * (F_pred - F_med) / F_med
     marca = "✅" if abs(err) <= 15 else "⚠️"
     print(f"   {marca} measured failure {F_med:.0f} N  vs  predicted {F_pred:.0f} N "
           f"(walls & skin FoS {'≥15' if sat else f'{fos:.2f}'} × {F_apl:.0f} N)  →  error {err:+.0f}%"
           + ("  [FoS saturated: lower bound]" if sat else "")
           + (f"\n      first infill damage predicted at {F_dano:.0f} N" if F_dano else ""))
-    return {"id": ens.get("id"), "config": cfg, "F_rotura_medida_N": F_med,
-            "F_aplicada_N": F_apl, "fos_paredes_pieles": fos, "fos_saturado": sat,
-            "F_rotura_predicha_N": round(F_pred, 1), "F_primer_dano_relleno_N": F_dano,
+    return {"id": ens.get("id"), "config": cfg, "measured_failure_load_N": F_med,
+            "applied_load_N": F_apl, "fos_walls_skins": fos, "fos_saturated": sat,
+            "predicted_failure_load_N": round(F_pred, 1), "infill_first_damage_load_N": F_dano,
             "error_pct": round(err, 1)}
 
 
@@ -607,7 +607,7 @@ def _carga_config(cfg):
     try:
         with open(_resolver(cfg), encoding="utf-8") as f:
             c = json.load(f)
-        for fz in c.get("condiciones_contorno", {}).get("fuerzas", []):
+        for fz in c.get("boundary_conditions", {}).get("loads", []):
             v = fz.get("vector_N")
             if v:
                 return float(np.linalg.norm(v))
@@ -617,12 +617,12 @@ def _carga_config(cfg):
 
 
 # ------------------------------------------------------- PLANTILLAS CSV DE LITERATURA
-COLS_SOLIDO = ["material", "grado", "marca", "orientacion", "E_MPa", "resistencia_MPa", "nu",
-               "relleno_pct", "altura_capa_mm", "temp_boquilla_C", "velocidad_mm_s",
-               "norma_probeta", "tipo_fuente", "fuente", "doi_url", "usar", "notas"]
-COLS_RELLENO = ["material", "grado", "marca", "patron", "orientacion", "densidad_pct", "E_MPa",
-                "resistencia_MPa", "altura_capa_mm", "temp_boquilla_C", "velocidad_mm_s",
-                "tipo_fuente", "fuente", "doi_url", "usar", "notas"]
+COLS_SOLIDO = ["material", "grade", "brand", "orientation", "E_MPa", "strength_MPa", "nu",
+               "infill_pct", "layer_height_mm", "nozzle_temp_C", "speed_mm_s",
+               "coupon_standard", "source_type", "source", "doi_url", "use", "notes"]
+COLS_RELLENO = ["material", "grade", "brand", "pattern", "orientation", "density_pct", "E_MPa",
+                "strength_MPa", "layer_height_mm", "nozzle_temp_C", "speed_mm_s",
+                "source_type", "source", "doi_url", "use", "notes"]
 
 
 def plantilla_literatura():
@@ -630,68 +630,68 @@ def plantilla_literatura():
     cal = os.path.join(RAIZ, "calibration")
     os.makedirs(cal, exist_ok=True)
 
-    s = os.path.join(cal, "literatura_solido.csv")
+    s = os.path.join(cal, "literature_solid.csv")
     with open(s, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(COLS_SOLIDO)
-        w.writerow(["# 100% SOLID COUPONS. orientacion: X=flat with beads PARALLEL to the load "
+        w.writerow(["# 100% SOLID COUPONS. orientation: X=flat with beads PARALLEL to the load "
                     "(raster 0), Y=flat with beads PERPENDICULAR (raster 90), Z=STANDING/vertical "
-                    "(the critical one). grado: empty=standard; Tough/Sparkle/CF/Silk... are ANOTHER "
-                    "material and go with their grade. tipo_fuente: paper|thesis|TDS. usar=0 excludes "
+                    "(the critical one). grade: empty=standard; Tough/Sparkle/CF/Silk... are ANOTHER "
+                    "material and go with their grade. source_type: paper|thesis|TDS. use=0 excludes "
                     "the row. Leave empty what the paper does not say."] + [""] * 16)
         w.writerow(["PLA", "", "Example Brand", "X", "3350", "52", "0.35", "100", "0.2", "210", "50",
                     "ASTM D638", "paper", "Author et al. 2021, J. Mater.", "10.xxxx/xxxx", "1",
                     "example: delete this row"])
-    r = os.path.join(cal, "literatura_relleno.csv")
+    r = os.path.join(cal, "literature_infill.csv")
     with open(r, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(COLS_RELLENO)
-        w.writerow(["# Studies that VARY the infill %. orientacion: XY=flat, Z=standing. "
-                    "Include the densidad_pct=100 row (solid reference). At least 3 densities of the "
+        w.writerow(["# Studies that VARY the infill %. orientation: XY=flat, Z=standing. "
+                    "Include the density_pct=100 row (solid reference). At least 3 densities of the "
                     "SAME study and pattern are needed. These rows are informative: the engine computes "
                     "each pattern itself."] + [""] * 15)
         w.writerow(["PLA", "", "Example Brand", "Grid", "XY", "40", "1180", "", "0.2", "210", "50",
                     "paper", "Author et al. 2020", "10.xxxx/yyyy", "1", "example: delete this row"])
     print("✅ Literature templates created:")
-    print(f"   · calibration/literatura_solido.csv   ({len(COLS_SOLIDO)} columns)")
-    print(f"   · calibration/literatura_relleno.csv  ({len(COLS_RELLENO)} columns)")
+    print(f"   · calibration/literature_solid.csv   ({len(COLS_SOLIDO)} columns)")
+    print(f"   · calibration/literature_infill.csv  ({len(COLS_RELLENO)} columns)")
     print("   Fill them in, then:")
     print("     python calibrate.py --literature      -> materials/<material>.json")
 
 
 # ---------------------------------------------------------------- PLANTILLA + EJEMPLO
 def generar_plantilla():
-    """Crea calibration/ensayos.json de ejemplo, para ver el formato."""
+    """Crea calibration/tests.json de ejemplo, para ver el formato."""
     cal = os.path.join(RAIZ, "calibration")
     os.makedirs(cal, exist_ok=True)
 
     plan = {
-        "material_base": "materials/pla.json",
-        "salida_material": "materials/pla_calibrado.json",
-        "_ayuda": ("Phase A: SOLID coupons of your filament on your printer. For each: 'config' = the "
+        "base_material": "materials/pla.json",
+        "output_material": "materials/pla_calibrated.json",
+        "_help": ("Phase A: SOLID coupons of your filament on your printer. For each: 'config' = the "
                    "engine_config.json of a LAMINAX project of the coupon as you printed it (its STL, its "
                    "G-code, one grip fixed and the load on the other; laminax.py run writes it in the "
-                   "results folder), the measured 'fuerza_rotura_N' and 'grupo': 'plano' (flat) or 'z' "
+                   "results folder), the measured 'failure_load_N' and 'group': 'flat' or 'z' "
                    "(standing). 3 flat and 3 standing are enough; they are averaged and the scatter is "
-                   "reported. Phase C: a validation part, with its 'config' and 'fuerza_rotura_N'. "
+                   "reported. Phase C: a validation part, with its 'config' and 'failure_load_N'. "
                    "Moduli are not measured."),
-        "ensayos": [
-            {"id": "A_plano_1", "fase": "A", "grupo": "plano", "config": "calibration/probeta_plana.json",
-             "fuerza_rotura_N": 1850.0},
-            {"id": "A_plano_2", "fase": "A", "grupo": "plano", "config": "calibration/probeta_plana.json",
-             "fuerza_rotura_N": 1790.0},
-            {"id": "A_z_1", "fase": "A", "grupo": "z", "config": "calibration/probeta_de_pie.json",
-             "fuerza_rotura_N": 1100.0},
-            {"id": "C_demo", "fase": "C", "config": "config_cmp_hook_grid20.json", "fuerza_rotura_N": 900.0,
-             "_nota": "the validation part and its measured failure load"},
+        "tests": [
+            {"id": "A_flat_1", "phase": "A", "group": "flat", "config": "calibration/coupon_flat.json",
+             "failure_load_N": 1850.0},
+            {"id": "A_flat_2", "phase": "A", "group": "flat", "config": "calibration/coupon_flat.json",
+             "failure_load_N": 1790.0},
+            {"id": "A_z_1", "phase": "A", "group": "z", "config": "calibration/coupon_standing.json",
+             "failure_load_N": 1100.0},
+            {"id": "C_demo", "phase": "C", "config": "config_cmp_hook_grid20.json", "failure_load_N": 900.0,
+             "_note": "the validation part and its measured failure load"},
         ],
     }
-    ruta = os.path.join(cal, "ensayos.json")
+    ruta = os.path.join(cal, "tests.json")
     with open(ruta, "w", encoding="utf-8") as f:
         json.dump(plan, f, indent=2, ensure_ascii=False)
-    print("✅ Template written: calibration/ensayos.json")
+    print("✅ Template written: calibration/tests.json")
     print("   Replace the configs and forces with those of your coupons and run:")
-    print("     python calibrate.py --tests calibration/ensayos.json")
+    print("     python calibrate.py --tests calibration/tests.json")
 
 
 if __name__ == "__main__":

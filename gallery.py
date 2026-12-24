@@ -44,28 +44,28 @@ def caso(nombre, proyecto):
     fallos = invariantes(rep, npz)
     if fallos:
         raise SystemExit(f"{nombre}: " + "; ".join(fallos))
-    r = rep["resultados"]
+    r = rep["results"]
     grueso, _ = correr(proyecto, salida + "_coarse", **{"mesh.level": "coarse"})
-    g = grueso["resultados"]
+    g = grueso["results"]
     with open(proyecto) as f:
         p = json.load(f)
     fila = {
         "load": "; ".join(f"{c['name']} {sum(v * v for v in c['force_N']) ** 0.5:g} N"
                           for c in p["boundary_conditions"]["loads"]),
-        "displacement_mm": r["desplazamiento_total_max_mm"],
-        "fos": r["factor_seguridad_minimo"],
-        "fos_walls_skin": r["factor_seguridad_paredes_pieles"],
-        "fos_infill": r["factor_seguridad_relleno"],
-        "fos_saturated": bool(r.get("factor_seguridad_saturado")),
-        "failure_load_N": r["carga_rotura_estimada_N"],
+        "displacement_mm": r["max_displacement_mm"],
+        "fos": r["safety_factor_min"],
+        "fos_walls_skin": r["safety_factor_walls_skins"],
+        "fos_infill": r["safety_factor_infill"],
+        "fos_saturated": bool(r.get("safety_factor_saturated")),
+        "failure_load_N": r["estimated_failure_load_N"],
         "target_fos": p.get("results", {}).get("target_safety_factor", 2.0),
-        "infill": f"{100 * float(npz['rho_relleno']):.0f} % {rep['solver']['patron_infill']}",
+        "infill": f"{100 * float(npz['infill_density']):.0f} % {rep['solver']['infill_pattern']}",
         "slicer": _laminador(os.path.join(os.path.dirname(proyecto), p["print"]["gcode"])),
         "tetrahedra": int(npz["n_tetraedros"]),
-        "equilibrium_error_pct": rep["verificacion_equilibrio"]["error_relativo_pct"],
-        "coarse_mesh_change_pct": {"displacement": _variacion(g["desplazamiento_total_max_mm"], r["desplazamiento_total_max_mm"]),
-                                   "fos": _variacion(g["factor_seguridad_minimo"], r["factor_seguridad_minimo"])},
-        "warnings": [a.split(":")[0] for a in rep["alertas"]],
+        "equilibrium_error_pct": rep["equilibrium_check"]["relative_error_pct"],
+        "coarse_mesh_change_pct": {"displacement": _variacion(g["max_displacement_mm"], r["max_displacement_mm"]),
+                                   "fos": _variacion(g["safety_factor_min"], r["safety_factor_min"])},
+        "warnings": [a.split(":")[0] for a in rep["alerts"]],
     }
     for origen, destino in IMAGENES.items():
         o = os.path.join(salida, "render", origen)
