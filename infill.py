@@ -118,7 +118,7 @@ def clasificar_patron(puntos):
     paso = np.hypot(d[:, 0], d[:, 1])
     ok = (p[:-1, 3] == 3) & (p[1:, 3] == 3) & (np.abs(d[:, 2]) < 1e-6) & (paso > 1e-6) & (paso < 1.0)
     if ok.sum() < 200:
-        return None, {"motivo": "poco relleno"}
+        return None, {"motivo": "too little infill"}
     ang = np.mod(np.arctan2(d[ok, 1], d[ok, 0]), np.pi)
     largo = paso[ok]
     capa = np.round(p[:-1][ok, 2], 2)
@@ -146,7 +146,7 @@ def clasificar_patron(puntos):
         ext = float(np.linalg.norm(np.ptp(xy[m], axis=0)))
         run_rel.append(float(np.average(tramo, weights=tramo)) / max(ext, 1e-9))
     if len(picos_capa) < 4:
-        return None, {"motivo": "pocas capas de relleno"}
+        return None, {"motivo": "too few infill layers"}
     datos = {"concentracion": float(np.median(concentracion)), "direcciones": int(np.median(picos_capa)),
              "tramo_relativo": float(np.median(run_rel))}
     if datos["concentracion"] < 0.55:

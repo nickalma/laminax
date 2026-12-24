@@ -49,7 +49,7 @@ def _cargar(path, obligatorio=True):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LAMINAX - Checklist de entrega")
+    ap = argparse.ArgumentParser(description="LAMINAX - delivery checklist")
     ap.add_argument("--config", default="config.json")
     args = ap.parse_args()
 
@@ -160,16 +160,16 @@ def main():
         R.add(OK, f"Solver: {metodo or 'iterative'} converged without needing the direct solver.")
 
     # 7. Cargas/anclajes bien definidos (avisos del propio solve.py) --------------
-    avisos_carga = [a for a in alertas if "CARGA MAL DEFINIDA" in a]
+    avisos_carga = [a for a in alertas if "POORLY DEFINED LOAD" in a]
     if avisos_carga:
         for a in avisos_carga:
             R.add(FALLA, a)
     else:
         R.add(OK, "No load or support flagged as poorly defined.")
 
-    otras_alertas = [a for a in alertas if "CARGA MAL DEFINIDA" not in a]
+    otras_alertas = [a for a in alertas if "POORLY DEFINED LOAD" not in a]
     for a in otras_alertas:
-        R.add(FALLA if a.startswith(("CRITICAL", "CRÍTICO")) else AVISO, a)
+        R.add(FALLA if a.startswith("CRITICAL") else AVISO, a)
 
     # 8. Convergencia de malla --------------------------------------------------------
     conv_path = os.path.join(os.path.dirname(report_path) or ".", "convergencia.json")

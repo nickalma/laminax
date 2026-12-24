@@ -35,7 +35,7 @@ def print0(*args, **kwargs):
 # =============================================================================
 # BLINDAJE 2: INTERFAZ DE LÍNEA DE COMANDOS (CLI)
 # =============================================================================
-parser = argparse.ArgumentParser(description="Laminax Solver - Motor de Elementos Finitos")
+parser = argparse.ArgumentParser(description="LAMINAX - finite element solver")
 parser.add_argument("--config", type=str, required=True, help="Engine configuration (JSON)")
 parser.add_argument("--mat", type=str, required=True, help="Material file (JSON)")
 args = parser.parse_args()
@@ -712,12 +712,12 @@ try:
         k.setNormType(PETSc.KSP.NormType.UNPRECONDITIONED)
         k.setFromOptions()
         if avanzado(config, "monitor_ksp"):   # ver la curva del residuo (solver.show_residual)
-            k.setMonitor(lambda kk, it, rn: print0(f"      CG it {it:5d}   residuo {rn:.3e}")
+            k.setMonitor(lambda kk, it, rn: print0(f"      CG it {it:5d}   residual {rn:.3e}")
                          if it % 50 == 0 else None)
         return k
 
     if directo:
-        _comprobar_limite_lu("(solver directo pedido explícitamente en solver.method.)")
+        _comprobar_limite_lu("(The direct solver was requested in solver.method.)")
         ksp = _ksp_directo()
     else:
         ksp = _ksp_iterativo(pc_tipo)

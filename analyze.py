@@ -7,13 +7,13 @@ Encadena todo el análisis de una pieza:
 
 Uso:
     python analyze.py --config config.json --mat materials/pla.json
-    python analyze.py --config config_viga_impresa.json --mat materials/pla.json --convergencia
+    python analyze.py --config config_viga_impresa.json --mat materials/pla.json --convergence
 
 Opciones:
-    --convergencia        añade el estudio de convergencia de malla al informe
-    --objetivos a b c     (con --convergencia) tamaños de elemento objetivo en mm
-    --reusar-malla        si este caso ya está mallado (misma huella), se salta la preparación
-    --comprobar-malla     repite el caso con aristas ×1.5 y guarda cuánto cambia el resultado
+    --convergence         añade el estudio de convergencia de malla al informe
+    --targets a b c       (con --convergence) tamaños de elemento objetivo en mm
+    --reuse-mesh          si este caso ya está mallado (misma huella), se salta la preparación
+    --check-mesh          repite el caso con aristas ×1.5 y guarda cuánto cambia el resultado
 
 Se detiene en el primer paso que falle. Funciona desde cualquier carpeta
 (se sitúa solo en la carpeta del motor).
@@ -87,16 +87,16 @@ def main():
     ap = argparse.ArgumentParser(description="LAMINAX - full analysis of an engine configuration in one command")
     ap.add_argument("--config", default="config.json")
     ap.add_argument("--mat", default="materials/pla.json")
-    ap.add_argument("--convergencia", action="store_true",
-                    help="Incluir estudio de convergencia de malla")
-    ap.add_argument("--objetivos", nargs="*",
-                    help="(with --convergencia) target element sizes in mm")
-    ap.add_argument("--reusar-malla", action="store_true", dest="reusar_malla",
+    ap.add_argument("--convergence", action="store_true", dest="convergencia",
+                    help="Include a mesh convergence study")
+    ap.add_argument("--targets", nargs="*", dest="objetivos", metavar="MM",
+                    help="(with --convergence) target element sizes in mm")
+    ap.add_argument("--reuse-mesh", action="store_true", dest="reusar_malla",
                     help="Skip the preparation if this case is already in the cache")
-    ap.add_argument("--comprobar-malla", action="store_true", dest="comprobar_malla",
+    ap.add_argument("--check-mesh", action="store_true", dest="comprobar_malla",
                     help="Repeat with edges ×1.5 and store the change next to the report")
-    ap.add_argument("--sin-informe", action="store_true", dest="sin_informe",
-                    help="No generar el informe PDF")
+    ap.add_argument("--no-report", action="store_true", dest="sin_informe",
+                    help="Do not write the PDF report")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
@@ -111,7 +111,7 @@ def main():
         # defecto al terminar, así que deja el caché y el reporte listos para el informe.
         cmd = ["convergence.py", "--config", args.config, "--mat", args.mat]
         if args.objetivos:
-            cmd += ["--objetivos"] + list(args.objetivos)
+            cmd += ["--targets"] + list(args.objetivos)
         paso("Preparation + solve + mesh convergence", cmd)
     else:
         if args.reusar_malla and _malla_lista(args.config):

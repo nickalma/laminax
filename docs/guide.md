@@ -118,8 +118,8 @@ The weak point of a printed part, the bond between layers, depends on your filam
 settings. A few tensile coupons of your own fix that:
 
 ```bash
-python calibrate.py --plantilla                         # writes calibration/ensayos.json to fill in
-python calibrate.py --ensayos calibration/ensayos.json  # fits the strengths and writes a material
+python calibrate.py --template                      # writes calibration/ensayos.json to fill in
+python calibrate.py --tests calibration/ensayos.json  # fits the strengths and writes a material
 ```
 
 Coupons printed flat set the in-plane strengths; coupons printed standing set the strengths between
@@ -138,7 +138,7 @@ python optimize.py --config .work/projects/my_part/engine_config.json --mat mate
 ```
 
 It writes a chart and a short PDF to `.work/results/`. Very low densities do not print reliably,
-so the recommendation never goes below `--relleno-recomendado-pct` (10 % by default; Grid needs about
+so the recommendation never goes below `--recommended-infill-pct` (10 % by default; Grid needs about
 15 %). Re-slice at the recommended density and run the part again to confirm.
 
 ## 9. Memory and disk

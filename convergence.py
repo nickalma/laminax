@@ -10,7 +10,7 @@ RESTAURA el estado canónico (re-corre el caso por defecto) para no dejar el cac
 el reporte con la última malla del estudio.
 
 Uso:  python convergence.py --config config.json --mat materials/pla.json
-      [--objetivos 5.0 3.5 2.5]   (tamaños de elemento objetivo en mm; opcional)
+      [--targets 5.0 3.5 2.5]   (tamaños de elemento objetivo en mm; opcional)
 """
 import os
 import sys
@@ -59,10 +59,10 @@ def _resultado(report_path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LAMINAX - Estudio de convergencia de malla")
+    ap = argparse.ArgumentParser(description="LAMINAX - mesh convergence study")
     ap.add_argument("--config", default="config.json")
     ap.add_argument("--mat", default="materials/pla.json")
-    ap.add_argument("--objetivos", nargs="*", type=float, default=None,
+    ap.add_argument("--targets", nargs="*", type=float, default=None, dest="objetivos", metavar="MM",
                     help="Target element sizes (mm). Default: derived from the homogenisation scale.")
     args = ap.parse_args()
 

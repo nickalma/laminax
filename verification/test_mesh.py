@@ -28,7 +28,7 @@ def _mallar(stl, objetivo, salida):
                        capture_output=True, text=True, env=env)
     datos = {}
     for linea in r.stdout.splitlines():
-        if linea.startswith("FIDELIDAD"):
+        if linea.startswith("FIDELITY"):
             datos = {k: float(v) for k, _, v in (c.partition("=") for c in linea.split()[1:])}
     return r, datos
 
@@ -52,7 +52,7 @@ def test():
         r, f = _mallar(stl, 0.7, npz)
         comprobar(r.returncode == 0 and os.path.exists(npz), "la probeta ISO 527 se malla")
         comprobar("MeshFix" not in r.stdout, "sin reparación de emergencia (MeshFix)")
-        comprobar(f.get("desv_max", 9) < 0.05, f"desviación máxima {f.get('desv_max', float('nan')):.4f} mm (< 0,05)")
+        comprobar(f.get("max_dev", 9) < 0.05, f"desviación máxima {f.get('max_dev', float('nan')):.4f} mm (< 0,05)")
         comprobar(abs(f.get("vol_rel", 0) - 1) < 0.002, f"volumen malla/STL {f.get('vol_rel', float('nan')):.5f} (±0,2 %)")
         d = np.load(npz)
         grid = pv.UnstructuredGrid({pv.CellType.TETRA: d["cells"]}, d["points"])

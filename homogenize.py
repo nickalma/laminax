@@ -12,7 +12,7 @@ Salida (materials/infill_cells.json), para cada patrón y en los ejes de la celd
 La anisotropía del propio plástico la aporta materials/<material>.json.
 
 Uso (solo hace falta al cambiar la geometría o añadir un patrón; varios minutos):
-  python homogenize.py --salida materials/infill_cells.json
+  python homogenize.py --out materials/infill_cells.json
 """
 import argparse
 import json
@@ -71,7 +71,7 @@ def _campo(patron, N3=64, N2=128, rho=None):
         e /= np.linalg.norm(e, axis=1, keepdims=True)
         # coordenadas del cubo = R^T·(x, y, z)
         return np.minimum.reduce([_plano(e[0, i] * x + e[1, i] * y + e[2, i] * z) for i in range(3)]), L
-    raise ValueError(f"patrón desconocido: {patron}")
+    raise ValueError(f"unknown pattern: {patron}")
 
 
 def celda(patron, rho, **kw):
@@ -221,8 +221,8 @@ def calcular_patron(patron, densidades=DENSIDADES):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--salida", default="materials/infill_cells.json")
-    ap.add_argument("--patrones", nargs="*", default=["grid", "triangles", "honeycomb", "rectilinear", "gyroid", "cubic"])
+    ap.add_argument("--out", dest="salida", metavar="FILE", default="materials/infill_cells.json")
+    ap.add_argument("--patterns", dest="patrones", metavar="PATTERN", nargs="*", default=["grid", "triangles", "honeycomb", "rectilinear", "gyroid", "cubic"])
     a = ap.parse_args()
     previo = json.load(open(a.salida)) if os.path.exists(a.salida) else {"patrones": {}}
     for p in a.patrones:

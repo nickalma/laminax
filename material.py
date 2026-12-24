@@ -90,13 +90,13 @@ def campo_material_gcode(gcode_file, res_fondo=1.0, scan_res=0.2, filament_diame
     puntos = read_gcode_path_dense(gcode_file, resolution=scan_res, filament_diameter_mm=filament_diameter_mm,
                                    con_soportes=True)
     if puntos is None or len(puntos) == 0:
-        raise ValueError("G-code sin puntos válidos.")
+        raise ValueError("The G-code has no valid points.")
     # Los soportes no son la pieza, pero sostienen lo que se imprime encima: se guardan aparte para
     # no contar como puente la piel que apoya en ellos (mapa_material).
     soportes = puntos[puntos[:, 3] == -2]
     puntos = puntos[puntos[:, 3] != -2]
     if len(puntos) == 0:
-        raise ValueError("G-code sin puntos válidos.")
+        raise ValueError("The G-code has no valid points.")
     coords_g = puntos[:, :3]
     tipos = puntos[:, 3]
     vol = puntos[:, 4]
@@ -672,8 +672,8 @@ if __name__ == "__main__":
     import sys
     g = sys.argv[1] if len(sys.argv) > 1 else "GCODES/viga20grid.gcode"
     campo = campo_material_gcode(g, res_fondo=1.0)
-    print(f"bbox pieza (sin skirt): {campo['part_min'].round(2)} -> {campo['part_max'].round(2)}")
+    print(f"part bounding box (no skirt): {campo['part_min'].round(2)} -> {campo['part_max'].round(2)}")
     print(f"bead w={campo['w_cordon']}, layer h={campo['h_capa']}")
     tp, v = campo["puntos_pieza"][:, 3], campo["puntos_pieza"][:, 4]
-    for nombre, t in (("pared", 1), ("piel", 2), ("relleno", 3)):
+    for nombre, t in (("wall", 1), ("skin", 2), ("infill", 3)):
         print(f"  {nombre:8s} {v[tp == t].sum():10.1f} mm3")

@@ -15,7 +15,7 @@ densidad igual que la rigidez. Es conservador: el entramado suele aguantar algo 
 
 Uso (el engine_config.json lo escribe laminax.py run en la carpeta de resultados):
   python optimize.py --config .work/projects/<nombre>/engine_config.json --mat materials/pla.json
-  python optimize.py --config ... --mat ... --fos 2.0 --escalas 0.2 0.4 0.6 0.8 1.0
+  python optimize.py --config ... --mat ... --fos 2.0 --scales 0.2 0.4 0.6 0.8 1.0
 """
 import os
 import sys
@@ -89,13 +89,13 @@ def main():
     ap.add_argument("--mat", default="materials/pla.json")
     ap.add_argument("--fos", type=float, default=None,
                     help="Target FoS (default: the one in the config, or 1.5)")
-    ap.add_argument("--escalas", nargs="*", type=float, default=None,
+    ap.add_argument("--scales", nargs="*", type=float, default=None, dest="escalas", metavar="SCALE",
                     help="Infill density factors to sweep (relative to the printed one)")
-    ap.add_argument("--nivel-barrido", type=int, default=3, dest="nivel_barrido",
+    ap.add_argument("--sweep-level", type=int, default=3, dest="nivel_barrido", metavar="LEVEL",
                     help="Internal mesh level (1-6) for the sweep: coarse = fast and robust "
                          "(it compares a TREND; confirm the optimum on a fine mesh afterwards)")
-    ap.add_argument("--relleno-recomendado-pct", type=float, default=10.0,
-                    dest="suelo_pct",
+    ap.add_argument("--recommended-infill-pct", type=float, default=10.0,
+                    dest="suelo_pct", metavar="PCT",
                     help="Lowest PRINTABLE infill, in absolute %% (default 10). The structural "
                          "'minimum' may be below it, but the 'recommended' one never is: very low "
                          "densities print unreliably and depend a lot on the pattern (Grid needs "
@@ -216,7 +216,7 @@ def main():
             print(f"   (the structural minimum is already printable: minimum = recommended)")
     else:
         print(f"⚠️  No density in the sweep meets FoS ≥ {fos_obj:g}. The part needs MORE "
-              f"infill (or a redesign): extend --escalas above 1.0.")
+              f"infill (or a redesign): extend --scales above 1.0.")
     print("=" * 60)
 
     salida = {"pieza": os.path.basename(config["archivos"]["input_stl"]),

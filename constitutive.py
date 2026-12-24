@@ -36,7 +36,7 @@ def calcular_Cij(E1, E2, E3, nu12, nu13, nu23, G12, G13, G23):
 
     D = 1.0 - nu12 * nu21 - nu23 * nu32 - nu13 * nu31 - 2.0 * nu12 * nu23 * nu31
     if D <= 0:
-        raise ValueError("Parámetros inestables (violan la termodinámica)")
+        raise ValueError("Unstable elastic constants (they violate thermodynamics)")
 
     return {
         "C11": E1 * (1.0 - nu23 * nu32) / D,

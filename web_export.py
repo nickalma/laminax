@@ -88,7 +88,7 @@ def escribir(ruta, puntos, tets, campos, meta=None):
         d = np.asarray(c["datos"], np.float64)
         n_esperado = len(puntos) if c["donde"] == "punto" else len(tets)
         if d.shape[0] != n_esperado:
-            raise ValueError(f"El campo {c['id']} tiene {d.shape[0]} valores y se esperaban {n_esperado}.")
+            raise ValueError(f"Field {c['id']} has {d.shape[0]} values; {n_esperado} were expected.")
         comp = 1 if d.ndim == 1 else d.shape[1]
         fin = np.isfinite(d)
         d = np.where(fin, d, 0.0)

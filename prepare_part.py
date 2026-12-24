@@ -111,29 +111,31 @@ def mallar_stl(stl_path, surface_mm, bbox_gcode=None, carpeta="CACHE"):
 
     # Reenviar al usuario los AVISOS del mallador (estanqueidad, conchas, calidad...)
     # AUNQUE el mallado tenga éxito; antes solo se veían si fallaba. Y capturar la línea
-    # CALIDAD_MALLA (parseable) para persistirla en el caché y que checklist.py la lea
+    # MESH_QUALITY (parseable) para persistirla en el caché y que checklist.py la lea
     # sin tener que re-mallar.
     calidad = {"min": None, "media": None, "pct_mala": None, "desv_max": None, "vol_rel": None, "objetivo": None}
+    nombres = {"mean": "media", "poor_pct": "pct_mala", "max_dev": "desv_max", "target": "objetivo"}
     for linea in (r.stdout or "").splitlines():
-        if linea.startswith("AVISO:"):
-            print(f"   ⚠ {linea[len('AVISO:'):].strip()}")
-        elif linea.startswith(("CALIDAD_MALLA", "FIDELIDAD")):
+        if linea.startswith("WARNING:"):
+            print(f"   ⚠ {linea[len('WARNING:'):].strip()}")
+        elif linea.startswith(("MESH_QUALITY", "FIDELITY")):
             for campo in linea.split()[1:]:
                 k, _, v = campo.partition("=")
+                k = nombres.get(k, k)
                 if k in calidad:
                     try:
                         calidad[k] = float(v)
                     except ValueError:
                         pass
     if r.returncode != 0 or not os.path.exists(out):
-        # Mensaje del mallador si lo dio ("ERROR_MALLADO: ..."), si no el volcado crudo.
-        causa = next((l for l in (r.stdout or "").splitlines() if l.startswith("ERROR_MALLADO:")),
+        # Mensaje del mallador si lo dio ("MESH_ERROR: ..."), si no el volcado crudo.
+        causa = next((l for l in (r.stdout or "").splitlines() if l.startswith("MESH_ERROR:")),
                      None)
         if causa:
-            detalle = causa[len("ERROR_MALLADO:"):].strip()
+            detalle = causa[len("MESH_ERROR:"):].strip()
         else:
             detalle = ((r.stderr or "") + (r.stdout or ""))[-1000:].strip() or \
-                      f"el mallador salió con código {r.returncode} sin dar detalle."
+                      f"the mesher ended with exit code {r.returncode} and gave no details."
         raise RuntimeError("The STL could not be meshed. " + detalle)
 
     if calidad["desv_max"] is not None:
@@ -237,7 +239,7 @@ def main():
         print(f"   STL: {os.path.basename(stl)}  |  mesh: surface edge {surface_mm:.2f} mm (set by hand)")
     else:
         w = campo.get("w_cordon") or W_CORDON_FALLBACK
-        fuente_w = "G-code" if campo.get("w_cordon") else f"por defecto {W_CORDON_FALLBACK}"
+        fuente_w = "G-code" if campo.get("w_cordon") else f"default {W_CORDON_FALLBACK}"
         surface_mm = NIVELES_MALLA[nivel] * w
         # Pieza grande: arista inicial acorde al presupuesto ANTES de mallar. Remallar después no
         # evita el pico de memoria de una primera malla de millones de elementos.

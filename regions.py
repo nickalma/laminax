@@ -18,7 +18,7 @@ def leer_stl_binario(ruta):
         datos = f.read()
     n = struct.unpack("<I", datos[80:84])[0]
     if len(datos) != 84 + 50 * n:
-        raise ValueError(f"{ruta} no es un STL binario válido.")
+        raise ValueError(f"{ruta} is not a valid binary STL.")
     reg = np.frombuffer(datos, dtype=np.dtype([("n", "<3f4"), ("v", "<9f4"), ("a", "<u2")]), count=n, offset=84)
     tri = reg["v"].reshape(-1, 3, 3).astype(np.float64)
     nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])

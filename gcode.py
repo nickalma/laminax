@@ -262,7 +262,7 @@ def read_gcode_path_dense(file_path, min_x=-1e6, max_x=1e6, min_y=-1e6, max_y=1e
         return np.array(path_points)
 
     except FileNotFoundError:
-        print(f"❌ Error: No se ha encontrado el archivo {file_path}")
+        print(f"❌ Error: file not found: {file_path}")
         return None
 
 
@@ -278,9 +278,9 @@ if __name__ == "__main__":
         max_coord = np.max(puntos[:, :3], axis=0)
         min_coord = np.min(puntos[:, :3], axis=0)
         print(f"📏 Part size in the G-code:")
-        print(f"   X: {min_coord[0]:.2f} a {max_coord[0]:.2f} mm")
-        print(f"   Y: {min_coord[1]:.2f} a {max_coord[1]:.2f} mm")
-        print(f"   Z: {min_coord[2]:.2f} a {max_coord[2]:.2f} mm")
+        print(f"   X: {min_coord[0]:.2f} to {max_coord[0]:.2f} mm")
+        print(f"   Y: {min_coord[1]:.2f} to {max_coord[1]:.2f} mm")
+        print(f"   Z: {min_coord[2]:.2f} to {max_coord[2]:.2f} mm")
 
         fig = plt.figure(figsize=(10, 8))
         ax = fig.add_subplot(111, projection='3d')
@@ -288,15 +288,15 @@ if __name__ == "__main__":
         x, y, z, tipos = puntos[:, 0], puntos[:, 1], puntos[:, 2], puntos[:, 3]
         
         mask_walls = (tipos == 1)
-        ax.scatter(x[mask_walls], y[mask_walls], z[mask_walls], c='blue', s=0.2, label='Paredes (ID 1)')
+        ax.scatter(x[mask_walls], y[mask_walls], z[mask_walls], c='blue', s=0.2, label='Walls (ID 1)')
         
         mask_skin = (tipos == 2)
         ax.scatter(x[mask_skin], y[mask_skin], z[mask_skin], c='green', s=0.2, label='Top/Bottom (ID 2)')
         
         mask_infill = (tipos == 3)
-        ax.scatter(x[mask_infill], y[mask_infill], z[mask_infill], c='red', s=0.2, label='Relleno (ID 3)')
+        ax.scatter(x[mask_infill], y[mask_infill], z[mask_infill], c='red', s=0.2, label='Infill (ID 3)')
         
-        ax.set_title("Identificación de Zonas (Nube de Puntos Densa)")
+        ax.set_title("Printed zones (dense point cloud)")
         ax.legend()
         ax.set_box_aspect([np.ptp(x), np.ptp(y), np.ptp(z)])
         plt.show()

@@ -13,7 +13,7 @@ que la pieza se imprimió más grande de lo que es. Nada de faldas.
 
 Uso:
   python slice_part.py --stl STL/web/perfil_1515.stl --out GCODES/perfil_1515.gcode
-  python slice_part.py --stl ... --out ... --relleno 25 --patron gyroid
+  python slice_part.py --stl ... --out ... --infill 25 --pattern gyroid
 """
 import os
 import argparse
@@ -117,13 +117,13 @@ def laminar(stl, out, relleno=20, patron="grid", capa=0.2, perimetros=3,
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LAMINAX — laminar un STL a G-code (CuraEngine)")
+    ap = argparse.ArgumentParser(description="LAMINAX — slice an STL into G-code (CuraEngine)")
     ap.add_argument("--stl", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--relleno", type=float, default=20)
-    ap.add_argument("--patron", default="grid")
-    ap.add_argument("--capa", type=float, default=0.2)
-    ap.add_argument("--perimetros", type=int, default=3)
+    ap.add_argument("--infill", dest="relleno", metavar="PCT", type=float, default=20)
+    ap.add_argument("--pattern", dest="patron", metavar="PATTERN", default="grid")
+    ap.add_argument("--layer", dest="capa", metavar="MM", type=float, default=0.2)
+    ap.add_argument("--walls", dest="perimetros", metavar="N", type=int, default=3)
     args = ap.parse_args()
     stl = args.stl if os.path.isabs(args.stl) else os.path.join(AQUI, args.stl)
     out = args.out if os.path.isabs(args.out) else os.path.join(AQUI, args.out)

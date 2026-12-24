@@ -108,11 +108,11 @@ def cmd_run(a):
     p, salida, ruta_cfg = preparar(a.project)
     cmd = [sys.executable, os.path.join(AQUI, "analyze.py"), "--config", ruta_cfg,
            "--mat", settings.ruta_material(p["material"]["name"], os.path.dirname(os.path.abspath(a.project))),
-           "--reusar-malla"]
+           "--reuse-mesh"]
     if p["mesh"]["check_convergence"]:
-        cmd.append("--comprobar-malla")
+        cmd.append("--check-mesh")
     if not p["results"]["pdf_report"]:
-        cmd.append("--sin-informe")
+        cmd.append("--no-report")
     sys.exit(subprocess.run(cmd, cwd=AQUI).returncode)
 
 

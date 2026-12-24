@@ -878,7 +878,7 @@ function pResultados() {
       <p><b>The map and the number differ on purpose.</b> The map shows each element. At sharp corners or right next to supports stress peaks at a point, but a crack needs a minimum size to start, so the part's number averages over a radius of ${n1(r.critical_radius_mm ?? 0, 2)} mm (about 2.5 beads). A tiny red spot is not a failure; a broad red zone is.</p>
       <p><b>What it does not cover:</b> short-term static failure only. Sustained load (creep), repeated load (fatigue) or slender parts in compression (buckling) need more margin.</p>
     </details>`;
-  for (const a of r.alerts) h += `<div class="nota ${/^CRITICAL|^CRÍTICO/.test(a) ? "mal" : "aviso"}">${esc(a)}</div>`;
+  for (const a of r.alerts) h += `<div class="nota ${/^CRITICAL/.test(a) ? "mal" : "aviso"}">${esc(a)}</div>`;
   const sec = (t, cuerpo, abierta = false) => `<details ${abierta ? "open" : ""}><summary>${t}</summary>${cuerpo}</details>`;
   const dl = (filas) => `<dl class="datos">${filas.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
   h += sec("Summary", dl([

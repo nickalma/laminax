@@ -56,7 +56,7 @@ def test():
         ensayos = os.path.join(tmp, "ensayos.json")
         with open(ensayos, "w") as f:
             json.dump(plan, f)
-        r = subprocess.run([sys.executable, "calibrate.py", "--ensayos", ensayos], cwd=MOTOR,
+        r = subprocess.run([sys.executable, "calibrate.py", "--tests", ensayos], cwd=MOTOR,
                            capture_output=True, text=True)
         comprobar(r.returncode == 0, "calibrate.py termina" + ("" if r.returncode == 0 else f": {r.stdout[-300:]}{r.stderr[-300:]}"))
         if r.returncode != 0:

@@ -19,10 +19,10 @@ caras que se corten. El camino es:
 Se ejecuta como programa aparte (pymeshlab y tetgen chocan con dolfinx en el mismo proceso en Mac).
 
 Protocolo de salida (lo lee prepare_part.py):
-  - Líneas "AVISO: ..." -> se reenvían al usuario.
-  - "CALIDAD_MALLA min=.. media=.. pct_mala=.." y "FIDELIDAD desv_max=<mm> vol_rel=<malla/STL>
-    objetivo=<mm>" -> se guardan con el caso.
-  - Última línea "MALLADO_OK ..." -> éxito. Si no se puede: "ERROR_MALLADO: <causa>" y código 1.
+  - Líneas "WARNING: ..." -> se reenvían al usuario.
+  - "MESH_QUALITY min=.. mean=.. poor_pct=.." y "FIDELITY max_dev=<mm> vol_rel=<malla/STL>
+    target=<mm>" -> se guardan con el caso.
+  - Última línea "MESH_OK ..." -> éxito. Si no se puede: "MESH_ERROR: <causa>" y código 1.
 
 Uso:  python mesher.py  entrada.stl  objetivo_mm  salida.npz
 """
@@ -33,7 +33,7 @@ import numpy as np
 
 
 def _aviso(msg):
-    print(f"AVISO: {msg}", flush=True)
+    print(f"WARNING: {msg}", flush=True)
 
 
 def _preparar_superficie(stl_in, objetivo, salida):
@@ -44,7 +44,7 @@ def _preparar_superficie(stl_in, objetivo, salida):
     ms = ml.MeshSet()
     ms.load_new_mesh(stl_in)
     if ms.current_mesh().face_number() == 0:
-        print("ERROR_MALLADO: the STL has no faces (empty or corrupt file?).", flush=True)
+        print("MESH_ERROR: the STL has no faces (empty or corrupt file?).", flush=True)
         sys.exit(1)
     # Reparación tolerante (cada paso es opcional: no todas las versiones traen todo)
     for filtro in ("meshing_remove_duplicate_vertices", "meshing_remove_duplicate_faces",
@@ -208,7 +208,7 @@ def _intentar_tetgen(surf):
 
 def _reportar_calidad(grid):
     """Calidad de la malla (jacobiano escalado: -1 invertido, 0 degenerado, 1 perfecto).
-    SIEMPRE emite una línea "CALIDAD_MALLA ..." parseable (la lee prepare_part.py y la
+    SIEMPRE emite una línea "MESH_QUALITY ..." parseable (la lee prepare_part.py y la
     persiste en el caché para que checklist.py pueda comprobarla sin tener que re-mallar).
     Además avisa al usuario si hay tets pobres."""
     try:
@@ -220,7 +220,7 @@ def _reportar_calidad(grid):
             sj = np.asarray(q.cell_data["CellQuality"])
         malos = int((sj < 0.1).sum())
         pct_mala = 100.0 * malos / max(len(sj), 1)
-        print(f"CALIDAD_MALLA min={sj.min():.4f} media={sj.mean():.4f} pct_mala={pct_mala:.2f}",
+        print(f"MESH_QUALITY min={sj.min():.4f} mean={sj.mean():.4f} poor_pct={pct_mala:.2f}",
               flush=True)
         if malos > 0:
             _aviso(f"mesh quality: scaled Jacobian min={sj.min():.2f} mean={sj.mean():.2f}; "
@@ -242,7 +242,7 @@ def _hijo_tetgen(ruta, objetivo, salida, con_meshfix):
             sys.exit(1)
     grid, info = _intentar_tetgen(surf)
     if grid is None:
-        print(f"DETALLE: {info}", flush=True)
+        print(f"DETAIL: {info}", flush=True)
         sys.exit(1)
     if info > 0:
         _aviso(f"tetgen needed more tolerant settings (attempt {info + 1}); mesh quality "
@@ -266,7 +266,7 @@ def _rellenar(ruta, objetivo, salida, con_meshfix):
     if r.returncode != 0 or not os.path.exists(salida):
         return None
     d = np.load(salida)
-    avisos = [l for l in (r.stdout or "").splitlines() if l.startswith("AVISO:")]
+    avisos = [l for l in (r.stdout or "").splitlines() if l.startswith("WARNING:")]
     return d["points"], d["cells"], avisos
 
 
@@ -274,7 +274,7 @@ def main():
     if len(sys.argv) >= 5 and sys.argv[1] == "--tetgen":
         return _hijo_tetgen(sys.argv[2], float(sys.argv[3]), sys.argv[4], "--meshfix" in sys.argv[5:])
     if len(sys.argv) < 4:
-        print("ERROR_MALLADO: uso: python mesher.py entrada.stl surface_mm salida.npz", flush=True)
+        print("MESH_ERROR: usage: python mesher.py input.stl surface_mm output.npz", flush=True)
         sys.exit(1)
     stl_in, objetivo, salida = sys.argv[1], float(sys.argv[2]), sys.argv[3]
     import pyvista as pv
@@ -298,7 +298,7 @@ def main():
         except Exception:
             desv, vol_rel = float("inf"), float("nan")
         if con_meshfix:
-            avisos = avisos + ["AVISO: the surface was repaired with MeshFix before filling the "
+            avisos = avisos + ["WARNING: the surface was repaired with MeshFix before filling the "
                                "volume; check the mesh fidelity."]
         malos = _pct_malos(grid)
         fiel, limpia = desv <= tolerancia, malos <= MAX_PCT_MALOS
@@ -316,22 +316,22 @@ def main():
         if cortes:
             con_cortes.append((cortes, k, ruta))
             continue
-        if probar(ruta, False, f"estrategia {k + 1}"):
+        if probar(ruta, False, f"strategy {k + 1}"):
             hecho = True
             break
     # Ninguna superficie limpia dio una malla fiel: probar las que tienen menos cortes, primero tal
     # cual (tetgen a veces las acepta) y después reparadas.
     if not hecho:
         for cortes, k, ruta in sorted(con_cortes)[:2]:
-            if probar(ruta, False, f"estrategia {k + 1}, {cortes} caras cortadas") or \
-               probar(ruta, True, f"estrategia {k + 1} reparada"):
+            if probar(ruta, False, f"strategy {k + 1}, {cortes} intersecting faces") or \
+               probar(ruta, True, f"strategy {k + 1} repaired"):
                 break
     if mejor is None:
         for k in range(len(ESTRATEGIAS)):
-            if os.path.exists(f"{salida}.s{k}.stl") and probar(f"{salida}.s{k}.stl", True, f"estrategia {k + 1} reparada"):
+            if os.path.exists(f"{salida}.s{k}.stl") and probar(f"{salida}.s{k}.stl", True, f"strategy {k + 1} repaired"):
                 break
     if mejor is None:
-        print("ERROR_MALLADO: tetgen could not fill the volume with any remeshing strategy, "
+        print("MESH_ERROR: tetgen could not fill the volume with any remeshing strategy, "
               "even after repairing the surface (MeshFix). Typical cause: a badly damaged STL, not "
               "watertight or self-intersecting. Repair the STL in your CAD or try another element size.", flush=True)
         sys.exit(1)
@@ -341,13 +341,13 @@ def main():
         print(a, flush=True)
     grid = pv.UnstructuredGrid({pv.CellType.TETRA: tets}, puntos)
     _reportar_calidad(grid)
-    print(f"FIDELIDAD desv_max={desv:.4f} vol_rel={vol_rel:.5f} objetivo={objetivo:.4f}", flush=True)
+    print(f"FIDELITY max_dev={desv:.4f} vol_rel={vol_rel:.5f} target={objetivo:.4f}", flush=True)
     np.savez(salida, points=puntos, cells=tets)
     for resto in [salida + e for e in (".pre.ply", ".base.ply", ".tet.npz")] + \
                  [f"{salida}.s{k}.stl" for k in range(len(ESTRATEGIAS))]:
         if os.path.exists(resto):
             os.remove(resto)
-    print(f"MALLADO_OK  {etiqueta}  tetraedros={len(tets)}  nodos={len(puntos)}", flush=True)
+    print(f"MESH_OK  {etiqueta}  tetrahedra={len(tets)}  nodes={len(puntos)}", flush=True)
 
 
 if __name__ == "__main__":

@@ -25,8 +25,8 @@ CÓMO SE CALIBRAN (fase A, calibración inversa)
   · FASE C — pieza de validación: rotura PREDICHA con el material calibrado frente a la MEDIDA.
 
 USO
-  python calibrate.py --plantilla                         # crea calibration/ensayos.json de ejemplo
-  python calibrate.py --ensayos calibration/ensayos.json  # calibra + valida
+  python calibrate.py --template                      # crea calibration/ensayos.json de ejemplo
+  python calibrate.py --tests calibration/ensayos.json  # calibra + valida
 """
 import os
 import sys
@@ -196,7 +196,7 @@ def _informe_coherencia(solido):
     if completas:
         for k, v in sorted(completas.items()):
             print(f"      ★ {k}  [{v['tipo']}]")
-        print("      → Most reliable: use ONE of them alone:  --solo-fuente \"<part of its name>\"")
+        print("      → Most reliable: use ONE of them alone:  --only-source \"<part of its name>\"")
     else:
         print("      (none) — every source is partial; values will be averaged across studies.")
     parciales = {k: v for k, v in por_fuente.items() if k not in completas}
@@ -224,7 +224,7 @@ def construir_desde_literatura(csv_solido="calibration/literatura_solido.csv",
     relleno = _leer_csv_dicts(csv_relleno)
     if not solido:
         raise SystemExit(f"❌ No data in {csv_solido}. Create the templates with "
-                         f"`python calibrate.py --plantilla-literatura` and fill them in.")
+                         f"`python calibrate.py --literature-template` and fill them in.")
 
     def _activa(f):
         return (f.get("usar", "").strip() or "1") not in ("0", "no", "No", "NO")
@@ -236,7 +236,7 @@ def construir_desde_literatura(csv_solido="calibration/literatura_solido.csv",
         n0 = len(solido)
         solido = [f for f in solido if solo_fuente.lower() in (f.get("fuente") or "").lower()]
         relleno = [f for f in relleno if solo_fuente.lower() in (f.get("fuente") or "").lower()]
-        print(f"\n   🔎 --solo-fuente «{solo_fuente}»: {len(solido)}/{n0} solid rows kept.")
+        print(f"\n   🔎 --only-source «{solo_fuente}»: {len(solido)}/{n0} solid rows kept.")
         if not solido:
             raise SystemExit(f"❌ No solid row matches «{solo_fuente}».")
 
@@ -308,12 +308,12 @@ def construir_desde_literatura(csv_solido="calibration/literatura_solido.csv",
             print(f"      ❌ no E data along X -> {nombre} skipped.")
             continue
         if not E[1]:
-            E[1] = E[0]; avisos.append("Ey no reportado: se usa Ex.")
+            E[1] = E[0]; avisos.append("Ey not reported: Ex is used.")
         if not E[2]:
             E[2] = round(0.75 * E[0], 1)
             avisos.append("Ez not reported: estimated as 0.75·Ex. LOOK for standing coupons.")
         if not R.get("Y_T"):
-            R["Y_T"] = R.get("X_T"); avisos.append("Y_T no reportado: se usa X_T.")
+            R["Y_T"] = R.get("X_T"); avisos.append("Y_T not reported: X_T is used.")
         if not R.get("Z_T") and R.get("X_T"):
             R["Z_T"] = round(0.55 * R["X_T"], 2)
             avisos.append("Z_T not reported: estimated as 0.55·X_T. It is THE critical number: find it.")
@@ -377,16 +377,16 @@ def ajustar_ley_potencia(densidades, ratios):
 # --------------------------------------------------------------------------------- MAIN
 def main():
     ap = argparse.ArgumentParser(description="LAMINAX — calibrate the material strengths from your own tensile tests")
-    ap.add_argument("--ensayos", default="calibration/ensayos.json",
-                    help="JSON describing the coupons (see --plantilla)")
-    ap.add_argument("--plantilla", action="store_true",
+    ap.add_argument("--tests", dest="ensayos", metavar="FILE", default="calibration/ensayos.json",
+                    help="JSON describing the coupons (see --template)")
+    ap.add_argument("--template", action="store_true", dest="plantilla",
                     help="Write an example calibration/ensayos.json and exit")
-    ap.add_argument("--plantilla-literatura", action="store_true", dest="plantilla_literatura",
+    ap.add_argument("--literature-template", action="store_true", dest="plantilla_literatura",
                     help="Create the 2 CSV files to fill with numbers from papers, and exit")
-    ap.add_argument("--literatura", action="store_true",
+    ap.add_argument("--literature", action="store_true", dest="literatura",
                     help="Build materials/<material>.json from the literature CSV files "
                          "(solid moduli and strengths), and exit")
-    ap.add_argument("--solo-fuente", default=None, dest="solo_fuente", metavar="TEXTO",
+    ap.add_argument("--only-source", default=None, dest="solo_fuente", metavar="TEXT",
                     help="Use ONLY the rows whose `fuente` contains TEXT. Most reliable: one "
                          "consistent source that covers X/Y/Z on its own (the output lists them)")
     args = ap.parse_args()
@@ -400,7 +400,7 @@ def main():
 
     ruta_ens = _resolver(args.ensayos)
     if not os.path.exists(ruta_ens):
-        raise SystemExit(f"❌ {args.ensayos} does not exist. Create the template with:  python calibrate.py --plantilla")
+        raise SystemExit(f"❌ {args.ensayos} does not exist. Create the template with:  python calibrate.py --template")
     with open(ruta_ens, encoding="utf-8") as f:
         plan = json.load(f)
 
@@ -639,7 +639,7 @@ def plantilla_literatura():
                     "(the critical one). grado: empty=standard; Tough/Sparkle/CF/Silk... are ANOTHER "
                     "material and go with their grade. tipo_fuente: paper|thesis|TDS. usar=0 excludes "
                     "the row. Leave empty what the paper does not say."] + [""] * 16)
-        w.writerow(["PLA", "", "Ejemplo Brand", "X", "3350", "52", "0.35", "100", "0.2", "210", "50",
+        w.writerow(["PLA", "", "Example Brand", "X", "3350", "52", "0.35", "100", "0.2", "210", "50",
                     "ASTM D638", "paper", "Author et al. 2021, J. Mater.", "10.xxxx/xxxx", "1",
                     "example: delete this row"])
     r = os.path.join(cal, "literatura_relleno.csv")
@@ -650,13 +650,13 @@ def plantilla_literatura():
                     "Include the densidad_pct=100 row (solid reference). At least 3 densities of the "
                     "SAME study and pattern are needed. These rows are informative: the engine computes "
                     "each pattern itself."] + [""] * 15)
-        w.writerow(["PLA", "", "Ejemplo Brand", "Grid", "XY", "40", "1180", "", "0.2", "210", "50",
+        w.writerow(["PLA", "", "Example Brand", "Grid", "XY", "40", "1180", "", "0.2", "210", "50",
                     "paper", "Author et al. 2020", "10.xxxx/yyyy", "1", "example: delete this row"])
     print("✅ Literature templates created:")
     print(f"   · calibration/literatura_solido.csv   ({len(COLS_SOLIDO)} columns)")
     print(f"   · calibration/literatura_relleno.csv  ({len(COLS_RELLENO)} columns)")
     print("   Fill them in, then:")
-    print("     python calibrate.py --literatura      -> materials/<material>.json")
+    print("     python calibrate.py --literature      -> materials/<material>.json")
 
 
 # ---------------------------------------------------------------- PLANTILLA + EJEMPLO
@@ -691,7 +691,7 @@ def generar_plantilla():
         json.dump(plan, f, indent=2, ensure_ascii=False)
     print("✅ Template written: calibration/ensayos.json")
     print("   Replace the configs and forces with those of your coupons and run:")
-    print("     python calibrate.py --ensayos calibration/ensayos.json")
+    print("     python calibrate.py --tests calibration/ensayos.json")
 
 
 if __name__ == "__main__":
