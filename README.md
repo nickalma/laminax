@@ -19,17 +19,16 @@ with FEniCSx.
 - **Local and private**: a browser interface served from your own machine; nothing is uploaded.
 
 <p align="center"><img src="examples/shelf_bracket/tsai_wu.png" width="520" alt="Tsai-Wu failure index of a printed shelf bracket"><br>
-<sub>A bracket printed standing on its arm, 150 N on the shelf: the wall fails between layers at the top
-of the gusset (<a href="examples/">examples</a>).</sub></p>
+<sub>A bracket printed standing on its arm, 150 N on the shelf: safety factor 1.11. The first
+failure is predicted at about 167 N, between layers at the top of the gusset (<a href="examples/">examples</a>).</sub></p>
 
-> **Status:** pre-release (1.0 in progress). Stiffness is validated against published tests;
-> strength needs a calibrated material (see [Accuracy](#accuracy)).
+> **Status:** 1.0.0, first public version. Stiffness is validated against published tests; strength needs a calibrated material (see [Accuracy](#accuracy)).
 
 ## Install
 
 LAMINAX runs on **macOS** and **Linux** (on Windows, use WSL2 with Ubuntu). It needs
 [conda](https://conda-forge.org/download/) (Miniforge recommended); everything installs into one
-environment, and nothing is written outside it and the repository folder.
+environment, and results and caches stay in the repository folder.
 
 ```bash
 git clone https://github.com/nickalma/laminax.git
@@ -38,6 +37,9 @@ conda env create -f environment.yml
 conda activate laminax
 python laminax.py --version
 ```
+
+On a Linux computer without a screen (a server, a container), also run `sudo apt install libosmesa6` so
+the report can include its 3D views; without it the report is written without them.
 
 ## Quick start
 
@@ -113,14 +115,17 @@ Compared with published tests from three laboratories (details in [`VALIDATION.m
 
 | | Result |
 |---|---|
-| Tensile stiffness vs infill (2 labs, 13 specimens) | within −6 % / +6 % in 10 of 13; up to −17 % with one filament |
-| Bending stiffness, 0–100 % infill (15 beams) | within −5 % / +6 % |
-| Strength with a literature material | 48 % to 120 % of the measured value, depending on filament and printer |
+| Tensile stiffness vs infill (2 labs, 13 specimens) | within −5 % / +6 % in 10 of 13; −9 % to −19 % in the three of one filament |
+| Bending stiffness, 0–100 % infill (15 beams, one laboratory) | within −5 % / +6 % with the filament maker's modulus; the bridged-skin law was fitted on 9 of them and checked on the other 6. A second bending data set does not match ([details](VALIDATION.md#3-bending)) |
+| Strength with a literature material | 57 % to 120 % of the measured value, depending on filament and printer |
 
 **Stiffness can be predicted from the G-code. Strength cannot without data for your filament on your
 printer**: the weak point is the bond between layers, which depends on the printing process. Until the
 material is calibrated with a few specimens (`calibrate.py`), treat the safety factor as indicative —
 the report and the interface say so.
+
+**Limits.** The analysis is linear and static: no yielding, creep, fatigue, impact or buckling. Supports
+are perfectly rigid. The material library only contains PLA; other filaments need your own material file.
 
 The solver itself is checked against analytical solutions (tension, bending without locking,
 rotated orthotropy, thermal strain, a manufactured solution, the Kirsch plate…):
@@ -154,7 +159,9 @@ are looked for).
 ## Disk use
 
 Everything LAMINAX generates (meshes, the case cache capped at 2 GB, results, compiled kernels) goes to
-`.work/` inside the repository, or to `$LAMINAX_WORKDIR`. `python laminax.py clean` empties it.
+`.work/` inside the repository, or to `$LAMINAX_WORKDIR`. `python laminax.py clean`
+deletes the caches and loose results; `clean --all` also deletes your projects in `.work/projects/`,
+including the ones made in the interface.
 
 ## Repository layout
 
@@ -184,4 +191,6 @@ results.
 ## License
 
 MIT — see [`LICENSE`](LICENSE). Bundled fonts and three.js keep their own licenses
-([`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
+([`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)). LAMINAX's own code is MIT, but it needs packages under
+the GPL and AGPL (gmsh, pymeshlab, TetGen, pymeshfix): check their terms before you redistribute it
+together with them or offer it as a network service.

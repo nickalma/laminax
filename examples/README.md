@@ -15,7 +15,7 @@ or open it in the interface (`python laminax.py gui`, then **Open case…**). Re
 
 | Part | What it shows |
 |---|---|
-| [`shelf_bracket`](shelf_bracket/) | L bracket held by two wall screws, 15 kg on the shelf arm. Printed standing on its arm, so the wall has horizontal layers and fails between them at the top of the gusset. Below target: the report says so and why. |
+| [`shelf_bracket`](shelf_bracket/) | L bracket held by two wall screws, 15 kg on the shelf arm. Printed standing on its arm, so the wall has horizontal layers and would fail first between them at the top of the gusset. Below target: the report says so and why. |
 | [`wall_hook`](wall_hook/) | J hook, 40 N hanging load, printed lying on its profile so the layers follow the hook. Gyroid infill from Cura. Meets the target. |
 | [`lever_arm`](lever_arm/) | Flat cantilever lever on a pivot bolt, 30 N at the tip. Shows the stress raiser where the arm meets the hub. |
 
@@ -35,7 +35,7 @@ case passes the built-in checks (alignment, equilibrium, finite results); the wa
 prints are part of the example — read them.
 
 The strengths are literature values for a generic PLA, not a calibrated filament (see
-[VERIFICATION.md](../VERIFICATION.md)), so treat the failure loads as estimates.
+[VALIDATION.md](../VALIDATION.md)), so treat the failure loads as estimates.
 
 ## Regenerating
 

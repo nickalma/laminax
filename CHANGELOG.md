@@ -2,7 +2,7 @@
 
 All notable changes are listed here. The project follows [semantic versioning](https://semver.org).
 
-## [1.0.0] — 2026-12-18
+## [1.0.0] — 2026-12-24
 
 ### Added
 - Project files (`*.laminax.json`) with the sections of a classic FEA pre-processor: geometry, print,

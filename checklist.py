@@ -174,7 +174,16 @@ def main():
     # 8. Convergencia de malla --------------------------------------------------------
     conv_path = os.path.join(os.path.dirname(report_path) or ".", "convergence.json")
     conv = _cargar(conv_path)
-    if conv is None:
+    doble = _cargar(os.path.join(os.path.dirname(report_path) or ".", "mesh_convergence.json"))
+    if conv is None and doble is not None:       # mesh.check_convergence: la misma pieza con aristas ×1.5
+        if not doble.get("ok"):
+            R.add(AVISO, "The mesh check could not be done: the part could not be solved with a coarser mesh.")
+        else:
+            du, df = doble["displacement_change_pct"], doble["fos_change_pct"]
+            txt = f"with edges ×1.5 the displacement changes {du:.1f}% and the safety factor {df:.1f}%"
+            R.add(*((OK, f"Mesh check: {txt}.") if max(du, df) <= 12.0 else
+                    (AVISO, f"The result still depends on the mesh: {txt}. Use a finer mesh.level.")))
+    elif conv is None:
         R.add(AVISO, "No mesh convergence study for this part. Turn on mesh.check_convergence (or run "
                       "convergence.py --config " + args.config + ") to show the result does not "
                       "depend on the mesh.")

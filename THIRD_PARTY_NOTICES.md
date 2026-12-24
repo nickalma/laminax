@@ -8,7 +8,7 @@ LAMINAX is MIT-licensed (see `LICENSE`). It ships these files from other project
 | [IBM Plex](https://github.com/IBM/plex) Sans and Mono | `assets/fonts/*.ttf` | SIL Open Font License 1.1, © 2017 IBM Corp. — see `assets/fonts/OFL.txt` |
 
 Runtime dependencies (FEniCSx/dolfinx, PETSc, gmsh, pymeshlab, TetGen, PyVista, VTK, ReportLab, NumPy, SciPy,
-Matplotlib) are installed separately through `environment.yml` and are not redistributed here.
+Matplotlib, Pillow, petsc4py, mpi4py, pymeshfix) are installed separately through `environment.yml` and are not redistributed here.
 Some of them are copyleft: the TetGen library bundled in the `tetgen` package and `pymeshfix` are AGPLv3, `pymeshlab`
-is GPLv3 and `gmsh` is GPLv2+. LAMINAX's own code stays MIT; if you redistribute LAMINAX *together with* those
+is GPLv3 and `gmsh` is GPLv2+. FEniCSx (dolfinx, UFL) is LGPLv3 or later. LAMINAX's own code stays MIT; if you redistribute LAMINAX *together with* those
 packages (for example as a bundled installer), that bundle must follow their terms.

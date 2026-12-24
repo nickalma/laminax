@@ -4,6 +4,8 @@ title: "LAMINAX: finite-element analysis of FDM 3D-printed parts from their G-co
 type: software
 authors:
   - alias: nickalma
+version: 1.0.0
+date-released: 2026-12-24
 license: MIT
 repository-code: "https://github.com/nickalma/laminax"
 keywords:

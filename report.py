@@ -528,11 +528,6 @@ def puede_dibujar():
         return False
 
 
-def vistas(p1, p2, pie):
-    """Dos vistas con su pie, o nada si no se pudieron dibujar."""
-    return [dos_vistas(p1, p2), cap(pie)] if (p1 or p2) else []
-
-
 def dos_vistas(p1, p2, ancho_cada=82):
     t = Table([[imagen(p1, ancho_cada), imagen(p2, ancho_cada)]],
               colWidths=[ANCHO_UTIL / 2, ANCHO_UTIL / 2])
@@ -703,6 +698,10 @@ def construir_pdf(pdf_path, datos):
         # Leyenda de figura tipo "FIG. 01 — TÍTULO" en mono mayúscula (directriz de marca).
         _fig[0] += 1
         return Paragraph(f"FIG. {_fig[0]:02d} — {t.upper()}", E["fig"])
+
+    def vistas(p1, p2, pie):
+        """Dos vistas con su pie, o nada si no se pudieron dibujar."""
+        return [dos_vistas(p1, p2), cap(pie)] if (p1 or p2) else []
 
     flow = []
 
@@ -901,6 +900,13 @@ def construir_pdf(pdf_path, datos):
                        cap("Displacement convergence with mesh refinement.")]
         flow += [KeepTogether(bloque)]
 
+    doble = datos.get("mesh_check")
+    if doble and doble.get("ok"):
+        flow += [KeepTogether([Paragraph("Mesh check", E["h2"]), P(
+            f"The analysis was repeated with a coarser mesh (edges ×1.5, {doble['tets_coarse']:,} elements instead "
+            f"of {doble['tets_fine']:,}). The displacement changes by <b>{doble['displacement_change_pct']:.1f} %</b> "
+            f"and the safety factor by <b>{doble['fos_change_pct']:.1f} %</b>.")])]
+
     flow += [Spacer(1, 3), P("The numerical method and quality checks are detailed in appendix A3.", "nota")]
 
     # ---------------- 6. RESULTADOS ----------------
@@ -997,7 +1003,7 @@ def construir_pdf(pdf_path, datos):
     if not modelo.get("calibrated_material", False):
         flow += [P("<b>Uncalibrated material.</b> The strengths come from the literature, not from the "
                    "filament and printer used. Against published tests from two laboratories, stiffness "
-                   "is predicted within ±8 %, but the failure load came out between 48 % and 120 % of the "
+                   "is predicted within ±6 % in 10 of 13 coupons, but the failure load came out between 57 % and 120 % of the "
                    "measured one, depending on filament and printer. The safety factor in this report is "
                    "indicative and may be up to 20 % optimistic. To use it as a design value, calibrate "
                    "the material with 3-5 tensile coupons of the same filament on the same printer.")]
@@ -1199,6 +1205,11 @@ def main():
         else:
             print("   (convergence.json is for another part; left out)")
 
+    mesh_check = None
+    if conv is None and os.path.exists(os.path.join(out_dir, "mesh_convergence.json")):
+        with open(os.path.join(out_dir, "mesh_convergence.json")) as f:
+            mesh_check = json.load(f)
+
     print("   Mass and print time...")
     fab = peso_coste_tiempo(arch["input_gcode"], material, config)
 
@@ -1214,6 +1225,7 @@ def main():
     construir_pdf(pdf_path, {
         "reporte": reporte, "manufacturing": fab, "pngs": pngs, "identidad": identidad,
         "convergencia": conv,
+        "mesh_check": mesh_check,
         "nombre_pieza": os.path.basename(arch.get("input_stl", "—")),
         "nombre_material": material.get("name", os.path.basename(args.mat)),
     })

@@ -99,6 +99,12 @@ def main():
                     help="Do not write the PDF report")
     args = ap.parse_args()
 
+    # Un mesh_convergence.json de una ejecución anterior no dice nada de esta
+    with open(os.path.join(AQUI, args.config)) as f:
+        previo = os.path.join(AQUI, os.path.dirname(json.load(f)["files"]["output_report"]), "mesh_convergence.json")
+    if os.path.exists(previo):
+        os.remove(previo)
+
     t0 = time.perf_counter()
     print("LAMINAX — full analysis")
     print(f"   Config:   {args.config}")

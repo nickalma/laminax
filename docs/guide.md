@@ -83,9 +83,11 @@ Results go to `.work/projects/<name>/` (or `results.output_dir`):
 
 ## 5. Reading the results
 
-- **Verdict.** *PASS* if the safety factor reaches your target (`results.target_safety_factor`), *BELOW
-  TARGET* if the part carries the load but with less margin than asked, *FAILS* if the safety factor is
-  below 1.
+- **Verdict**, against your target (`results.target_safety_factor`):
+  - *PASSES*: walls, skin and infill reach it. *(MARGINAL)* if walls and skin do so by less than 10 %.
+  - *PASSES WITH RESERVATIONS*: walls and skin reach it, the infill does not.
+  - *BELOW TARGET*: walls and skin carry the load, with less margin than asked.
+  - *FAILS*: the safety factor of walls and skin is below 1.
 - **Safety factor (FoS).** How many times the load could grow before the first failure, by Tsai-Wu. It
   is given separately for **walls and skin** (the part loses its structure) and **infill** (first
   internal damage); the part FoS is the lower. It is averaged over a small critical distance, so a
@@ -93,15 +95,16 @@ Results go to `.work/projects/<name>/` (or `results.output_dir`):
 - **Failure mode** at the critical point: bead fracture or delamination (layers separating). In FDM
   delamination usually governs whenever the load pulls the layers apart.
 - **Estimated failure load** = applied load × FoS.
-- **Displacement** is the most reliable output (stiffness is validated within ±8 %).
+- **Displacement** is the most reliable output: stiffness came out within ±6 % in 10 of 13 published
+  coupons, and 9–19 % too low in the three of one filament ([VALIDATION.md](../VALIDATION.md)).
 
 ## 6. Warnings and what to do about them
 
 | Warning | Meaning | What to do |
 |---|---|---|
-| Uncalibrated material | strengths come from the literature; failure loads can be off by −50 %…+20 % | calibrate your filament (§7) or keep a generous target FoS |
+| Uncalibrated material | strengths come from the literature; failure loads can be off by −45 %…+20 % | calibrate your filament (§7) or keep a generous target FoS |
 | Ambiguous orientation | the part is nearly symmetric and two orientations fit the G-code equally | check the material map in the interface; set `geometry.rotation_z_deg` if it is wrong |
-| Poorly defined load / support | the region catches faces facing different ways | add a `normal`, or pick faces |
+| Poorly defined load | the region catches faces facing different ways | add a `normal`, or pick faces |
 | Mesh coarse for the critical radius | elements are large next to the critical point; the FoS may be optimistic | run again with `mesh.level fine`, or `custom` with the edge size the warning suggests |
 | Mesh quality | a few poor tetrahedra | only matters if they sit at the critical point |
 | Bridged skin | part of the skin was printed over a gap and is treated as carrying almost nothing | a cautious assumption; run with `print.bridge_skin` off to see the upper bound |
@@ -110,7 +113,8 @@ Results go to `.work/projects/<name>/` (or `results.output_dir`):
 | High risk / little margin | the part FoS is low | reinforce (more walls, more infill, better orientation) or reduce the load |
 
 Every report also runs its own checks: alignment STL ↔ G-code, equilibrium (reactions = load), finite
-results and solver convergence. If one fails, the verdict says the report should not be used.
+results and solver convergence. If one fails, the quality check at the end of the log says
+the report is not ready.
 
 ## 7. Calibrating your material
 
@@ -148,7 +152,7 @@ RAM. The mesh size is capped per level (`coarse` 60 k, `normal` 150 k, `fine` 45
 normal run of a palm-sized part takes 1–2.5 GB and under a minute.
 
 Everything LAMINAX writes is in `.work/` (or `$LAMINAX_WORKDIR`); the cache is capped at 2 GB.
-`python laminax.py clean` empties it.
+`python laminax.py clean` deletes the caches and loose results; `clean --all` also deletes your projects.
 
 ## 10. When something goes wrong
 

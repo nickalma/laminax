@@ -403,8 +403,8 @@ $$\text{rot Z}=(-y,x,0),\quad\text{rot Y}=(z,0,-x),\quad\text{rot X}=(0,-z,y)$$
 
 They are built, **orthonormalised** and handed to PETSc. Without them GAMG converges badly.
 
-**Fallbacks:** if CG + GAMG does not converge, the engine retries with CG + hypre, then with a
-**direct LU** solve (exact factorisation $K=LU$), capped by a DOF limit so it never exhausts memory
+**Fallbacks:** if CG + GAMG does not converge, the engine retries GAMG with an SOR smoother, then CG + hypre
+(up to a DOF limit), then a **direct LU** solve (exact factorisation $K=LU$), capped by a DOF limit so it never exhausts memory
 blindly. If even LU fails, supports are probably missing (the part "floats": a rigid-body motion makes
 K singular) and the report says so.
 
@@ -543,8 +543,8 @@ saturated FoS is shown as "≥ 15"; coarse mesh near the critical point; bridged
 ## 17. STEP 3 — `report.py` (pictures + PDF)
 
 It renders 3D views (pyvista, off-screen): deformed displacement, Von Mises and Tsai-Wu (scale clipped
-at p99, with a close-up of the critical point). It lays out a PDF report (reportlab): verdict (PASS,
-BELOW TARGET or FAILS), summary, load case, mesh, interpreted results, manufacturing (weight/cost/time
+at p99, with a close-up of the critical point). It lays out a PDF report (reportlab): verdict (from PASSES
+to FAILS), summary, load case, mesh, interpreted results, manufacturing (mass and print time
 from `manufacturing.py`), convergence (if run), numerical appendices with traceability, and a
 disclaimer.
 
@@ -577,7 +577,7 @@ disclaimer.
   [VERIFICATION.md](VERIFICATION.md).
 - **Validation** ("are they the right equations for reality?"): comparison with **published tests** in
   [VALIDATION.md](VALIDATION.md). Stiffness comes out
-  within about ±8 %; the failure load is less certain, which is why every report flags an uncalibrated
+  within ±6 % for 10 of 13 coupons (9–19 % low with one filament); the failure load is less certain, which is why every report flags an uncalibrated
   material. Breaking your own parts and calibrating (`calibrate.py`) is what closes the gap.
 
 # The three ideas in short

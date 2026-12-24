@@ -4,11 +4,11 @@ calibrate.py  —  Ensayos de tracción → material calibrado + validación
 QUÉ SE MIDE Y QUÉ NO
 
   · MÓDULOS (E, G, ν): no se miden. Vienen de la literatura; la rigidez transfiere bien entre
-    impresoras (validado a ±8 % frente a dos laboratorios) y un banco casero mide el desplazamiento
+    impresoras (validado a ±6 % en 10 de 13 probetas publicadas) y un banco casero mide el desplazamiento
     con el travesaño, que incluye la flexibilidad de la máquina.
   · LEYES DE RELLENO: tampoco. El motor las calcula por patrón (homogenize.py).
   · RESISTENCIAS: esto sí depende del filamento y de la impresora (frente a ensayos publicados, la
-    carga de rotura con datos de literatura salió entre el 48 % y el 120 % de la medida).
+    carga de rotura con datos de literatura salió entre el 57 % y el 120 % de la medida).
 
 CÓMO SE CALIBRAN (fase A, calibración inversa)
   Una probeta impresa no es el material: tiene paredes a lo largo, pieles a ±45° y radios de

@@ -60,13 +60,13 @@ config = load_json_safe(args.config)
 material_properties = load_json_safe(args.mat)
 
 # Resistencia y calibración: frente a ensayos de dos laboratorios (VALIDATION.md)
-# la rigidez sale a ±8 % con el material de literatura, pero la carga de rotura entre el 48 % y el
+# la rigidez sale a ±6 % en 10 de 13 probetas con el material de literatura, pero la rotura entre el 57 % y el
 # 120 % de la medida: depende del filamento y de la impresora concretos. calibrate.py marca el suyo.
 material_calibrado = material_properties.get("_provenance", {}).get("method") == "calibrated"
 AVISO_SIN_CALIBRAR = (
     "WARNING (UNCALIBRATED MATERIAL): the strengths come from the literature, not from the filament and "
-    "printer used. Against published tests, stiffness comes out within ±8 %, but the failure load between "
-    "48 % and 120 % of the measured one: the FoS is indicative and may be up to 20 % optimistic. To use "
+    "printer used. Against published tests, stiffness comes out within ±6 % in 10 of 13 coupons, but the failure load between "
+    "57 % and 120 % of the measured one: the FoS is indicative and may be up to 20 % optimistic. To use "
     "the FoS as a design value, calibrate the material with 3-5 coupons (calibrate.py).")
 
 # Validamos que las claves maestras existan antes de arrancar

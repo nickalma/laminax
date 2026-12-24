@@ -13,17 +13,18 @@ parameters): it was fitted on the thin beams of [P19] and checked on the thick o
 
 | What | Result | Reading |
 |---|---|---|
-| Stiffness: loss when removing infill (tension, 2 laboratories) | −3 % to +8 % | **Matches** |
-| Absolute stiffness with the reference PLA | −6 % to +6 % in 10 of 13 coupons; down to −17 % with Ultimaker PLA | **Matches**, except one filament |
-| Strength: loss when removing infill | −14 % to +4 % | Matches, slightly conservative |
-| Absolute strength with the reference PLA | 48 % to 120 % of the measured value, depending on the laboratory | **Depends on the filament and printer** |
-| Strength ranking between patterns | Grid the strongest (Sarajevo) | Matches |
+| Stiffness: loss when removing infill (tension, 2 laboratories) | −5 % to +7 % | **Matches** |
+| Absolute stiffness with the reference PLA | −5 % to +6 % in 10 of 13 coupons; −9 % to −19 % in the three of Ultimaker PLA | **Matches**, except one filament |
+| Strength: loss when removing infill | −22 % to +5 % | Roughly matches, conservative |
+| Absolute strength with the reference PLA | 57 % to 120 % of the measured value, depending on the laboratory | **Depends on the filament and printer** |
+| Strength ranking between patterns | Grid the strongest (Sarajevo) | Matches by first damage; the three are too close to call by walls and skin alone (§2) |
 | Bending stiffness with 0–100 % infill ([P19], 15 beams) | −5 % to +6 % absolute, with the filament maker's modulus | **Matches** once bridged skin is modelled (§3) |
-| Bending ([H21]) | the model drops less than the test (+4 to +30 %) | Does not match; the data are doubtful (§3) |
+| Bending ([H21]) | the model drops less than the test (+5 to +31 %) | Does not match; the data are doubtful (§3) |
 
-**Conclusion:** stiffness can be predicted from the G-code within ±8 %, in two laboratories and on two
-different printers. Absolute strength cannot: the same model with the same reference PLA gives half the
-measured value in one laboratory and 20 % too much in another. That is the real scatter between
+**Conclusion:** stiffness can be predicted from the G-code: within ±6 % of the measured value in 10 of
+13 tension coupons, from two laboratories and two printers, and 9 % to 19 % too low in the three
+coupons of one filament. Absolute strength cannot: the same model with the same reference PLA gives as
+little as 57 % of the measured value in one laboratory and 20 % too much in another. That is the real scatter between
 filaments and printers. To give failure loads you need data for the actual material, from a
 calibration coupon (`calibrate.py`), or a conservative allowable (§6).
 
@@ -36,6 +37,7 @@ calibration coupon (`calibrate.py`), or a conservative allowable (§6).
 | [H21] | Hodžić, Pandžić (2021). *Proc. 32nd DAAAM Symp.*, 0191–0199. [DOI](https://doi.org/10.2507/32nd.daaam.proceedings.029) | Bending ISO 178, Ultimaker 3, Cura 4.8 | PLA, Triangles/Grid/Gyroid, 20–100 % (labels of figures 13 and 15) |
 | [P19] | Porter, Cain, Fox, Harvey (2019). *Virtual and Physical Prototyping* 14(2):148–159. [DOI](https://doi.org/10.1080/17452759.2018.1537064) | Three-point bending, span 101.6 mm, LulzBot Taz 6, Cura LulzBot 2.6 | PolyLite PLA, grid, 0–100 %, beams of 2.55 and 3.825 mm. EI at 20 % and 100 % from the text and table 3; the rest read from figure 7 |
 | [G20] | Gonabadi, Yadav, Bull (2020). *Int J Adv Manuf Technol* 111:695–709. [DOI](https://doi.org/10.1007/s00170-020-06138-4) | Tension ASTM D638-IV, 2 mm, with DIC, and Iosipescu shear, Ender-3, Cura 4.0 | PLA, Grid 25/50/75/100 %, patterns at 50 % (tables 5 and 6). Shear strengths (table 7), used in `pla.json` |
+| [L24] | Li et al. (2024). *Thin-Walled Structures*. [DOI](https://doi.org/10.1016/j.tws.2024.111800) | Tension ASTM D638 in X, Y and Z | Moduli and tensile strengths of `pla.json` |
 
 [P21a], [P21b] and [H21] are from the University of Sarajevo. [G20] is from Newcastle University.
 
@@ -62,13 +64,15 @@ calibration coupon (`calibrate.py`), or a conservative allowable (§6).
   leaves 6 bottom layers (§5).
 - **E:** nominal stress over the mean strain across the extensometer gauge (50 mm in ISO, 25 mm in
   ASTM IV).
-  - **Rm** is the nominal stress times the part FoS, i.e. the first local failure of a linear analysis.
+  - **Rm** is the nominal stress times the part FoS, i.e. the first local failure of a linear analysis,
+    whether in the walls and skin or in the infill. The chart and `Rm_pred` in
+    `results_literature.json` show the failure of the walls and skin alone, which comes later.
   - **Bending:** the zone under the loading nose is fixed and the load goes on the supports, which is
     the same static problem. Fixing the supports would restrain rotation and make the bar twice as
     stiff.
-- **Material:** `materials/pla.json`, the same in every case. Strengths from Li et al. (2024), shears
-  from [G20].
-- **Mesh:** 49,000 to 142,000 quadratic tetrahedra, h = 0.39 mm.
+- **Material:** `materials/pla.json`, the same in every case. Tensile strengths from [L24], shears
+  from [G20]; the compressive strengths are an estimate (1.3 × tension), not a measurement.
+- **Mesh:** 43,000 to 207,000 quadratic tetrahedra, h = 0.39–0.44 mm.
   - With a mesh 1.5 times coarser, displacement changes by 3.5 % and the FoS by 6.5 %.
   - Equilibrium holds to 0.0 %.
 
@@ -78,21 +82,21 @@ calibration coupon (`calibrate.py`), or a conservative allowable (§6).
 
 | Coupon | E measured | E LAMINAX | E/E100 measured → LAMINAX | Rm measured | Rm LAMINAX | Rm/Rm100 measured → LAMINAX |
 |---|---|---|---|---|---|---|
-| [P21a] 100 % | 2.50 GPa | 2.47 | 1 | 49.5 MPa | 32.4 | 1 |
-| [P21a] 80 % | 2.20 | 2.34 | 0.88 → 0.95 (+8 %) | 41.6 | 24.9 | 0.84 → 0.77 (−9 %) |
-| [P21a] 60 % | 2.10 | 2.17 | 0.84 → 0.88 (+4 %) | 38.9 | 22.0 | 0.79 → 0.68 (−14 %) |
-| [P21a] 20 % | 1.90 | 1.98 | 0.76 → 0.80 (+5 %) | 35.4 | 21.6 | 0.72 → 0.67 (−7 %) |
-| [G20] 100 % | 2.75 | 2.67 | 1 | 38.0 | 43.6 | 1 |
-| [G20] 75 % | 2.50 | 2.36 | 0.91 → 0.88 (−3 %) | 36.0 | 37.0 | 0.95 → 0.85 (−10 %) |
-| [G20] 50 % | 2.15 | 2.14 | 0.78 → 0.80 (+2 %) | 30.0 | 35.4 | 0.79 → 0.81 (+3 %) |
-| [G20] 25 % | 2.05 | 2.10 | 0.75 → 0.79 (+6 %) | 29.0 | 34.7 | 0.76 → 0.80 (+4 %) |
+| [P21a] 100 % | 2.50 GPa | 2.62 | 1 | 49.5 MPa | 39.4 | 1 |
+| [P21a] 80 % | 2.20 | 2.30 | 0.88 → 0.88 (0 %) | 41.6 | 27.4 | 0.84 → 0.69 (−17 %) |
+| [P21a] 60 % | 2.10 | 2.13 | 0.84 → 0.81 (−3 %) | 38.9 | 24.3 | 0.79 → 0.62 (−22 %) |
+| [P21a] 20 % | 1.90 | 1.89 | 0.76 → 0.72 (−5 %) | 35.4 | 22.3 | 0.72 → 0.57 (−21 %) |
+| [G20] 100 % | 2.75 | 2.64 | 1 | 38.0 | 43.6 | 1 |
+| [G20] 75 % | 2.50 | 2.36 | 0.91 → 0.90 (−2 %) | 36.0 | 35.4 | 0.95 → 0.81 (−14 %) |
+| [G20] 50 % | 2.15 | 2.14 | 0.78 → 0.81 (+3 %) | 30.0 | 35.6 | 0.79 → 0.82 (+4 %) |
+| [G20] 25 % | 2.05 | 2.11 | 0.75 → 0.80 (+7 %) | 29.0 | 34.8 | 0.76 → 0.80 (+5 %) |
 
-**Stiffness:** right in both series, even in absolute terms (±6 %), with two filaments, two printers
+**Stiffness:** right in both series, even in absolute terms (±5 %), with two filaments, two printers
 and two coupons. In [G20] the modulus was measured with DIC, without extensometer uncertainty.
 
-**Strength:** the relative drop with infill is right (−14 % to +4 %). The absolute value is not: with
-the same reference PLA the model gives 57–65 % of the measured value in Sarajevo and 103–120 % in
-Newcastle.
+**Strength:** the relative drop with infill is right in Newcastle (−14 % to +5 %) and too large in
+Sarajevo (−17 % to −22 %), on the safe side. The absolute value is not right: with the same reference
+PLA the model gives 62–80 % of the measured value in Sarajevo and 98–120 % in Newcastle.
 
 The two laboratories do not resemble each other. Newcastle's solid PLA fails at 38 MPa and Sarajevo's
 Tough PLA at 49.5. A model with a single material cannot match both; the difference lies in the
@@ -102,16 +106,18 @@ filament and the printer.
 
 | Coupon | E measured | E LAMINAX | Rm measured | Rm LAMINAX |
 |---|---|---|---|---|
-| [P21b] Triangles 60 % | 2.2 GPa | 2.03 | 39.9 MPa | 19.2 |
-| [P21b] Grid 60 % | 2.3 | 1.90 | 45.5 | 22.9 |
-| [P21b] Cubic 60 % | 2.2 | 2.05 | 39.5 | 21.2 |
-| [G20] Gyroid 50 % | 2.20 ± 0.05 | 2.27 | 30 ± 1 | 28.6 |
-| [G20] Triangles 50 % | 2.15 ± 0.05 | 2.27 | 31 ± 1 | 30.7 |
+| [P21b] Triangles 60 % | 2.2 GPa | 1.97 | 39.9 MPa | 22.7 |
+| [P21b] Grid 60 % | 2.3 | 1.85 | 45.5 | 26.5 |
+| [P21b] Cubic 60 % | 2.2 | 2.00 | 39.5 | 24.0 |
+| [G20] Gyroid 50 % | 2.20 ± 0.05 | 2.27 | 30 ± 1 | 26.7 |
+| [G20] Triangles 50 % | 2.15 ± 0.05 | 2.27 | 31 ± 1 | 28.8 |
 
-- In [G20] both stiffness (+3 % and +6 %) and strength (−5 % and −1 %) are right.
-- In [P21b] Grid comes out 7 % less stiff than Triangles and the test gives 5 % more. The test gives E
+- In [G20] both stiffness (+3 % and +6 %) and strength (−11 % and −7 %) are close.
+- In [P21b] Grid comes out 6 % less stiff than Triangles and the test gives 5 % more. The test gives E
   to one decimal, so it does not allow more than that.
-- The strength ranking is right: Grid is the strongest.
+- By first damage the strength ranking is right: Grid is the strongest (26.5 MPa against 24.0 and
+  22.7). By the failure of the walls and skin alone it is not: Grid gives 27.4 MPa and the other two
+  about 29, a difference too small to rank them.
 
 ## 3. Bending
 
@@ -203,11 +209,11 @@ analysis cannot give. In absolute terms the model's is 65–92 % of the measured
 
 ## 4. What this allows you to say
 
-- **Stiffness:** "LAMINAX predicts the stiffness of printed PLA parts from the G-code within ±8 %,
-  validated against tests from two laboratories (Sarajevo, Newcastle), two printers and three
-  geometries." In bending, the stiffness of the 15 beams of [P19] falls between −5 % and +6 % with the
+- **Stiffness:** "LAMINAX predicts the stiffness of printed PLA parts from the G-code within ±6 %
+  in 10 of 13 published tension coupons, from two laboratories (Sarajevo, Newcastle) and two printers;
+  in the other three, all of one filament, it is 9 % to 19 % too low." In bending, the stiffness of the 15 beams of [P19] falls between −5 % and +6 % with the
   maker's modulus.
-- **Strength:** "The strength prediction depends on the material data. With literature data, 48 % to
+- **Strength:** "The strength prediction depends on the material data. With literature data, 57 % to
   120 % of the measured value; with a calibrated material, pending your own tests."
 - **What cannot be said:** "validated" without qualification, or any accuracy figure for strength.
 
@@ -225,8 +231,8 @@ Each has a confirmed physical cause, and its fix does not depend on any test's d
    material depending on the slicing, and bending stiffness did not grow with infill. The part now
    rests on the bed and, among equivalent orientations, the STL's own is kept.
 3. **`slice_part.py`: 6 bottom layers instead of 4.** `initial_bottom_layers` is a computed setting that
-   command-line CuraEngine leaves at its default. It affected every part LAMINAX slices when only the
-   STL is given.
+   command-line CuraEngine leaves at its default. It affected every G-code sliced with
+   `slice_part.py` (validation and tests).
 4. **Estimated shear strengths.** `pla.json` had S_XY = 28 MPa and S_XZ, S_YZ = 21–23 MPa, estimated as
    fractions of X_T. They are now the Iosipescu values of [G20]: 35 MPa in the layer plane and 18 MPa
    between layers.
@@ -285,4 +291,5 @@ and solid, so between 70 % and 100 % the accuracy is lower.
 python validation/literature.py       # 13 tension cases, about 8 min
 python validation/bending.py          # 13 bending cases, about 5 min
 python validation/bending_porter.py   # 15 beams of [P19], about 14 min
+python validation/bending_porter.py --mat materials/pla_polylite.json   # the table in §3.1
 ```
