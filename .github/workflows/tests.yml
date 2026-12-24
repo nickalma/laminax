@@ -48,5 +48,9 @@ jobs:
           python laminax.py settings --all > /dev/null
           python laminax.py materials
 
+      - name: Off-screen 3D drawing on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq libosmesa6
+
       - name: ${{ matrix.part.name }}
         run: ${{ matrix.part.run }}

@@ -12,6 +12,8 @@ Tipografía: Georgia (cuerpo) + Trebuchet MS (títulos). Paginación "X de Y".
 Uso:  python report.py --config config.json --mat materials/pla.json
 """
 import os
+import subprocess
+import sys
 import json
 import argparse
 import datetime
@@ -510,6 +512,27 @@ def imagen(path, ancho_mm=165):
     return img
 
 
+def puede_dibujar():
+    """¿Funciona aquí el dibujo 3D sin pantalla? En un Linux sin escritorio ni OSMesa, VTK no lanza un
+    error: mata el proceso, con el cálculo ya hecho. Por eso se prueba en un proceso aparte.
+    LAMINAX_RENDER=0 lo apaga a mano."""
+    if os.environ.get("LAMINAX_RENDER") == "0":
+        return False
+    if not sys.platform.startswith("linux"):
+        return True
+    prueba = ("import pyvista as pv; p = pv.Plotter(off_screen=True, window_size=[64, 64]); "
+              "p.add_mesh(pv.Sphere()); assert p.screenshot(return_img=True).std() > 0")
+    try:
+        return subprocess.run([sys.executable, "-c", prueba], capture_output=True, timeout=120).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
+
+
+def vistas(p1, p2, pie):
+    """Dos vistas con su pie, o nada si no se pudieron dibujar."""
+    return [dos_vistas(p1, p2), cap(pie)] if (p1 or p2) else []
+
+
 def dos_vistas(p1, p2, ancho_cada=82):
     t = Table([[imagen(p1, ancho_cada), imagen(p2, ancho_cada)]],
               colWidths=[ANCHO_UTIL / 2, ANCHO_UTIL / 2])
@@ -886,10 +909,12 @@ def construir_pdf(pdf_path, datos):
 
     flow += [KeepTogether([
         Paragraph("6.1  Displacements", E["h2"]),
-        P(f"The maximum displacement is <b>{dmax:.2f} mm</b>, shown on the deformed part "
-          "(exaggerated scale) in isometric and top views."),
-        dos_vistas(pngs.get("desp_iso"), pngs.get("desp_top")),
-        cap("Total displacement (mm): isometric and top views."),
+        P(f"The maximum displacement is <b>{dmax:.2f} mm</b>"
+          + (", shown on the deformed part (exaggerated scale) in isometric and top views."
+             if pngs.get("desp_iso") else ". The 3D views are missing because this computer could not "
+             "draw them; open the results file in ParaView to see the fields.")),
+        *vistas(pngs.get("desp_iso"), pngs.get("desp_top"),
+                "Total displacement (mm): isometric and top views."),
         Spacer(1, 6 * mm)])]
 
     flow += [KeepTogether([
@@ -900,8 +925,8 @@ def construir_pdf(pdf_path, datos):
           f"The safety factor is not taken from the peak of one element: it is averaged over "
           f"{res.get('radio_critico_mm', 1.0):.1f} mm, outside the {res.get('radio_apoyo_mm', 3.0):.1f} mm "
           f"zone next to the ideal supports."),
-        dos_vistas(pngs.get("vm_iso"), pngs.get("vm_top")),
-        cap("Von Mises stress (MPa): isometric and top views.")])]
+        *vistas(pngs.get("vm_iso"), pngs.get("vm_top"),
+                "Von Mises stress (MPa): isometric and top views.")])]
     if pngs.get("hist"):
         flow += [KeepTogether([Spacer(1, 3 * mm), imagen(pngs["hist"], ancho_mm=150),
                                cap("Volume by stress level."), Spacer(1, 6 * mm)])]
@@ -912,9 +937,9 @@ def construir_pdf(pdf_path, datos):
               (f"The safety factor of the critical zone, at {cc_txt}, is <b>{fos_txt}</b> (below 1): "
                f"<b>{modo}</b> is expected in that zone.")) + (" " + texto_relleno if reservas else "")
     flow += [KeepTogether([Paragraph("6.3  Failure index and critical zone", E["h2"]), P(txt_tw),
-                           dos_vistas(pngs.get("tw_iso"), pngs.get("tw_top")),
-                           cap("Tsai-Wu index (scale clipped at p99; red = most loaded zone). "
-                               "The actual margin is given by the safety factor.")])]
+                           *vistas(pngs.get("tw_iso"), pngs.get("tw_top"),
+                                   "Tsai-Wu index (scale clipped at p99; red = most loaded zone). "
+                                   "The actual margin is given by the safety factor.")])]
     if pngs.get("tw_det"):
         flow += [KeepTogether([Spacer(1, 4 * mm), imagen(pngs["tw_det"], ancho_mm=120),
                                cap("Detail of the critical zone (point marked in red)."),
@@ -1124,9 +1149,14 @@ def main():
     crit = [cc.get("X", 0), cc.get("Y", 0), cc.get("Z", 0)] if cc else None
     cargas = reporte.get("caso_carga", {})
 
-    print("   Rendering 3D views...")
-    pngs = renderizar(grid, render_dir, crit=crit,
-                      anclajes=cargas.get("anclajes", []), fuerzas=cargas.get("fuerzas", []))
+    if puede_dibujar():
+        print("   Rendering 3D views...")
+        pngs = renderizar(grid, render_dir, crit=crit,
+                          anclajes=cargas.get("anclajes", []), fuerzas=cargas.get("fuerzas", []))
+    else:
+        print("   ⚠ This computer cannot draw 3D views without a screen: the report goes without them. "
+              "On Ubuntu or Debian: sudo apt install libosmesa6")
+        pngs = {}
 
     print("   Drawing charts...")
     res = reporte.get("resultados", {})
