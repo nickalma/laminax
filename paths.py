@@ -29,6 +29,9 @@ if not os.path.exists(MARCA) and not os.listdir(TRABAJO):   # solo se marca una 
         _f.write("LAMINAX work folder. Safe to delete; `python laminax.py clean` does it.\n")
 os.environ.setdefault("XDG_CACHE_HOME", JIT)
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")   # choque de OpenMP en Mac (pymeshlab + VTK)
+# LAMINAX corre en una sola máquina: sin esto Open MPI puede elegir UCX sobre la tarjeta de red y abortar.
+os.environ.setdefault("OMPI_MCA_pml", "ob1")
+os.environ.setdefault("OMPI_MCA_btl", "self,vader")
 
 
 def resultados(*partes):

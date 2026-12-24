@@ -104,7 +104,7 @@ def tabla():
             f["rel_medido"], f["rel_pred"] = f["EI_medido"] / ref["EI_medido"], f["EI_pred"] / ref["EI_pred"]
         print(f"{f['relleno']:>7}% {f['EI_medido']:>8.1f} {f['EI_pred']:>8.1f} {f['error_pct']:>+6.0f}%   "
               + (f"{f['rel_medido']:>8.3f} {f['rel_pred']:>8.3f}" if ref else ""))
-    with open(os.path.join(AQUI, f"resultados_flexion_porter{SUFIJO}.json"), "w") as f:
+    with open(os.path.join(AQUI, f"results_bending_porter{SUFIJO}.json"), "w") as f:
         json.dump({"fuente": "P19", "luz_mm": fx.LUZ, "material": MAT_USADO, "filas": filas}, f, indent=2)
     return filas
 

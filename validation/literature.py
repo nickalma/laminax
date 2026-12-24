@@ -42,7 +42,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 MOTOR = os.path.dirname(AQUI)
 sys.path.insert(0, MOTOR)
 PY = sys.executable
-TRABAJO = os.path.join(AQUI, "casos")
+TRABAJO = os.path.join(AQUI, "cases")
 MAT = "materials/pla.json"
 
 TENSION_MPA = 10.0        # lineal: solo fija la escala; con esto el FoS no satura (<15)
