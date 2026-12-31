@@ -75,6 +75,28 @@ generates the geometry and G-code it uses.
 The examples in [`examples/`](examples/) add a regression check on whole parts (`python regression.py`):
 alignment, equilibrium, finite results, deposited mass, and drift against stored reference values.
 
+## Local infill sensitivity on the T9 beam
+
+Run `python verification/infill_sensitivity.py` on one MPI rank. The example uses a 2.5 mm
+surface edge target. Add `--edge-mm 2.0` to repeat it on a finer mesh.
+
+For a fixed load $f$ and a clamped end, compliance is $J=f^T u$. Its derivative with respect
+to local infill density $\rho$ is $-u^T(\partial K/\partial \rho)u$. The example reuses the
+mechanical displacement and differentiates the stiffness form with the mesh, walls, skins
+and toolpath directions held fixed. **Lower compliance means a stiffer beam under this load.**
+The safety factor used by `optimize.py` can still decrease.
+
+The script generates G-code at 15% and 30% nominal infill. It skips solid cells and only
+perturbs local densities that stay inside one segment of the log-log law for both steps
+of ±0.001. At the root, middle and tip, it compares the predicted derivative with centred
+differences from fresh solves. The relative error must be below 0.1%.
+
+Each cell's mass change per unit density is its available core fraction times its volume
+times the filament density. The script checks this calculation by integrating the mass of
+the whole beam before and after each regional change. It then moves a small amount of infill
+from the least to the most effective third per gram, checks that mass is conserved and
+verifies that compliance falls. Reversing the transfer must increase compliance.
+
 ## Conclusion
 
 The numerical core of LAMINAX is **verified against elasticity theory** to machine precision in the
